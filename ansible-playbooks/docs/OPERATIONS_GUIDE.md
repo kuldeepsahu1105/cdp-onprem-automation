@@ -1489,6 +1489,15 @@ On **ipaserver**, remove or fix a stale **`zz-ipa-caddy-proxy.conf`** (SUBSTITUT
 
 **ECS console (not via Caddy):** Published console URL is **`https://<ecs_console_host_prefix>.<ecs_app_domain>`** (default prefix **`console-cdp`**; `ecs_control_plane_url_effective`). Override with `ecs_control_plane_url` when needed. CM `app_domain` and embedded-control-plane `ApplicationDomain` use the parent **`ecs_application_domain`**; ECS adds the `apps.` label represented by `ecs_app_domain`.
 
+**Radar Kubernetes dashboard:** Playbook **33** installs Radar after ECS and
+playbook **38** reconciles it independently. The direct
+`http://radar.<ecs_app_domain>` ingress is restricted to the ops host and ECS
+master. The normal operator URL is the authenticated Caddy HTTPS vhost shown by
+the portal after playbook **35**. Radar defaults to read-only RBAC: no Secret
+reads, Helm writes, pod exec, port-forward, self-upgrade, usage reporting, or
+MCP. A blank `ecs_radar_prometheus_url` uses the ops-host Prometheus when the
+monitoring stack is enabled, then falls back to Radar discovery when it is not.
+
 **Bare metal / private network (no public IP):** Set `deployment_environment: baremetal` (or `deployment_portal_access_profile: private`). The portal index shows only private-network URLs — typically `http://<ops-fqdn>:81/` when `deployment_portal_prefer_fqdn_urls: true`, or `http://<management-ip>:81/` otherwise. pgAdmin stays on port `5050` on the same ops host; database is **cldr-mngr** PostgreSQL. Caddy lab hostnames use the ops management IP (often `caddy_vhost_dns_mode: flat` with IPA/AD DNS).
 
 **Node URL display:** Whenever a portal web or JDBC endpoint uses an inventory node FQDN under `cluster_domain`, the portal shows the FQDN first, followed by distinct clickable public-IP and private-IP web alternatives or copyable JDBC alternatives in parentheses. Paths, schemes, and ports are preserved; Caddy lab hostnames remain unpaired because their DNS name already encodes or resolves to the intended edge address.

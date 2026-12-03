@@ -64,6 +64,7 @@ still active.
 8. **First Run completion** — wait for the submitted CM command, or for every service in an adopted installation to reach `STARTED`, only after CoreDNS is repaired.
 9. **Start** — `cloudera.cluster.cluster` `state: started`.
 10. **Operator CLI** — expose the RKE2 `kubectl` binary, copy a user-owned kubeconfig for `root` and the SSH user, install checksum-verified `k9s`, and verify that each user can list Kubernetes nodes.
+11. **Radar** — install the pinned official Skyhook Radar Helm chart with read-only RBAC, disabled exec/write/MCP capabilities, persistent timeline storage, and an ops-host-restricted ingress. Portal refresh publishes an authenticated HTTPS link.
 
 If the cluster already exists (`GET` returns 200), only **start** runs, then console wait and optional IAM access-key provisioning.
 
@@ -77,6 +78,35 @@ If the cluster already exists (`GET` returns 200), only **start** runs, then con
 | `ecs_console_admin_password` | UMS bootstrap admin for embedded control plane (complexity rules enforced) |
 | `ecs_deploy_enabled` | `auto` \| `true` \| `false` |
 | `ecs_deploy_on_arm64` | Default `false`; set true for Graviton ECS |
+| `ecs_radar_enabled` | Install Radar during playbook 33; playbook 38 reconciles Radar independently |
+| `ecs_radar_prometheus_url` | Optional explicit Prometheus URL; blank uses the ops-host Prometheus when monitoring is enabled, otherwise Radar discovery |
+
+## Radar Kubernetes dashboard
+
+Radar is not a Grafana dashboard. It is an in-cluster Kubernetes operations UI
+deployed from the official `skyhook/radar` Helm chart. The default automation:
+
+- grants read-only Kubernetes visibility and pod-log access;
+- denies Secret browsing, Helm writes, pod exec, port-forward, self-upgrade,
+  usage reporting, and MCP;
+- persists a seven-day timeline on a `1Gi` PVC;
+- restricts the direct `radar.<ecs_app_domain>` ingress to the ops host and ECS
+  master;
+- publishes an authenticated Caddy HTTPS vhost after portal refresh.
+
+Reconcile Radar without rerunning ECS installation:
+
+```bash
+cd ansible-playbooks
+ansible-playbook -i inventory.ini 38_setup_ecs_radar.yml
+ansible-playbook -i inventory.ini 35_refresh_deployment_portal.yml
+```
+
+If the portal proxy is disabled, use:
+
+```bash
+kubectl -n radar port-forward service/radar 9280:9280
+```
 
 ## Data services (CDE / CDW / CAI)
 

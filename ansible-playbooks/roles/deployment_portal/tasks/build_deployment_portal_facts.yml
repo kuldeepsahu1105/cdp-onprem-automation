@@ -753,6 +753,19 @@
         app_domain: "{{ ecs_app_domain }}"
         console_hint: "https://{{ ecs_console_host_prefix }}.{{ ecs_app_domain }}"
         console_url_direct: "https://{{ ecs_console_host_prefix }}.{{ ecs_app_domain }}"
+        radar_enabled: "{{ ecs_radar_enabled | default(false) | bool }}"
+        radar_url_direct: "http://{{ ecs_radar_ingress_hostname }}"
+        radar_url_portal: >-
+          {{
+            caddy_vhost_urls_external.radar.url
+            if (
+              ecs_radar_enabled | default(false) | bool
+              and ecs_radar_portal_proxy_enabled | default(true) | bool
+              and deployment_portal_basic_auth_enabled | default(false) | bool
+              and caddy_vhost_urls_external.radar is defined
+            )
+            else ''
+          }}
         cm_service_id: "{{ deployment_portal_ecs_service_id | default('') }}"
         links: "{{ deployment_portal_ecs_cm_links | default([]) }}"
         caddy_url: ""

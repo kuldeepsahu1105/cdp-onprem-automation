@@ -5,6 +5,7 @@
 {% set ipa_legacy_caddy_url = ctx.identity.ipa_caddy_legacy_url | default('') %}
 {% set ipa_tile_url = ipa_modern_url if (ipa_modern_url | length > 0) else (ctx.identity.ipa_ui_url | default('')) %}
 {% set ecs_tile_url = ctx.ecs.console_hint | default('') if ctx.ecs.deployed else '' %}
+{% set radar_tile_url = ctx.ecs.radar_url_portal | default('') if (ctx.ecs.deployed and ctx.ecs.radar_enabled | default(false) | bool) else '' %}
 {% set _portal_caddy_url = ctx.caddy_vhosts.urls_public.portal.url | default('') if (ctx.caddy_vhosts.enabled | default(false)) else '' %}
 {% set portal_tile_url = _portal_caddy_url if (_portal_caddy_url | length > 0) else ctx.portal.index_url | default('') %}
 {% set portal_tile_hint = ctx.caddy_vhosts.urls_public.portal.hostname if (_portal_caddy_url | length > 0) else 'Ops host Caddy index' %}
@@ -1003,6 +1004,12 @@
           <span class="tile-hint">{% if ctx.ecs.deployed %}{{ ctx.ecs.cluster_name }}{% else %}Console{% endif %}</span>
         </a>
         {% endif %}
+        {% if radar_tile_url | length > 0 %}
+        <a class="tile tile-cyan" href="{{ radar_tile_url }}" target="_blank" rel="noopener noreferrer">
+          <span class="tile-label">Radar</span>
+          <span class="tile-hint">Authenticated Kubernetes operations</span>
+        </a>
+        {% endif %}
         {% for link in ctx.ecs.links | default([]) %}
         <a class="tile tile-purple" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">
           <span class="tile-label">{{ link.name }}</span>
@@ -1374,6 +1381,9 @@
           <li>ECS app domain: <code>{{ ctx.ecs.app_domain }}</code></li>
           <li>ECS console — {{ portal_url_for_context(ctx.ecs.console_hint, ctx) }}</li>
           <li>ECS direct HTTPS — {{ portal_url_for_context(ctx.ecs.console_url_direct | default('https://' ~ (ecs_console_host_prefix | default('console-cdp')) ~ '.' ~ ctx.ecs.app_domain), ctx) }}</li>
+          {% if ctx.ecs.radar_enabled | default(false) | bool and ctx.ecs.radar_url_portal | default('') | length > 0 %}
+          <li>Radar Kubernetes dashboard — {{ portal_url_for_context(ctx.ecs.radar_url_portal, ctx) }}</li>
+          {% endif %}
           {% for link in ctx.ecs.links | default([]) %}
           <li><strong>{{ link.name }}</strong> — {{ link.description }} — {{ portal_url_for_context(link.url, ctx) }}</li>
           {% endfor %}
@@ -1590,7 +1600,7 @@
       <button type="button" class="help-close-btn" id="portal-help-close" aria-label="Close help">Close</button>
     </div>
     <div class="help-dialog-inner">
-      <p class="sub"><strong>Quick open</strong> — tiles link to Cloudera Manager, pgAdmin, monitoring, FreeIPA (modern and legacy via Caddy when configured), ECS, and this portal. Filter tiles by name or description; press <code>/</code> to focus the filter and <code>Esc</code> to clear it.</p>
+      <p class="sub"><strong>Quick open</strong> — tiles link to Cloudera Manager, pgAdmin, monitoring, FreeIPA (modern and legacy via Caddy when configured), ECS, Radar, and this portal. Filter tiles by name or description; press <code>/</code> to focus the filter and <code>Esc</code> to clear it.</p>
       <p class="sub"><strong>Health snapshot</strong> — Cloudera Manager service health from the last portal refresh (<code>35_refresh_deployment_portal.yml</code>); Prometheus target count may poll in-browser when path routes are enabled.</p>
       <p class="sub"><strong>Page navigation</strong> — expand or collapse all main sections together, use the fixed arrows to jump to either end, and use the top progress bar to track your position.</p>
       <p class="sub"><strong>Operator access</strong> — lab credentials and PEM downloads rendered at sync from Ansible group_vars (not stored in git). Service URLs live in their relevant platform sections and in <code>operator-credentials.json</code>. Treat as sensitive; restrict network access.</p>

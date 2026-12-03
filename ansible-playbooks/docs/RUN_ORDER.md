@@ -17,6 +17,7 @@ Always follow **`pvc_setup.sh`** / **Jenkins** stage order for production runs.
 | 7 | CM_TLS_KRB_LDAP | `cm_tls` | `27` → `28` → `29` → `30` (requires `04_setup_autossh` from PREREQS) |
 | 8 | CDH_INSTALL | `cdh` | `31_setup_base_cluster` (see [RUNBOOK.md](RUNBOOK.md) — CM First Run sub-step order inside **31**) |
 | 9 | MONITORING | `monitoring` | `32_setup_monitoring_stack` only; requires an existing portal/Caddy foundation and updates only the monitoring routes/index it owns |
+| — | (manual) | — | `38_setup_ecs_radar.yml` reconciles the optional Radar dashboard on an existing ECS cluster; then run `35_refresh_deployment_portal.yml` |
 | 10 | ECS_INSTALL | `5` / `ecs` | `33_setup_ecs_cluster` (reconciles `19_setup_wildcard` first) and requires a healthy Management Console before success; legacy standalone runs retain inline post-install behavior |
 | 11 | ECS_POST_INSTALL_TASKS | `8` / `ecs_post_install` | Recheck console health, then `34_setup_ecs_post_install` credentials/IAM/LDAP work → `35_sync_deployment_portal_access` |
 | 12 | ECS_DATA_SERVICES | `7` / `dataservices` | `34_setup_ecs_data_services` (CDW/CDE/CAI/Model Registry only) |

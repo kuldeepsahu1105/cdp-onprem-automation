@@ -1453,6 +1453,29 @@ ecs_k9s_checksums:
   amd64: c3752ad51a5a4015a113819c4eeb6e55a4d0e4b8e652494797532f6fc8161dd7
   arm64: 3ee05c82e5f9198928a4e86133608ba6a2c10a2244d6a7789e820f78319d640c
 
+# Skyhook Radar — read-only Kubernetes operations dashboard deployed in ECS.
+ecs_radar_enabled: true
+ecs_radar_version: "1.22.2"
+ecs_radar_chart_repository: https://skyhook-io.github.io/helm-charts
+ecs_radar_namespace: radar
+ecs_radar_release_name: radar
+ecs_radar_ingress_class: nginx
+ecs_radar_ingress_hostname: "radar.{{ ecs_app_domain }}"
+ecs_radar_portal_proxy_enabled: true
+ecs_radar_persistence_enabled: true
+ecs_radar_persistence_size: 1Gi
+ecs_radar_timeline_retention: 168h
+ecs_radar_timeline_max_size: 800Mi
+# Empty lets Radar auto-discover an in-cluster Prometheus-compatible service.
+ecs_radar_prometheus_url: ""
+ecs_radar_values_dir: /etc/radar
+ecs_radar_helm_version: "3.19.4"
+ecs_radar_helm_install_path: /usr/local/bin/helm
+ecs_radar_helm_download_base_url: https://get.helm.sh
+ecs_radar_helm_checksums:
+  amd64: 759c656fbd9c11e6a47784ecbeac6ad1eb16a9e76d202e51163ab78504848862
+  arm64: 9e1064f5de43745bdedbff2722a1674d0397bc4b4d8d8196d52a2b730909fe62
+
 # ECS Data Services (CDW, CDE, CAI) — 34_setup_ecs_data_services.yml
 # IAM access keys are signed API credentials — automation can CREATE machine-user keys after ECS
 # is up only when a bootstrap admin key exists (one-time console key or ecs_iam_bootstrap_*).
@@ -2072,6 +2095,7 @@ caddy_vhost_service_names:
   prometheus: prometheus
   alertmanager: alertmanager
   cadvisor: cadvisor
+  radar: radar
   ipa: ipa
 
 monitoring_stack_enabled: true

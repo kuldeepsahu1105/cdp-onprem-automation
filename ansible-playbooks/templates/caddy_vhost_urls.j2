@@ -26,6 +26,9 @@ https://{{ host }}{% if ipa_https_port != 443 %}:{{ ipa_https_port }}{% endif %}
 {{ url(host, '', use_port) }}
 {%- endif -%}
 {%- endmacro %}
+{% macro secure_url(host) -%}
+https://{{ host }}{% if ipa_https_port != 443 %}:{{ ipa_https_port }}{% endif %}
+{%- endmacro %}
 {% set use_port = (port != 80) %}
 nipio_style: {{ caddy_vhost_dns_mode }}
 public_base: {{ base }}
@@ -49,6 +52,9 @@ alertmanager:
 cadvisor:
   hostname: "{{ vhost(caddy_vhost_service_names.cadvisor) }}"
   url: "{{ url(vhost(caddy_vhost_service_names.cadvisor), '', use_port) }}"
+radar:
+  hostname: "{{ vhost(caddy_vhost_service_names.radar) }}"
+  url: "{{ secure_url(vhost(caddy_vhost_service_names.radar)) }}"
 ipa:
   hostname: "{{ vhost(caddy_vhost_service_names.ipa) }}"
   url: "{{ ipa_url(vhost(caddy_vhost_service_names.ipa)) }}"

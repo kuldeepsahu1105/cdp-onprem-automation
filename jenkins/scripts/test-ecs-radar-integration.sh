@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+python3 - "$repo_root" <<'PY'
+from pathlib import Path
+import sys
+import yaml
+
+root = Path(sys.argv[1])
+group_vars = yaml.safe_load(
+    (root / "ansible-playbooks/group_vars/all.yml").read_text()
+)
+assert group_vars["ecs_radar_enabled"] is True
+assert group_vars["ecs_radar_version"] == "1.22.2"
+assert group_vars["ecs_radar_helm_version"] == "3.19.4"
+assert group_vars["ecs_radar_ingress_hostname"] == "radar.{{ ecs_app_domain }}"
+
+setup = yaml.safe_load(
+    (root / "ansible-playbooks/roles/ecs/tasks/setup_cluster.yml").read_text()
+)
+setup_by_name = {task.get("name"): task for task in setup}
+radar_import = setup_by_name["Install Skyhook Radar Kubernetes dashboard"]
+assert radar_import["ansible.builtin.import_tasks"] == "ecs_install_radar.yml"
+assert "ecs_radar_enabled | default(false) | bool" in radar_import["when"]
+
+radar_tasks = yaml.safe_load(
+    (
+        root
+        / "ansible-playbooks/roles/ecs/tasks/ecs_install_radar.yml"
+    ).read_text()
+)
+radar_task_names = {task.get("name") for task in radar_tasks}
+for name in (
+    "Radar | Install checksum-verified Helm binary",
+    "Radar | Resolve Prometheus endpoint",
+    "Radar | Render read-only Helm values",
+    "Radar | Install or upgrade pinned Helm release",
+    "Radar | Verify deployment rollout",
+    "Radar | Verify restricted ingress health from ECS master",
+):
+    assert name in radar_task_names
+
+values = (
+    root / "ansible-playbooks/roles/ecs/templates/ecs_radar_values.yml.j2"
+).read_text()
+for required in (
+    "helm: false",
+    "secrets: false",
+    "podExec: false",
+    "portForward: false",
+    "disableExec: true",
+    "enabled: false",
+    "nginx.ingress.kubernetes.io/whitelist-source-range",
+):
+    assert required in values
+
+caddy = (
+    root / "ansible-playbooks/templates/deployment_portal_Caddyfile_vhosts.inc.j2"
+).read_text()
+assert "caddy_vhost_urls.radar.hostname" in caddy
+assert "basic_auth" in caddy
+assert "deployment_portal_basic_auth_enabled | default(false) | bool" in caddy
+assert "reverse_proxy http://{{ ecs_radar_ingress_hostname }}" in caddy
+
+portal = (
+    root
+    / "ansible-playbooks/roles/deployment_portal/templates/deployment_portal_index.html.j2"
+).read_text()
+assert "Radar" in portal
+assert "Authenticated Kubernetes operations" in portal
+
+standalone = (
+    root / "ansible-playbooks/38_setup_ecs_radar.yml"
+).read_text()
+assert "tasks_from: ecs_install_radar" in standalone
+
+print("ECS Radar integration checks passed")
+PY

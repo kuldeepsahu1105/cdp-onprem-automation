@@ -99,6 +99,13 @@ Module migration (optional future): `cm_service` could replace CMS REST where `c
 | `ecs_application_domain` | `<domain>` | Parent domain passed to CM `app_domain` and embedded-control-plane `ApplicationDomain` |
 | `ecs_app_domain` | `apps.<ecs_application_domain>` | Effective ingress suffix for ECS console and service hostnames |
 | `ecs_console_host_prefix` | `console-cdp` | DNS label for ECS management console (`https://<prefix>.<ecs_app_domain>`) |
+| `ecs_radar_enabled` | `true` | Install Skyhook Radar as a read-only Kubernetes dashboard after ECS converges; playbook **38** reconciles it independently |
+| `ecs_radar_version` | `1.22.2` | Pinned official Radar Helm chart and application version |
+| `ecs_radar_ingress_hostname` | `radar.<ecs_app_domain>` | Internal RKE2 ingress restricted to the ops host and ECS master |
+| `ecs_radar_portal_proxy_enabled` | `true` | Publish Radar through the authenticated Caddy HTTPS vhost; requires portal auth |
+| `ecs_radar_persistence_enabled` / `ecs_radar_persistence_size` | `true` / `1Gi` | Persist the Radar timeline with SQLite on a `ReadWriteOnce` PVC |
+| `ecs_radar_prometheus_url` | `""` | Optional explicit Prometheus-compatible endpoint; empty uses the ops-host Prometheus when monitoring is enabled, otherwise Radar auto-discovery |
+| `ecs_radar_helm_version` | `3.19.4` | Checksum-pinned Helm client installed on the ECS master for Radar reconciliation |
 | `deployment_portal_ecs_service_id` | Discovered | Numeric CM service ID for the current ECS cluster; used only when rendering CM-hosted ECS Workloads and Longhorn links |
 | `deployment_portal_ecs_cm_links` | `[]` before discovery | Stable ECS Management / Workloads and Longhorn UI links built from the current CM base URL and service ID |
 

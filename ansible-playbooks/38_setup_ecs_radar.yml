@@ -1,0 +1,25 @@
+### ansible-playbook -i inventory.ini 38_setup_ecs_radar.yml
+#
+# Install or reconcile the optional Skyhook Radar dashboard on an existing ECS
+# control plane without rerunning the Cloudera Manager ECS installation.
+---
+- import_playbook: ensure_collections.yml
+
+- name: Gather ECS master facts for Radar
+  hosts: ecs-masters
+  gather_facts: true
+  tasks:
+    - name: Wait for ECS master connection
+      ansible.builtin.wait_for_connection:
+        timeout: 60
+
+- name: Install Skyhook Radar on ECS
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Run ECS Radar installation tasks
+      ansible.builtin.import_role:
+        name: ecs
+        tasks_from: ecs_install_radar
+      when: ecs_radar_enabled | default(false) | bool

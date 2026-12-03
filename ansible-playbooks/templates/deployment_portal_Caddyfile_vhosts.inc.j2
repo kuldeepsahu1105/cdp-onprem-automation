@@ -50,6 +50,22 @@ http://{{ caddy_vhost_urls.ipa.hostname }}{% if deployment_portal_http_port | in
 {% endif %}
 {% endif %}
 
+{% if ecs_radar_enabled | default(false) | bool and deployment_portal_ecs_present | default(false) | bool and ecs_radar_portal_proxy_enabled | default(true) | bool and deployment_portal_basic_auth_enabled | default(false) | bool %}
+http://{{ caddy_vhost_urls.radar.hostname }}{% if deployment_portal_http_port | int != 80 %}:{{ deployment_portal_http_port }}{% endif %} {
+  redir https://{{ caddy_vhost_urls.radar.hostname }}{% if deployment_portal_ipa_https_port | int != 443 %}:{{ deployment_portal_ipa_https_port }}{% endif %}{uri} permanent
+}
+
+https://{{ caddy_vhost_urls.radar.hostname }}{% if deployment_portal_ipa_https_port | int != 443 %}:{{ deployment_portal_ipa_https_port }}{% endif %} {
+  tls internal
+  basic_auth {
+    {{ deployment_portal_basic_auth_user }} {{ deployment_portal_basic_auth_hash }}
+  }
+  reverse_proxy http://{{ ecs_radar_ingress_hostname }} {
+    header_up Host {{ ecs_radar_ingress_hostname }}
+  }
+}
+{% endif %}
+
 {% if deployment_portal_monitoring_routes_enabled | default(false) | bool %}
 http://{{ caddy_vhost_urls.grafana.hostname }}{% if deployment_portal_http_port | int != 80 %}:{{ deployment_portal_http_port }}{% endif %} {
   reverse_proxy {{ monitoring_grafana_docker_service }}:3000

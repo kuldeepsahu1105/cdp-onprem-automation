@@ -1,0 +1,233 @@
+---
+- name: Radar | Resolve deployment hosts and architecture
+  ansible.builtin.set_fact:
+    ecs_radar_master_host: "{{ groups[ecs_cluster_master_group][0] }}"
+    ecs_radar_master_private_ip: >-
+      {{
+        hostvars[groups[ecs_cluster_master_group][0]].private_ip
+        | default(
+            hostvars[groups[ecs_cluster_master_group][0]].ansible_default_ipv4.address
+            | default(hostvars[groups[ecs_cluster_master_group][0]].ansible_host)
+          )
+      }}
+    ecs_radar_ops_host: >-
+      {{
+        (
+          groups[ipaserver_inventory_group_resolved][0]
+          if (
+            ipaserver_inventory_group_resolved | default('') in groups
+            and groups[ipaserver_inventory_group_resolved] | default([]) | length > 0
+          )
+          else groups['cldr-mngr'][0]
+        )
+      }}
+    ecs_radar_helm_arch: >-
+      {{
+        'arm64'
+        if (
+          hostvars[groups[ecs_cluster_master_group][0]].ansible_architecture
+          | default('x86_64')
+        ) in ['aarch64', 'arm64']
+        else 'amd64'
+      }}
+
+- name: Radar | Resolve ops host address and chart values path
+  ansible.builtin.set_fact:
+    ecs_radar_ops_private_ip: >-
+      {{
+        hostvars[ecs_radar_ops_host].private_ip
+        | default(
+            hostvars[ecs_radar_ops_host].ansible_default_ipv4.address
+            | default(hostvars[ecs_radar_ops_host].ansible_host)
+          )
+      }}
+    ecs_radar_values_path: "{{ ecs_radar_values_dir }}/values.yml"
+    ecs_radar_helm_archive: >-
+      helm-v{{ ecs_radar_helm_version }}-linux-{{ ecs_radar_helm_arch }}.tar.gz
+
+- name: Radar | Resolve Prometheus endpoint
+  ansible.builtin.set_fact:
+    ecs_radar_prometheus_url_effective: >-
+      {{
+        ecs_radar_prometheus_url
+        if ecs_radar_prometheus_url | default('') | length > 0
+        else (
+          'http://' ~ ecs_radar_ops_private_ip ~ ':' ~
+          (monitoring_prometheus_host_port | default(9090) | string)
+          if monitoring_stack_enabled | default(false) | bool
+          else ''
+        )
+      }}
+
+- name: Radar | Require authenticated portal proxy configuration
+  ansible.builtin.assert:
+    that:
+      - deployment_portal_enabled | default(true) | bool
+      - caddy_vhost_enabled | default(true) | bool
+      - deployment_portal_basic_auth_enabled | default(false) | bool
+    fail_msg: >-
+      ecs_radar_portal_proxy_enabled requires the deployment portal, Caddy
+      vhosts, and portal authentication. Disable ecs_radar_portal_proxy_enabled
+      to install Radar for kubectl port-forward access only.
+  when: ecs_radar_portal_proxy_enabled | default(true) | bool
+
+- name: Radar | Check installed Helm version
+  ansible.builtin.command:
+    argv:
+      - "{{ ecs_radar_helm_install_path }}"
+      - version
+      - --short
+  register: ecs_radar_helm_installed
+  changed_when: false
+  failed_when: false
+  become: true
+  delegate_to: "{{ ecs_radar_master_host }}"
+
+- name: Radar | Install checksum-verified Helm binary
+  when: >-
+    ecs_radar_helm_installed.rc != 0
+    or ('v' ~ ecs_radar_helm_version) not in
+       (ecs_radar_helm_installed.stdout | default(''))
+  block:
+    - name: Radar | Create temporary Helm directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: radar-helm
+      register: ecs_radar_helm_tmp
+      become: true
+      delegate_to: "{{ ecs_radar_master_host }}"
+
+    - name: Radar | Download Helm release
+      ansible.builtin.get_url:
+        url: >-
+          {{ ecs_radar_helm_download_base_url }}/{{ ecs_radar_helm_archive }}
+        dest: "{{ ecs_radar_helm_tmp.path }}/{{ ecs_radar_helm_archive }}"
+        checksum: "sha256:{{ ecs_radar_helm_checksums[ecs_radar_helm_arch] }}"
+        mode: "0644"
+      become: true
+      delegate_to: "{{ ecs_radar_master_host }}"
+
+    - name: Radar | Extract Helm release
+      ansible.builtin.unarchive:
+        src: "{{ ecs_radar_helm_tmp.path }}/{{ ecs_radar_helm_archive }}"
+        dest: "{{ ecs_radar_helm_tmp.path }}"
+        remote_src: true
+      become: true
+      delegate_to: "{{ ecs_radar_master_host }}"
+
+    - name: Radar | Install Helm binary
+      ansible.builtin.copy:
+        src: "{{ ecs_radar_helm_tmp.path }}/linux-{{ ecs_radar_helm_arch }}/helm"
+        dest: "{{ ecs_radar_helm_install_path }}"
+        owner: root
+        group: root
+        mode: "0755"
+        remote_src: true
+      become: true
+      delegate_to: "{{ ecs_radar_master_host }}"
+  always:
+    - name: Radar | Remove temporary Helm directory
+      ansible.builtin.file:
+        path: "{{ ecs_radar_helm_tmp.path }}"
+        state: absent
+      become: true
+      delegate_to: "{{ ecs_radar_master_host }}"
+      when: ecs_radar_helm_tmp.path | default('') | length > 0
+
+- name: Radar | Create configuration directory
+  ansible.builtin.file:
+    path: "{{ ecs_radar_values_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  become: true
+  delegate_to: "{{ ecs_radar_master_host }}"
+
+- name: Radar | Render read-only Helm values
+  ansible.builtin.template:
+    src: ecs_radar_values.yml.j2
+    dest: "{{ ecs_radar_values_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  register: ecs_radar_values_render
+  become: true
+  delegate_to: "{{ ecs_radar_master_host }}"
+
+- name: Radar | Install or upgrade pinned Helm release
+  ansible.builtin.command:
+    argv:
+      - "{{ ecs_radar_helm_install_path }}"
+      - upgrade
+      - --install
+      - "{{ ecs_radar_release_name }}"
+      - radar
+      - --repo
+      - "{{ ecs_radar_chart_repository }}"
+      - --version
+      - "{{ ecs_radar_version }}"
+      - --namespace
+      - "{{ ecs_radar_namespace }}"
+      - --create-namespace
+      - --values
+      - "{{ ecs_radar_values_path }}"
+      - --kubeconfig
+      - "{{ ecs_coredns_kubeconfig_path }}"
+      - --atomic
+      - --wait
+      - --timeout
+      - 10m
+  register: ecs_radar_helm_apply
+  changed_when: >-
+    'has been installed' in ecs_radar_helm_apply.stdout
+    or 'has been upgraded' in ecs_radar_helm_apply.stdout
+    or ecs_radar_values_render is changed
+  become: true
+  delegate_to: "{{ ecs_radar_master_host }}"
+
+- name: Radar | Verify deployment rollout
+  ansible.builtin.command:
+    argv:
+      - "{{ ecs_coredns_kubectl_path }}"
+      - --kubeconfig
+      - "{{ ecs_coredns_kubeconfig_path }}"
+      - --namespace
+      - "{{ ecs_radar_namespace }}"
+      - rollout
+      - status
+      - "deployment/{{ ecs_radar_release_name }}"
+      - --timeout=5m
+  changed_when: false
+  become: true
+  delegate_to: "{{ ecs_radar_master_host }}"
+
+- name: Radar | Verify restricted ingress health from ECS master
+  ansible.builtin.uri:
+    url: "http://{{ ecs_radar_master_private_ip }}/api/health"
+    method: GET
+    headers:
+      Host: "{{ ecs_radar_ingress_hostname }}"
+    status_code: 200
+    return_content: true
+    timeout: 30
+  register: ecs_radar_health
+  retries: 12
+  delay: 5
+  until: ecs_radar_health is succeeded
+  become: true
+  delegate_to: "{{ ecs_radar_master_host }}"
+
+- name: Radar | Report access
+  ansible.builtin.debug:
+    msg: >-
+      Radar {{ ecs_radar_version }} is healthy in namespace
+      {{ ecs_radar_namespace }}. Direct ingress is restricted to
+      {{ ecs_radar_ops_private_ip }}/32 and {{ ecs_radar_master_private_ip }}/32.
+      {% if ecs_radar_portal_proxy_enabled | default(true) | bool %}
+      Re-run 35_refresh_deployment_portal.yml (or the wrapper's portal refresh)
+      to publish the authenticated Caddy link.
+      {% else %}
+      Access with kubectl -n {{ ecs_radar_namespace }} port-forward
+      service/{{ ecs_radar_release_name }} 9280:9280.
+      {% endif %}

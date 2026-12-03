@@ -1,0 +1,70 @@
+replicaCount: 1
+
+usageReporting:
+  enabled: false
+
+audit:
+  ignoredNamespaces:
+    - kube-system
+    - kube-node-lease
+    - kube-public
+    - "*-system"
+  disabledChecks: []
+
+rbac:
+  create: true
+  helm: false
+  secrets: false
+  viewRBAC: false
+  viewWebhooks: false
+  viewAdmissionPolicies: false
+  viewNodeRuntime: false
+  podExec: false
+  podLogs: true
+  portForward: false
+  metrics: true
+  traffic: true
+  selfUpgrade: false
+  crdGroups:
+    all: false
+    k3sHelm: false
+    systemUpgrade: false
+
+disableExec: true
+
+mcp:
+  enabled: false
+  execTools: false
+  httpTools: false
+
+timeline:
+  storage: "{{ 'sqlite' if ecs_radar_persistence_enabled | bool else 'memory' }}"
+  retention: "{{ ecs_radar_timeline_retention }}"
+  maxSize: "{{ ecs_radar_timeline_max_size }}"
+
+persistence:
+  enabled: {{ ecs_radar_persistence_enabled | bool | lower }}
+  accessMode: ReadWriteOnce
+  size: "{{ ecs_radar_persistence_size }}"
+
+traffic:
+  prometheusUrl: "{{ ecs_radar_prometheus_url_effective }}"
+
+service:
+  type: ClusterIP
+  port: 9280
+
+ingress:
+  enabled: true
+  className: "{{ ecs_radar_ingress_class }}"
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+    nginx.ingress.kubernetes.io/whitelist-source-range: >-
+      {{ ecs_radar_ops_private_ip }}/32,{{ ecs_radar_master_private_ip }}/32
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+  hosts:
+    - host: "{{ ecs_radar_ingress_hostname }}"
+      paths:
+        - path: /
+          pathType: Prefix
