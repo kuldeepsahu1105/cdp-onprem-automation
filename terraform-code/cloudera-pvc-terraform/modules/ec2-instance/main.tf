@@ -46,11 +46,11 @@ resource "aws_instance" "group_instances" {
 }
 
 resource "aws_eip_association" "cldr_mngr" {
-  for_each = var.cldr_mngr_eip_enabled ? {
-    for k, inst in aws_instance.group_instances :
-    k => inst if k == "cldr_mngr-1"
-  } : {}
+  for_each = var.cldr_mngr_eip_enabled ? toset([
+    for i in local.flattened_instances : "${i.group}-${i.index}"
+    if i.group == "cldr_mngr" && i.index == 1
+  ]) : toset([])
 
-  instance_id   = each.value.id
+  instance_id   = aws_instance.group_instances[each.key].id
   allocation_id = var.cldr_mngr_eip_allocation_id
 }
