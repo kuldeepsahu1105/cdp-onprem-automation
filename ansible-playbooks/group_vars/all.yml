@@ -292,7 +292,8 @@ cm_repo_version_path: >-
   {%- endif -%}
 
 # Naming changed after CDH 7.3.2 (SPs and CHFs are released as the next version, e.g. 7.3.2 SP1 is 7.4.0, 7.3.2 CHF1 is 7.3.3); CM follows the same convention.
-cdh_version: "7.3.4.0" in the CDH parcel for 7.3.1+; the CM service descriptor remains SPARK3_ON_YARN.
+# Spark is bundled in the CDH parcel for 7.3.1+; the CM service descriptor remains SPARK3_ON_YARN.
+cdh_version: "7.3.4.0"
 cdh_spark_bundled_min_version: "7.3.1"
 base_cluster_spark3_service_name: spark3
 base_cluster_spark3_service_type: SPARK3_ON_YARN
