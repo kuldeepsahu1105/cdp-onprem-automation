@@ -168,10 +168,14 @@ persist_terraform_state_from_workspace() {
 # Writes the tls_private_key PEM from any persisted tfstate to dest; returns 1 if none found.
 _holautosa_key_from_tfstate() {
   local tf_src="$1" dest="$2" state pem
-  command -v python3 >/dev/null 2>&1 || return 1
   for state in "$tf_src/terraform.tfstate" "$tf_src"/terraform.tfstate.d/*/terraform.tfstate; do
     [[ -f "$state" ]] || continue
-    pem="$(python3 - "$state" <<'PY' 2>/dev/null || true
+    pem=""
+    if command -v jq >/dev/null 2>&1; then
+      pem="$(jq -r '[.resources[]? | select(.type == "tls_private_key") | .instances[]?.attributes.private_key_pem // empty] | first // empty' "$state" 2>/dev/null || true)"
+    fi
+    if [[ -z "$pem" ]] && command -v python3 >/dev/null 2>&1; then
+      pem="$(python3 - "$state" <<'PY' 2>/dev/null || true
 import json, sys
 state = json.load(open(sys.argv[1]))
 for res in state.get("resources", []):
@@ -184,6 +188,7 @@ for res in state.get("resources", []):
             sys.exit(0)
 PY
 )"
+    fi
     if [[ -n "$pem" ]]; then
       printf '%s\n' "$pem" > "$dest"
       chmod 600 "$dest"
@@ -232,7 +237,7 @@ restore_ansible_artifacts_to_workspace() {
   if [[ "$copied" -eq 1 ]]; then
     printf '[holautosa-dir] Restored Ansible SSH keys from %s (inventory from Terraform)\n' "$src"
   else
-    printf '[holautosa-dir] No SSH key found in %s or %s (inventory from Terraform)\n' "$src" "${tf_src:-<unset>}"
+    printf '[holautosa-dir] No SSH key found in %s or %s (tfstate tls_private_key missing or no jq/python3) (inventory from Terraform)\n' "$src" "${tf_src:-<unset>}"
   fi
 }
 
