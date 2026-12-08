@@ -165,6 +165,34 @@ persist_terraform_state_from_workspace() {
   printf '[holautosa-dir] Persisted Terraform state to %s\n' "$dest"
 }
 
+# Writes the tls_private_key PEM from any persisted tfstate to dest; returns 1 if none found.
+_holautosa_key_from_tfstate() {
+  local tf_src="$1" dest="$2" state pem
+  command -v python3 >/dev/null 2>&1 || return 1
+  for state in "$tf_src/terraform.tfstate" "$tf_src"/terraform.tfstate.d/*/terraform.tfstate; do
+    [[ -f "$state" ]] || continue
+    pem="$(python3 - "$state" <<'PY' 2>/dev/null || true
+import json, sys
+state = json.load(open(sys.argv[1]))
+for res in state.get("resources", []):
+    if res.get("type") != "tls_private_key":
+        continue
+    for inst in res.get("instances", []):
+        key = inst.get("attributes", {}).get("private_key_pem") or ""
+        if key:
+            print(key, end="")
+            sys.exit(0)
+PY
+)"
+    if [[ -n "$pem" ]]; then
+      printf '%s\n' "$pem" > "$dest"
+      chmod 600 "$dest"
+      return 0
+    fi
+  done
+  return 1
+}
+
 restore_ansible_artifacts_to_workspace() {
   local repo_root="${REPO_ROOT:-.}" src="${HOL_ANSIBLE_STATE_DIR:-}"
   local ansible_dir="${repo_root}/ansible-playbooks"
@@ -195,6 +223,9 @@ restore_ansible_artifacts_to_workspace() {
       cp -f "$pem" "$ansible_dir/sshkey.pem"
       copied=1
       printf '[holautosa-dir] Using Terraform-generated key %s as sshkey.pem\n' "$(basename "$pem")"
+    elif _holautosa_key_from_tfstate "$tf_src" "$ansible_dir/sshkey.pem"; then
+      copied=1
+      printf '[holautosa-dir] Recovered sshkey.pem from tls_private_key in Terraform state\n'
     fi
   fi
 
