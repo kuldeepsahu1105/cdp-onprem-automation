@@ -281,7 +281,7 @@ ssl_key_file: "server.key"
 # -----------------------------------------------------------------------------
 # 04. Cloudera Manager, Runtime, parcel, and CSD repositories
 # -----------------------------------------------------------------------------
-cm_version: "7.13.3.0"
+cm_version: "7.13.4.0"
 # Archive path under .../p/cm7/ (cumulative hotfixes use patch/<version>/).
 cm_repo_version_path: >-
   {%- set cm_build = cm_version.split('.')[-1] | int -%}
@@ -291,8 +291,8 @@ cm_repo_version_path: >-
   {{ cm_version }}
   {%- endif -%}
 
-cdh_version: "7.3.3.0"
-# Spark3 is bundled in the CDH parcel for 7.3.1+; the CM service descriptor remains SPARK3_ON_YARN.
+# Naming changed after CDH 7.3.2 (SPs and CHFs are released as the next version, e.g. 7.3.2 SP1 is 7.4.0, 7.3.2 CHF1 is 7.3.3); CM follows the same convention.
+cdh_version: "7.3.4.0" in the CDH parcel for 7.3.1+; the CM service descriptor remains SPARK3_ON_YARN.
 cdh_spark_bundled_min_version: "7.3.1"
 base_cluster_spark3_service_name: spark3
 base_cluster_spark3_service_type: SPARK3_ON_YARN

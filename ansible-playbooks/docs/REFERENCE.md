@@ -45,8 +45,14 @@ Module migration (optional future): `cm_service` could replace CMS REST where `c
 | `python_version` | `3.11` | Python version (packages and module enablement) |
 | `postgresql_version` | `18` | PostgreSQL version |
 | `postgres_amazon_linux_2023_native_client_version` | (computed) | Native Amazon Linux 2023 `psql` client package version (`min(postgresql_version, 17)`); CM DB tasks on `cldr-mngr` may use this while the server stays `postgresql_version` |
-| `cm_version` | `7.13.3.0` | Cloudera Manager version |
-| `cdh_version` | `7.3.3.0` | CDH parcel version |
+| `cm_version` | `7.13.4.0` | Cloudera Manager version |
+| `cdh_version` | `7.3.4.0` | CDH parcel version |
+
+**Release naming after CDH 7.3.2 and for Cloudera Manager:** Cloudera changed its release naming convention after CDH 7.3.2. Service packs and hotfixes are no longer published under the original patch-level name. They are published under the next version number instead:
+- Service packs: 7.3.2 SP1 is released as `7.4.0`.
+- Hotfixes: 7.3.2 CHF1 is released as `7.3.3`. Later releases continue the same sequence, up to names such as `7.4.3`.
+
+The same convention applies to Cloudera Manager releases. Set `cdh_version` and `cm_version` to the exact name Cloudera publishes. The CDH parcel repository path (`cdh{{ major }}/{{ cdh_version }}/`) and parcel name are derived from `cdh_version`, so a mismatched value will point to a missing repository.
 
 **`python_version` scope:** On targets, this drives `os_vars` package names (`python{{ python_version }}`, pip/devel or venv/dev packages), RHEL 8 `dnf module enable python<version>`, and on RedHat the `python{{ python_version }}` / `pip{{ python_version }}` executables used in **06_prereq_setup.yml** for install and pip upgrade. It does **not** fully align every Python path in the repo:
 

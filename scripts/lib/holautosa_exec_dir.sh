@@ -168,18 +168,41 @@ persist_terraform_state_from_workspace() {
 restore_ansible_artifacts_to_workspace() {
   local repo_root="${REPO_ROOT:-.}" src="${HOL_ANSIBLE_STATE_DIR:-}"
   local ansible_dir="${repo_root}/ansible-playbooks"
+  local tf_src="${HOL_TERRAFORM_STATE_DIR:-}"
+  local pem copied=0
 
-  [[ -n "$src" && -d "$src" ]] || return 0
+  [[ -n "$src" && -d "$src" ]] || src=""
+  [[ -n "$src" || ( -n "$tf_src" && -d "$tf_src" ) ]] || return 0
   mkdir -p "$ansible_dir"
 
   # inventory.ini is regenerated from Terraform (public IPs). Restoring a stale
   # holautosa copy often points ansible_host at private VPC addresses Jenkins cannot reach.
-  [[ -f "$src/sshkey.pem" ]] && cp -f "$src/sshkey.pem" "$ansible_dir/sshkey.pem"
-  while IFS= read -r pem; do
-    [[ -n "$pem" ]] && cp -f "$pem" "$ansible_dir/"
-  done < <(find "$src" -maxdepth 1 -type f -name '*.pem' 2>/dev/null || true)
+  if [[ -n "$src" && -f "$src/sshkey.pem" ]]; then
+    cp -f "$src/sshkey.pem" "$ansible_dir/sshkey.pem"
+    copied=1
+  fi
+  if [[ -n "$src" ]]; then
+    while IFS= read -r pem; do
+      [[ -n "$pem" ]] && cp -f "$pem" "$ansible_dir/" && copied=1
+    done < <(find "$src" -maxdepth 1 -type f -name '*.pem' 2>/dev/null || true)
+  fi
 
-  printf '[holautosa-dir] Restored Ansible SSH keys from %s (inventory from Terraform)\n' "$src"
+  # Terraform writes the key-pair PEM into the TF dir and persists it under
+  # HOL_TERRAFORM_STATE_DIR; use it when the Ansible state has no key.
+  if [[ ! -f "$ansible_dir/sshkey.pem" && -n "$tf_src" && -d "$tf_src" ]]; then
+    pem="$(find "$tf_src" -maxdepth 1 -type f -name '*.pem' 2>/dev/null | head -1 || true)"
+    if [[ -n "$pem" ]]; then
+      cp -f "$pem" "$ansible_dir/sshkey.pem"
+      copied=1
+      printf '[holautosa-dir] Using Terraform-generated key %s as sshkey.pem\n' "$(basename "$pem")"
+    fi
+  fi
+
+  if [[ "$copied" -eq 1 ]]; then
+    printf '[holautosa-dir] Restored Ansible SSH keys from %s (inventory from Terraform)\n' "$src"
+  else
+    printf '[holautosa-dir] No SSH key found in %s or %s (inventory from Terraform)\n' "$src" "${tf_src:-<unset>}"
+  fi
 }
 
 persist_ansible_artifacts_from_workspace() {
