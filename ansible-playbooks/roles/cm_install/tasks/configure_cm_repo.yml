@@ -54,7 +54,7 @@
           connect-timeout = 15
           max-time = 120
       register: cm_repo_ipv4_download
-      throttle: 4
+      throttle: 1
       changed_when: false
       failed_when: false
       no_log: true
