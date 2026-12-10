@@ -28,6 +28,13 @@ for path in (config_path, group_vars_path):
     values = yaml.safe_load(path.read_text())
     assert {key: values[key] for key in expected} == expected
 
+repo_version_path = yaml.safe_load(group_vars_path.read_text())[
+    "cm_repo_version_path"
+]
+assert "patch/" not in repo_version_path
+assert "cm_version ~ '.0'" in repo_version_path
+assert "cm_version.split('.') | length == 3" in repo_version_path
+
 mirror_tasks = yaml.safe_load(mirror_path.read_text())
 tasks_by_name = {task.get("name"): task for task in mirror_tasks}
 resolver = tasks_by_name[

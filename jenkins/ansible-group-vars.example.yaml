@@ -6,6 +6,7 @@
 # cluster_domain_skip_ozone_hostname_validation: true   # only for existing .local / .internal brownfield
 # ipaadmin_password: "ChangeMe@123"
 # cm_version: "7.13.4.0"
+# cm_repo_version_path: "7.13.4.0"  # optional; use patch/<version> only when the archive actually publishes that layout
 # autotls_enabled: true   # default in group_vars — Cloudera Auto-TLS (playbook 27, CM HTTPS :7183); false = manual TLS only
 # cm_autotls_force_run: true   # CM_TLS_KRB_LDAP / 27 — re-run generateCmca when CM already reports Auto-TLS (e.g. missing truststore)
 # cdh_version: "7.3.4.0"
