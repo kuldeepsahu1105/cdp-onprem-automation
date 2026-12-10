@@ -367,7 +367,7 @@
                   ~ '-1.cdh'
                   ~ cdh_version.split('.')[:3] | join('.')
                   ~ '.p'
-                  ~ cdh_version.split('.')[-1]
+                  ~ cdh_release_patch
                 )
                 | regex_escape
               )

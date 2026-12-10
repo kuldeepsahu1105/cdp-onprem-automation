@@ -120,6 +120,19 @@ def _normalize_cm_release_overrides(overrides: dict) -> None:
         overrides["cm_repo_version_path"] = normalized_version
 
 
+def _normalize_cdh_release_overrides(overrides: dict) -> None:
+    """Canonicalize three-part CDH releases to their published .0 directory."""
+    raw_version = str(overrides.get("cdh_version", "")).strip()
+    if raw_version and len(raw_version.split(".")) == 3:
+        normalized_version = f"{raw_version}.0"
+        print(
+            f"[ansible-vars] WARN: cdh_version {raw_version} normalized to "
+            f"{normalized_version}",
+            file=sys.stderr,
+        )
+        overrides["cdh_version"] = normalized_version
+
+
 def _jenkins_controller_defaults() -> dict:
     """Ansible from Jenkins cannot reach VPC RFC1918 addresses — use public IPs / delegate probes."""
     if not _running_on_jenkins():
@@ -210,6 +223,7 @@ def main() -> int:
 
     _normalize_deployment_portal_http_port(overrides)
     _normalize_cm_release_overrides(overrides)
+    _normalize_cdh_release_overrides(overrides)
 
     # Jenkins controller safety defaults win over ANSIBLE_GROUP_VARS_YAML (e.g. cm_api_verify_mode: warn).
     overrides.update(_jenkins_controller_defaults())

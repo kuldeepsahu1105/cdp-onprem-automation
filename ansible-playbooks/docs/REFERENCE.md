@@ -48,6 +48,7 @@ Module migration (optional future): `cm_service` could replace CMS REST where `c
 | `cm_version` | `7.13.4.0` | Cloudera Manager version |
 | `cm_repo_version_path` | Derived from `cm_version` | Directory below `/p/cm7/`: three-part versions gain `.0`; four-part builds `1`–`99` use `patch/<version>`; `.0` and high builds such as `7.13.2.20000` use the direct directory |
 | `cdh_version` | `7.3.4.0` | CDH parcel version |
+| `cdh_version_normalized` / `cdh_release_patch` | Derived | Three-part CDH releases gain `.0` and select parcel patch `p0`; four-part releases use their explicit final patch component |
 
 **`python_version` scope:** On targets, this drives `os_vars` package names (`python{{ python_version }}`, pip/devel or venv/dev packages), RHEL 8 `dnf module enable python<version>`, and on RedHat the `python{{ python_version }}` / `pip{{ python_version }}` executables used in **06_prereq_setup.yml** for install and pip upgrade. It does **not** fully align every Python path in the repo:
 

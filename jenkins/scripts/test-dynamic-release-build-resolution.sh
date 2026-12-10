@@ -85,7 +85,7 @@ selection = next(
 selection_expression = selection["ansible.builtin.set_fact"][
     "base_cluster_cdh_parcel_versions_available"
 ]
-assert "cdh_version.split('.')[-1]" in selection_expression
+assert "cdh_release_patch" in selection_expression
 
 mirror_fact_tasks = yaml.safe_load(mirror_facts_path.read_text())
 mirror_facts_by_name = {
@@ -95,7 +95,7 @@ assert "Read configured CDH parcel manifest for internal mirror" in mirror_facts
 mirror_selection = mirror_facts_by_name[
     "Select published CDH parcel file for internal mirror target"
 ]["ansible.builtin.set_fact"]["cdh_mirror_parcel_filenames_available"]
-assert "cdh_version.split('.')[-1]" in mirror_selection
+assert "cdh_release_patch" in mirror_selection
 assert "cdh_parcel_os_suffix_effective" in mirror_selection
 
 print("Dynamic CM and CDH build resolution checks passed")
