@@ -53,6 +53,26 @@ assert values["cm_version"] == "7.13.2.6"
 assert values["cm_repo_version_path"] == "patch/7.13.2.6"
 PY
 
+# High-build historical releases use the direct archive directory.
+cat >"$TMP_DIR/high-build.yml" <<'YAML'
+cm_version: "7.13.2.20000"
+cm_repo_version_path: "7.13.2.20000"
+YAML
+
+ANSIBLE_GROUP_VARS_FILE="$TMP_DIR/high-build.yml" \
+  python3 "$RENDERER" "$TMP_DIR/high-build-output.yml" >/dev/null
+
+python3 - "$TMP_DIR/high-build-output.yml" <<'PY'
+import sys
+import yaml
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    values = yaml.safe_load(stream)
+
+assert values["cm_version"] == "7.13.2.20000"
+assert values["cm_repo_version_path"] == "7.13.2.20000"
+PY
+
 # Textarea keys survive merge; Jenkins controller safety defaults override reachability keys.
 ANSIBLE_GROUP_VARS_FILE="$TMP_DIR/input.yml" \
   ANSIBLE_CONTROL_VIA_JENKINS=1 \

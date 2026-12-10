@@ -282,15 +282,20 @@ ssl_key_file: "server.key"
 # 04. Cloudera Manager, Runtime, parcel, and CSD repositories
 # -----------------------------------------------------------------------------
 cm_version: "7.13.4.0"
-# Archive path under .../p/cm7/. Three-part overrides are normalized to the
-# published four-part release directory. Override this variable explicitly
-# with patch/<version> only for a release confirmed to use that layout.
+# Archive path under .../p/cm7/. Three-part releases gain .0; historical
+# four-part hotfix builds 1-99 use patch/<version>; .0 and high-build releases
+# such as 7.13.2.20000 use the direct version directory.
 cm_repo_version_path: >-
-  {{
-    cm_version ~ '.0'
-    if cm_version.split('.') | length == 3
-    else cm_version
-  }}
+  {%- set cm_parts = cm_version.split('.') -%}
+  {%- set cm_normalized = cm_version ~ '.0'
+      if cm_parts | length == 3 else cm_version -%}
+  {%- set cm_build = cm_parts[-1] | int
+      if cm_parts | length == 4 else 0 -%}
+  {%- if cm_parts | length == 4 and cm_build >= 1 and cm_build < 100 -%}
+  patch/{{ cm_normalized }}
+  {%- else -%}
+  {{ cm_normalized }}
+  {%- endif -%}
 
 cdh_version: "7.3.4.0"
 # Spark3 is bundled in the CDH parcel for 7.3.1+; the CM service descriptor remains SPARK3_ON_YARN.

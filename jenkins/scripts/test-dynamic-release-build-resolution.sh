@@ -10,6 +10,7 @@ python3 - \
   "${repo_root}/ansible-playbooks/roles/cdh_base_cluster/tasks/setup_base_cluster.yml" \
   "${repo_root}/ansible-playbooks/roles/cm_install/tasks/set_cm_mirror_facts.yml" <<'PY'
 import json
+from jinja2 import Environment
 from pathlib import Path
 import subprocess
 import sys
@@ -31,9 +32,11 @@ for path in (config_path, group_vars_path):
 repo_version_path = yaml.safe_load(group_vars_path.read_text())[
     "cm_repo_version_path"
 ]
-assert "patch/" not in repo_version_path
-assert "cm_version ~ '.0'" in repo_version_path
-assert "cm_version.split('.') | length == 3" in repo_version_path
+template = Environment().from_string(repo_version_path)
+assert template.render(cm_version="7.13.4").strip() == "7.13.4.0"
+assert template.render(cm_version="7.13.4.0").strip() == "7.13.4.0"
+assert template.render(cm_version="7.13.2.6").strip() == "patch/7.13.2.6"
+assert template.render(cm_version="7.13.2.20000").strip() == "7.13.2.20000"
 
 mirror_tasks = yaml.safe_load(mirror_path.read_text())
 tasks_by_name = {task.get("name"): task for task in mirror_tasks}
