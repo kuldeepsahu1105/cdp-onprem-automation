@@ -12,6 +12,8 @@ cm_repo_username: from-yaml
 nested_override:
   retries: 7
   enabled: true
+cm_version: "7.13.4"
+cm_repo_version_path: "patch/7.13.4"
 YAML
 
 ANSIBLE_GROUP_VARS_FILE="$TMP_DIR/input.yml" \
@@ -27,6 +29,28 @@ with open(sys.argv[1], encoding="utf-8") as stream:
 assert values["arbitrary_future_variable"] == "accepted"
 assert values["cm_repo_username"] == "from-yaml"
 assert values["nested_override"] == {"retries": 7, "enabled": True}
+assert values["cm_version"] == "7.13.4.0"
+assert values["cm_repo_version_path"] == "7.13.4.0"
+PY
+
+# Explicit cumulative patch paths with a four-part build remain unchanged.
+cat >"$TMP_DIR/patch.yml" <<'YAML'
+cm_version: "7.13.2.6"
+cm_repo_version_path: "patch/7.13.2.6"
+YAML
+
+ANSIBLE_GROUP_VARS_FILE="$TMP_DIR/patch.yml" \
+  python3 "$RENDERER" "$TMP_DIR/patch-output.yml" >/dev/null
+
+python3 - "$TMP_DIR/patch-output.yml" <<'PY'
+import sys
+import yaml
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    values = yaml.safe_load(stream)
+
+assert values["cm_version"] == "7.13.2.6"
+assert values["cm_repo_version_path"] == "patch/7.13.2.6"
 PY
 
 # Textarea keys survive merge; Jenkins controller safety defaults override reachability keys.

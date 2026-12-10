@@ -87,6 +87,39 @@ def _normalize_deployment_portal_http_port(overrides: dict) -> None:
         overrides["deployment_portal_http_port"] = 81
 
 
+def _normalize_cm_release_overrides(overrides: dict) -> None:
+    """Migrate the obsolete inferred patch path for ordinary four-part releases."""
+    raw_version = str(overrides.get("cm_version", "")).strip()
+    if not raw_version:
+        return
+
+    version_parts = raw_version.split(".")
+    normalized_version = (
+        f"{raw_version}.0" if len(version_parts) == 3 else raw_version
+    )
+    if normalized_version != raw_version:
+        print(
+            f"[ansible-vars] WARN: cm_version {raw_version} normalized to "
+            f"{normalized_version}",
+            file=sys.stderr,
+        )
+        overrides["cm_version"] = normalized_version
+
+    repo_path = str(overrides.get("cm_repo_version_path", "")).strip()
+    legacy_patch_paths = set()
+    if normalized_version.endswith(".0"):
+        legacy_patch_paths.add(f"patch/{normalized_version[:-2]}")
+        if len(version_parts) == 3:
+            legacy_patch_paths.add(f"patch/{raw_version}")
+    if repo_path in legacy_patch_paths:
+        print(
+            f"[ansible-vars] WARN: obsolete cm_repo_version_path {repo_path} "
+            f"normalized to {normalized_version}",
+            file=sys.stderr,
+        )
+        overrides["cm_repo_version_path"] = normalized_version
+
+
 def _jenkins_controller_defaults() -> dict:
     """Ansible from Jenkins cannot reach VPC RFC1918 addresses — use public IPs / delegate probes."""
     if not _running_on_jenkins():
@@ -176,6 +209,7 @@ def main() -> int:
         overrides[var_name] = raw in ("true", "1", "yes", "on")
 
     _normalize_deployment_portal_http_port(overrides)
+    _normalize_cm_release_overrides(overrides)
 
     # Jenkins controller safety defaults win over ANSIBLE_GROUP_VARS_YAML (e.g. cm_api_verify_mode: warn).
     overrides.update(_jenkins_controller_defaults())

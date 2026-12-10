@@ -37,5 +37,11 @@ assert "no_log:" not in tasks_text
 assert ".ipv4-download" not in tasks_text
 assert "community.general.ini_file" not in tasks_text
 
+renderer = (
+    root / "jenkins/scripts/render-ansible-group-vars-override.py"
+).read_text()
+assert "def _normalize_cm_release_overrides" in renderer
+assert 'overrides["cm_repo_version_path"] = normalized_version' in renderer
+
 print("CM public repository bootstrap checks passed")
 PY
