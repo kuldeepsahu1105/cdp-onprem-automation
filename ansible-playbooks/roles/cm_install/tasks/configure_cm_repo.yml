@@ -37,18 +37,7 @@
     owner: root
     group: root
     mode: "0644"
-  when:
-    - ansible_os_family == "RedHat"
-    - cm_repo_source == 'public'
-
-- name: Force IPv4 for Cloudera Manager yum repository access
-  community.general.ini_file:
-    path: "{{ os.cm_repo_dir }}/{{ os.cm_repo_file }}"
-    section: cloudera-manager
-    option: ip_resolve
-    value: "4"
-    no_extra_spaces: true
-    mode: "0644"
+  diff: false
   when:
     - ansible_os_family == "RedHat"
     - cm_repo_source == 'public'

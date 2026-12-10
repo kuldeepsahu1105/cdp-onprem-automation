@@ -22,20 +22,16 @@ public_task = tasks_by_name[
 template = public_task["ansible.builtin.template"]
 assert template["src"] == "templates/cloudera-manager.repo.j2"
 assert template["dest"] == "{{ os.cm_repo_dir }}/{{ os.cm_repo_file }}"
+assert public_task["diff"] is False
 assert public_task["when"] == [
     'ansible_os_family == "RedHat"',
     "cm_repo_source == 'public'",
 ]
 
-ipv4_task = tasks_by_name[
-    "Force IPv4 for Cloudera Manager yum repository access"
-]
-assert ipv4_task["community.general.ini_file"]["option"] == "ip_resolve"
-assert ipv4_task["community.general.ini_file"]["value"] == "4"
-
 assert "Download Cloudera Manager yum repo over IPv4" not in tasks_text
 assert "no_log:" not in tasks_text
 assert ".ipv4-download" not in tasks_text
+assert "community.general.ini_file" not in tasks_text
 
 repo_template = (
     root
@@ -46,6 +42,7 @@ for required in (
     "gpgkey={{ cm_repo_public_base_url }}/cm7/",
     "username={{ cm_repo_username }}",
     "password={{ cm_repo_password }}",
+    "ip_resolve=4",
 ):
     assert required in repo_template
 
