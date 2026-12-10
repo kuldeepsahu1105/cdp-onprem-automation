@@ -58,6 +58,10 @@
       changed_when: false
       failed_when: false
       no_log: true
+      # archive.cloudera.com returns transient 503s when many hosts fetch at once
+      until: cm_repo_ipv4_download.rc | int == 0
+      retries: "{{ cm_repo_download_retries | default(8) }}"
+      delay: "{{ cm_repo_download_delay | default(45) }}"
 
     - name: Require successful Cloudera Manager yum repo IPv4 download
       ansible.builtin.assert:
