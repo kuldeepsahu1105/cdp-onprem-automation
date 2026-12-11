@@ -36,9 +36,11 @@ Authoritative matrix: [Service Dependencies in Cloudera Manager](https://docs.cl
 
 ## Iceberg
 
-CDP Runtime 7.3.x provides Iceberg through Hive, Impala, and Spark rather than a
-standalone `ICEBERG` CM service. The `iceberg` toggle therefore validates those
-engine dependencies and does not render a service or role.
+CDP Runtime 7.3.3+ exposes Iceberg Replication as the
+`ICEBERG_REPLICATION` CM service. The `iceberg` toggle creates its
+`ICEBERG_REPLICATION_ADMINSERVER` role and links the service to HDFS, Hive
+Metastore, and YARN. Older 7.3.x releases retain engine-level Iceberg capability
+without that CM service.
 
 ## Ranger + Solr
 

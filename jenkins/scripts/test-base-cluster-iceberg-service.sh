@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+TASKS="$REPO_ROOT/ansible-playbooks/roles/cdh_base_cluster/tasks/setup_base_cluster.yml"
+SPEC="$REPO_ROOT/ansible-playbooks/roles/cdh_base_cluster/templates/base_cluster_cluster_spec.j2"
+
+python3 - "$TASKS" "$SPEC" <<'PY'
+from pathlib import Path
+import sys
+
+tasks = Path(sys.argv[1]).read_text()
+spec = Path(sys.argv[2]).read_text()
+
+assert "cdh_version_normalized is version('7.3.3.0', '>=')" in tasks
+assert "{ service: iceberg, dependency: hdfs }" in tasks
+assert "{ service: iceberg, dependency: hive }" in tasks
+assert "{ service: iceberg, dependency: yarn }" in tasks
+assert "{ service: iceberg, dependency: impala }" not in tasks
+assert "{ service: iceberg, dependency: spark3 }" not in tasks
+
+assert "type: ICEBERG_REPLICATION" in spec
+assert "type: ICEBERG_REPLICATION_ADMINSERVER" in spec
+assert "hdfs_service:" in spec
+assert "hms_service:" in spec
+assert "yarn_service:" in spec
+assert spec.count("base_cluster_iceberg_replication_supported") == 2
+
+print("OK: Runtime 7.3.3+ creates the supported Iceberg Replication service")
+PY

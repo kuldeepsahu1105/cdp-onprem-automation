@@ -148,6 +148,17 @@ services:
       - type: HIVEMETASTORE
       - type: GATEWAY
 {% endif %}
+{% if (svc.iceberg | default(true) | bool) and (base_cluster_iceberg_replication_supported | default(false) | bool) %}
+  - name: iceberg-replication
+    type: ICEBERG_REPLICATION
+    display_name: Iceberg Replication
+    config:
+      hdfs_service: "{{ 'hdfs' if svc.hdfs | default(true) else '' }}"
+      hms_service: "{{ 'hive' if svc.hive | default(true) else '' }}"
+      yarn_service: "{{ 'yarn' if svc.yarn | default(true) else '' }}"
+    role_groups:
+      - type: ICEBERG_REPLICATION_ADMINSERVER
+{% endif %}
 {% if svc.hive_on_tez | default(true) %}
   - name: hive_on_tez
     type: HIVE_ON_TEZ
@@ -438,6 +449,10 @@ host_templates:
 {% if svc.hive | default(true) %}
       - service: HIVE
         type: HIVEMETASTORE
+{% endif %}
+{% if (svc.iceberg | default(true) | bool) and (base_cluster_iceberg_replication_supported | default(false) | bool) %}
+      - service: ICEBERG_REPLICATION
+        type: ICEBERG_REPLICATION_ADMINSERVER
 {% endif %}
 {% if svc.hive_on_tez | default(true) %}
       - service: HIVE_ON_TEZ

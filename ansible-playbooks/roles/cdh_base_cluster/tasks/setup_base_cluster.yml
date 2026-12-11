@@ -125,9 +125,9 @@
     - { service: nifi, dependency: hdfs }
     - { service: nifi, dependency: zookeeper }
     - { service: phoenix, dependency: hbase }
+    - { service: iceberg, dependency: hdfs }
     - { service: iceberg, dependency: hive }
-    - { service: iceberg, dependency: impala }
-    - { service: iceberg, dependency: spark3 }
+    - { service: iceberg, dependency: yarn }
   loop_control:
     label: "{{ item.service }} requires {{ item.dependency }}"
 
@@ -214,6 +214,11 @@
     - base_cluster_install_services.ranger | default(true) | bool
     - base_cluster_ranger_usersync_configure_effective | bool
 
+- name: Resolve Iceberg Replication service support
+  ansible.builtin.set_fact:
+    base_cluster_iceberg_replication_supported: >-
+      {{ cdh_version_normalized is version('7.3.3.0', '>=') }}
+
 - name: Build cluster specification
   ansible.builtin.set_fact:
     base_cluster_spec: "{{ lookup('template', 'base_cluster_cluster_spec.j2') | from_yaml }}"
@@ -275,9 +280,20 @@
 - name: Show enabled Iceberg engine capability
   ansible.builtin.debug:
     msg: >-
-      Iceberg is enabled through Hive, Impala, and Spark3. CDP 7.3.2 and the
-      cloudera.cluster service catalog do not expose a standalone ICEBERG service.
-  when: base_cluster_install_services.iceberg | default(true) | bool
+      Iceberg Replication is enabled as a CM service with its Admin Server,
+      backed by HDFS, Hive Metastore, and YARN.
+  when:
+    - base_cluster_install_services.iceberg | default(true) | bool
+    - base_cluster_iceberg_replication_supported | bool
+
+- name: Show legacy Iceberg engine capability
+  ansible.builtin.debug:
+    msg: >-
+      Iceberg is enabled through Hive, Impala, and Spark3. Runtime versions
+      before 7.3.3 do not expose the ICEBERG_REPLICATION CM service.
+  when:
+    - base_cluster_install_services.iceberg | default(true) | bool
+    - not (base_cluster_iceberg_replication_supported | bool)
 
 - name: Find invalid role mappings
   ansible.builtin.set_fact:
