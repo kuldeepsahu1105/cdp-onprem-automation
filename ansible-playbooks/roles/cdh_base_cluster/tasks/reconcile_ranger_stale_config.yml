@@ -50,34 +50,6 @@
       }}.
   when: base_cluster_ranger_stale_roles | length > 0
 
-- name: Ranger stale config | Deploy client configuration
-  ansible.builtin.uri:
-    url: >-
-      {{ cm_cluster_module_api_url }}/clusters/{{ cdh_basecluster_name
-      }}/services/ranger/commands/deployClientConfig
-    method: POST
-    user: "{{ cm_admin_user }}"
-    password: "{{ cm_admin_pass }}"
-    force_basic_auth: true
-    validate_certs: false
-    body_format: json
-    body: {}
-    status_code: [200]
-    follow_redirects: none
-  register: base_cluster_ranger_deploy_client_config
-  delegate_to: "{{ cm_cluster_module_delegate_to }}"
-  when: base_cluster_ranger_stale_roles | length > 0
-
-- name: Ranger stale config | Wait for client configuration deployment
-  ansible.builtin.include_tasks: "{{ playbook_dir }}/common_tasks/wait_cm_api_command.yml"
-  vars:
-    cm_krb_api_url: "{{ cm_cluster_module_api_url }}"
-    cm_api_command_id: "{{ base_cluster_ranger_deploy_client_config.json.id }}"
-    cm_api_command_allow_already_exists: false
-  when:
-    - base_cluster_ranger_stale_roles | length > 0
-    - base_cluster_ranger_deploy_client_config.json.id is defined
-
 - name: Ranger stale config | Restart service
   ansible.builtin.uri:
     url: >-
@@ -134,8 +106,7 @@
         | list
         | length == 0
     fail_msg: >-
-      Ranger configuration remains stale after deployClientConfig and service
-      restart. Stale roles: {{
+      Ranger configuration remains stale after service restart. Stale roles: {{
         base_cluster_ranger_roles_after_stale_reconcile.json['items']
         | default([])
         | selectattr('configStalenessStatus', 'defined')

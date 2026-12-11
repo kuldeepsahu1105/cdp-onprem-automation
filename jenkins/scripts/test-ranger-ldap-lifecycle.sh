@@ -81,9 +81,9 @@ assert "no_log: true" in tasks
 assert "base_cluster_required_config_changed" in tasks
 assert "base_cluster_existing_restart_required" in tasks
 assert "Reconcile stale Ranger configuration after startup" in tasks
-assert tasks.index(
-    "Refresh base cluster client and monitoring configuration after startup"
-) < tasks.index("Reconcile stale Ranger configuration after startup")
+assert tasks.index("Wait for cluster startup") < tasks.index(
+    "Reconcile stale Ranger configuration after startup"
+)
 assert "cm_config_desired | dict2items" in reconcile
 assert "cm_config_require_known_names" in reconcile
 assert "difference(" in reconcile
@@ -93,10 +93,7 @@ assert "STARTTLS is valid only with ldap://" in validation
 assert "identity_provider_effective" in validation
 
 assert "configStalenessStatus" in stale_reconcile
-deploy = stale_by_name["Ranger stale config | Deploy client configuration"]
-assert deploy["ansible.builtin.uri"]["url"].endswith(
-    "/services/ranger/commands/deployClientConfig"
-)
+assert "/services/ranger/commands/deployClientConfig" not in stale_reconcile
 restart = stale_by_name["Ranger stale config | Restart service"]
 assert restart["ansible.builtin.uri"]["url"].endswith(
     "/services/ranger/commands/restart"
