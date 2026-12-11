@@ -129,9 +129,18 @@
         )
         + (
           [
-            {'service': 'spark3_on_yarn', 'command': 'CreateSparkHistoryDirCommand'},
-            {'service': 'spark3_on_yarn', 'command': 'CreateSparkUserDirCommand'},
-            {'service': 'spark3_on_yarn', 'command': 'CreateSparkDriverLogDirCommand'}
+            {
+              'service': base_cluster_spark3_service_name,
+              'command': 'CreateSparkHistoryDirCommand'
+            },
+            {
+              'service': base_cluster_spark3_service_name,
+              'command': 'CreateSparkUserDirCommand'
+            },
+            {
+              'service': base_cluster_spark3_service_name,
+              'command': 'CreateSparkDriverLogDirCommand'
+            }
           ]
           if (base_cluster_install_services.spark3 | default(true) | bool)
           else []
