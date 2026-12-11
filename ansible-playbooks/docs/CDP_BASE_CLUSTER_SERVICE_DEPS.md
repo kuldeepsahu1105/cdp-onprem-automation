@@ -40,7 +40,9 @@ CDP Runtime 7.3.3+ exposes Iceberg Replication as the
 `ICEBERG_REPLICATION` CM service. The `iceberg` toggle creates its
 `ICEBERG_REPLICATION_ADMINSERVER` role and links the service to HDFS, Hive
 Metastore, and YARN. Older 7.3.x releases retain engine-level Iceberg capability
-without that CM service.
+without that CM service. Existing populated 7.3.3+ clusters may add this service
+and role in place; other missing service types remain blocked from automatic
+topology mutation.
 
 ## Ranger + Solr
 

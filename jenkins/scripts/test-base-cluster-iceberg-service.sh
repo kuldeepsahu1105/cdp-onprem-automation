@@ -26,5 +26,13 @@ assert "hms_service:" in spec
 assert "yarn_service:" in spec
 assert spec.count("base_cluster_iceberg_replication_supported") == 2
 
+assert "base_cluster_unsupported_missing_service_types" in tasks
+assert "difference(['ICEBERG_REPLICATION'])" in tasks
+assert "Add missing Iceberg Replication service to existing cluster" in tasks
+assert "cloudera.cluster.service:" in tasks
+assert "Add missing Iceberg Replication Admin Server" in tasks
+assert "type: ICEBERG_REPLICATION_ADMINSERVER" in tasks
+assert "'ICEBERG_REPLICATION' in base_cluster_missing_service_types" in tasks
+
 print("OK: Runtime 7.3.3+ creates the supported Iceberg Replication service")
 PY

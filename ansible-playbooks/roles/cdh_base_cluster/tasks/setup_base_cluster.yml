@@ -939,6 +939,14 @@
       the phased install in place and preserving parcel download/distribution.
   when: base_cluster_pre_template_resume_safe | bool
 
+- name: Classify unsupported missing services on populated cluster
+  ansible.builtin.set_fact:
+    base_cluster_unsupported_missing_service_types: >-
+      {{
+        base_cluster_missing_service_types
+        | difference(['ICEBERG_REPLICATION'])
+      }}
+
 - name: Delete incomplete base cluster with name {{ cdh_basecluster_name }}
   ansible.builtin.uri:
     url: "{{ cm_cluster_module_api_url }}/clusters/{{ cdh_basecluster_name }}"
@@ -982,11 +990,12 @@
 - name: Check existing cluster services
   ansible.builtin.assert:
     that:
-      - base_cluster_missing_service_types | length == 0
+      - base_cluster_unsupported_missing_service_types | length == 0
     fail_msg: >-
       Existing populated base cluster with name {{ cdh_basecluster_name }} is missing requested
-      service types: {{ base_cluster_missing_service_types | join(', ') }}. The cluster module
-      cannot safely reconcile service topology on an existing populated cluster.
+      service types that cannot be added safely:
+      {{ base_cluster_unsupported_missing_service_types | join(', ') }}.
+      Iceberg Replication is the only supported additive service migration.
   when:
     - existing_cluster.status == 200
     - not (base_cluster_create_required | bool)
@@ -1593,6 +1602,10 @@
     base_cluster_install_services.ozone | default(true) | bool
     or base_cluster_install_services.kafka | default(true) | bool
     or base_cluster_install_services.hue | default(true) | bool
+    or (
+      base_cluster_install_services.iceberg | default(true) | bool
+      and base_cluster_iceberg_replication_supported | default(false) | bool
+    )
   delegate_to: "{{ cm_cluster_module_delegate_to }}"
 
 - name: Select Base master CM host
@@ -1617,6 +1630,133 @@
     base_cluster_install_services.ozone | default(true) | bool
     or base_cluster_install_services.kafka | default(true) | bool
     or base_cluster_install_services.hue | default(true) | bool
+    or (
+      base_cluster_install_services.iceberg | default(true) | bool
+      and base_cluster_iceberg_replication_supported | default(false) | bool
+    )
+
+- name: Resolve Iceberg Replication service specification
+  ansible.builtin.set_fact:
+    base_cluster_iceberg_service_spec: >-
+      {{
+        base_cluster_spec.services
+        | selectattr('type', 'equalto', 'ICEBERG_REPLICATION')
+        | first
+        | default({})
+      }}
+  when:
+    - base_cluster_install_services.iceberg | default(true) | bool
+    - base_cluster_iceberg_replication_supported | default(false) | bool
+
+- name: Add missing Iceberg Replication service to existing cluster
+  cloudera.cluster.service:
+    host: "{{ cm_cluster_module_host }}"
+    port: "{{ cm_cluster_module_port }}"
+    version: "{{ cm_api_version }}"
+    force_tls: "{{ cm_cluster_module_force_tls }}"
+    username: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    verify_tls: false
+    cluster: "{{ cdh_basecluster_name }}"
+    service: "{{ base_cluster_iceberg_service_spec.name }}"
+    display_name: "{{ base_cluster_iceberg_service_spec.display_name }}"
+    type: "{{ base_cluster_iceberg_service_spec.type }}"
+    state: present
+  register: base_cluster_iceberg_service_create
+  when:
+    - existing_cluster.status == 200
+    - not (base_cluster_create_required | bool)
+    - "'ICEBERG_REPLICATION' in base_cluster_missing_service_types"
+  delegate_to: "{{ cm_cluster_module_delegate_to }}"
+
+- name: Configure Iceberg Replication service links
+  cloudera.cluster.service_config:
+    host: "{{ cm_cluster_module_host }}"
+    port: "{{ cm_cluster_module_port }}"
+    version: "{{ cm_api_version }}"
+    force_tls: "{{ cm_cluster_module_force_tls }}"
+    username: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    verify_tls: false
+    cluster: "{{ cdh_basecluster_name }}"
+    service: "{{ base_cluster_iceberg_service_spec.name }}"
+    parameters: "{{ base_cluster_iceberg_service_spec.config }}"
+  register: base_cluster_iceberg_service_config
+  when:
+    - existing_cluster.status == 200
+    - not (base_cluster_create_required | bool)
+    - base_cluster_install_services.iceberg | default(true) | bool
+    - base_cluster_iceberg_replication_supported | default(false) | bool
+  delegate_to: "{{ cm_cluster_module_delegate_to }}"
+
+- name: Read Iceberg Replication roles
+  ansible.builtin.uri:
+    url: >-
+      {{ cm_cluster_module_api_url }}/clusters/{{ cdh_basecluster_name
+      }}/services/{{ base_cluster_iceberg_service_spec.name }}/roles?view=summary
+    method: GET
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: yes
+    validate_certs: no
+    status_code: [200]
+    follow_redirects: none
+  register: base_cluster_iceberg_roles
+  changed_when: false
+  when:
+    - existing_cluster.status == 200
+    - not (base_cluster_create_required | bool)
+    - base_cluster_install_services.iceberg | default(true) | bool
+    - base_cluster_iceberg_replication_supported | default(false) | bool
+  delegate_to: "{{ cm_cluster_module_delegate_to }}"
+
+- name: Add missing Iceberg Replication Admin Server
+  ansible.builtin.uri:
+    url: >-
+      {{ cm_cluster_module_api_url }}/clusters/{{ cdh_basecluster_name
+      }}/services/{{ base_cluster_iceberg_service_spec.name }}/roles
+    method: POST
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: yes
+    validate_certs: no
+    body_format: json
+    body:
+      items:
+        - type: ICEBERG_REPLICATION_ADMINSERVER
+          hostRef:
+            hostId: "{{ base_cluster_master_cm_host_id }}"
+            hostname: "{{ base_master_fqdn }}"
+    status_code: [200, 201, 204]
+    follow_redirects: none
+  register: base_cluster_iceberg_admin_create
+  changed_when: true
+  when:
+    - existing_cluster.status == 200
+    - not (base_cluster_create_required | bool)
+    - base_cluster_install_services.iceberg | default(true) | bool
+    - base_cluster_iceberg_replication_supported | default(false) | bool
+    - >-
+      base_cluster_iceberg_roles.json['items'] | default([])
+      | selectattr('type', 'equalto', 'ICEBERG_REPLICATION_ADMINSERVER')
+      | list
+      | length == 0
+  delegate_to: "{{ cm_cluster_module_delegate_to }}"
+
+- name: Track Iceberg Replication additive changes
+  ansible.builtin.set_fact:
+    base_cluster_required_config_changed: >-
+      {{
+        base_cluster_required_config_changed | bool
+        or base_cluster_iceberg_service_create.changed | default(false) | bool
+        or base_cluster_iceberg_service_config.changed | default(false) | bool
+        or base_cluster_iceberg_admin_create.changed | default(false) | bool
+      }}
+  when:
+    - existing_cluster.status == 200
+    - not (base_cluster_create_required | bool)
+    - base_cluster_install_services.iceberg | default(true) | bool
+    - base_cluster_iceberg_replication_supported | default(false) | bool
 
 - name: Read Hue roles
   ansible.builtin.uri:
