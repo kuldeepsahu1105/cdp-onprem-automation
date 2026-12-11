@@ -4,13 +4,19 @@ set -euo pipefail
 REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/configure_cm_cms_autotls_trust.yml"
 BASE_TASKS="$REPO_ROOT/ansible-playbooks/roles/cdh_base_cluster/tasks/setup_base_cluster.yml"
+CMS_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/configure_cm_cms_api.yml"
+POST_AUTOTLS_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/reconcile_cm_cms_after_autotls.yml"
+HEALTH_TASKS="$REPO_ROOT/ansible-playbooks/roles/cdh_base_cluster/tasks/verify_base_cluster_service_health.yml"
 
-python3 - "$TASKS" "$BASE_TASKS" <<'PY'
+python3 - "$TASKS" "$BASE_TASKS" "$CMS_TASKS" "$POST_AUTOTLS_TASKS" "$HEALTH_TASKS" <<'PY'
 from pathlib import Path
 import sys
 
 tasks = Path(sys.argv[1]).read_text()
 base_tasks = Path(sys.argv[2]).read_text()
+cms_tasks = Path(sys.argv[3]).read_text()
+post_autotls_tasks = Path(sys.argv[4]).read_text()
+health_tasks = Path(sys.argv[5]).read_text()
 
 drift_start = tasks.index("- name: CMS — detect drift in MGMT TLS client truststore settings")
 drift_end = tasks.index("- name: CMS — detect obsolete service-level client keystore safety valve", drift_start)
@@ -32,8 +38,14 @@ def truststore_needs_update(location_matches, autotls_applied=False, explicit_re
     return not location_matches or autotls_applied or explicit_repair
 
 
-def servicemonitor_needs_update(checks, redacted=False, explicit_repair=False):
-    return (not redacted and not all(checks)) or explicit_repair
+def servicemonitor_needs_update(
+    checks, redacted=False, explicit_repair=False, lifecycle_forced=False
+):
+    return (
+        (not redacted and not all(checks))
+        or explicit_repair
+        or lifecycle_forced
+    )
 
 
 # Fresh install: paths/options are absent, so both configurations must be written.
@@ -49,6 +61,30 @@ assert not servicemonitor_needs_update([True] * 6)
 assert truststore_needs_update(True, autotls_applied=True)
 assert truststore_needs_update(True, explicit_repair=True)
 assert servicemonitor_needs_update([True] * 6, explicit_repair=True)
+assert servicemonitor_needs_update(
+    [False] * 6, redacted=True, lifecycle_forced=True
+)
+
+assert "cm_cms_force_autotls_identity_update" in tasks
+assert "cms_service_get.status | default(0) | int == 404" in cms_tasks
+assert "autotls_applied_this_run | default(false) | bool" in post_autotls_tasks
+
+trust_start = base_tasks.index(
+    "- name: Reconcile CMS Auto-TLS client identity for service monitoring"
+)
+trust_end = base_tasks.index(
+    "- name: Determine whether Cloudera Management Service restart is required",
+    trust_start,
+)
+trust = base_tasks[trust_start:trust_end]
+assert "cm_cms_force_autotls_identity_update" in trust
+assert "base_cluster_first_run_required" in trust
+assert "base_cluster_partial_first_run_recovery_required" in trust
+assert "base_cluster_cluster_autotls_applied_this_run" in trust
+
+assert "service.get('healthChecks', [])" in health_tasks
+assert "check.get('explanation', '')" in health_tasks
+assert "failed_checks[:3]" in health_tasks
 
 restart_start = base_tasks.index(
     "- name: Determine whether Cloudera Management Service restart is required"

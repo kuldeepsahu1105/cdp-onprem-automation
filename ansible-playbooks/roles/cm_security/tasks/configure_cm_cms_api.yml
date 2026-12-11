@@ -38,6 +38,9 @@
 
 - name: CMS — configure Auto-TLS client truststore for management roles
   ansible.builtin.import_tasks: configure_cm_cms_autotls_trust.yml
+  vars:
+    cm_cms_force_autotls_identity_update: >-
+      {{ cms_service_get.status | default(0) | int == 404 }}
 
 - name: CMS — list CM hosts for role placement
   ansible.builtin.uri:

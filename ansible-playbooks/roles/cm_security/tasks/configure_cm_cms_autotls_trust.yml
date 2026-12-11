@@ -399,6 +399,11 @@
           | default(false)
           | bool
         )
+        or (
+          cm_cms_force_autotls_identity_update
+          | default(false)
+          | bool
+        )
       }}
   when: cms_autotls_trust_required | default(false) | bool
 
@@ -412,7 +417,9 @@
       | rejectattr('value', 'equalto', true)
       | map(attribute='key')
       | list }}; explicit_password_repair={{
-      cm_cms_update_autotls_truststore_password | default(false) | bool }}.
+      cm_cms_update_autotls_truststore_password | default(false) | bool }};
+      lifecycle_forced_update={{
+      cm_cms_force_autotls_identity_update | default(false) | bool }}.
   when:
     - cms_autotls_trust_required | default(false) | bool
     - cms_servicemonitor_tls_needs_update | default(false) | bool

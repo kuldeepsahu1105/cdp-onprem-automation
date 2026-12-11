@@ -59,10 +59,33 @@
           service.get('serviceState', '') != 'STARTED'
           or service.get('healthSummary', '') not in base_cluster_accepted_health_summaries
         -%}
+          {%- set failed_checks = [] -%}
+          {%- for check in service.get('healthChecks', []) -%}
+            {%- if
+              check.get('summary', '') not in base_cluster_accepted_health_summaries
+              and not (check.get('suppressed', false) | bool)
+            -%}
+              {%- set _ = failed_checks.append(
+                check.get('name', 'unnamed')
+                ~ '=' ~ check.get('summary', 'MISSING')
+                ~ (
+                  ': ' ~ check.get('explanation', '')
+                  if check.get('explanation', '') | length > 0
+                  else ''
+                )
+              ) -%}
+            {%- endif -%}
+          {%- endfor -%}
           {%- set _ = unhealthy.append(
             service_name
             ~ '(state=' ~ service.get('serviceState', 'MISSING')
-            ~ ', health=' ~ service.get('healthSummary', 'MISSING') ~ ')'
+            ~ ', health=' ~ service.get('healthSummary', 'MISSING')
+            ~ (
+              ', checks=' ~ (failed_checks[:3] | join('; '))
+              if failed_checks | length > 0
+              else ''
+            )
+            ~ ')'
           ) -%}
         {%- endif -%}
       {%- endfor -%}

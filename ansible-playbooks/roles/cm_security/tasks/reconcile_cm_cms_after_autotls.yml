@@ -29,6 +29,9 @@
 
 - name: CMS after Auto-TLS — configure MGMT TLS client truststore
   ansible.builtin.import_tasks: configure_cm_cms_autotls_trust.yml
+  vars:
+    cm_cms_force_autotls_identity_update: >-
+      {{ autotls_applied_this_run | default(false) | bool }}
   when: cms_after_autotls_status.status | default(0) | int == 200
 
 - name: CMS after Auto-TLS — restart management service when MGMT truststore settings changed

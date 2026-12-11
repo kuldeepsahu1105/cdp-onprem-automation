@@ -3051,6 +3051,12 @@
   vars:
     cm_krb_api_url: "{{ cm_cluster_module_api_url }}"
     cm_api_uri_delegate_to: "{{ cm_cluster_module_delegate_to }}"
+    cm_cms_force_autotls_identity_update: >-
+      {{
+        base_cluster_first_run_required | default(false) | bool
+        or base_cluster_partial_first_run_recovery_required | default(false) | bool
+        or base_cluster_cluster_autotls_applied_this_run | default(false) | bool
+      }}
   when:
     - base_cluster_enable_autotls | default(true) | bool
     - autotls_enabled | default(true) | bool
