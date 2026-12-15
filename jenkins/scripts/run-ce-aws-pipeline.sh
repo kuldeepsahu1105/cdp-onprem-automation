@@ -114,7 +114,7 @@ config = {
     "deployment_portal_enabled": True,
     "deployment_portal_install_required": True,
     "deployment_portal_verify_tier_b_enabled": False,
-    "caddy_vhost_enabled": True,
+    "caddy_vhost_enabled": False,
     "cluster_domain": "cldr.internal.arpa",
     "identity_provider": "freeipa",
     "ipaadmin_password": password,

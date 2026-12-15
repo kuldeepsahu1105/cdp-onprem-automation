@@ -510,9 +510,9 @@ CAI TLS variables:
 | `monitoring_alertmanager_smtp_smarthost` / `monitoring_alertmanager_email_to` | `""` / `[]` | Optional email on the `default` receiver (requires smarthost + at least one address) |
 | `monitoring_alertmanager_route_child_receivers` | `[]` | Optional Alertmanager child `routes` (e.g. severity matchers) |
 | `monitoring_alertmanager_extra_receivers` | `[]` | Optional named receivers for child routes |
-| `caddy_vhost_enabled` | `true` | Host-based Caddy URLs (nip.io-style) |
-| `caddy_vhost_public_base` | `pvc.cloudera-labs.com` | Base domain for `svc.<ip-dashed>.<base>` |
-| `caddy_vhost_dns_mode` | `embedded_ip` | `embedded_ip`, `classic_nipio`, or `flat` |
+| `caddy_vhost_enabled` | `false` | Optional host-based Caddy URLs; direct IP/port and path URLs remain active |
+| `caddy_vhost_public_base` | `""` | Optional owned base domain for `svc.<ip-dashed>.<base>` |
+| `caddy_vhost_dns_mode` | `classic_nipio` | `embedded_ip`, `classic_nipio`, or `flat` |
 | `caddy_vhost_service_names.cadvisor` | `cadvisor` | Hostname prefix for cAdvisor lab vhost (`cadvisor.<ip-dashed>.<base>:81` → container **8080**) |
 | `autotls_enabled` | `true` | Cloudera Auto-TLS (generateCmca); set `false` for manual TLS on `:7183` only |
 | `portal_automation_owner_display` | `Kuldeep Sahu` | **Portal** badge — automation/repo author (not the EC2 deployment owner) |

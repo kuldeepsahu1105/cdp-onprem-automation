@@ -89,6 +89,9 @@ CONTROL_MODE="$(detect_control_mode "$SCRIPT_DIR/inventory.ini")"
 _portal_enabled() {
   [[ "${DEPLOYMENT_PORTAL_ENABLED:-true}" == "true" || "${DEPLOYMENT_PORTAL_ENABLED:-true}" == "1" ]]
 }
+_caddy_vhosts_enabled() {
+  [[ "${CADDY_VHOST_ENABLED:-false}" == "true" || "${CADDY_VHOST_ENABLED:-false}" == "1" ]]
+}
 _monitoring_enabled() {
   [[ "${MONITORING_STACK_ENABLED:-true}" == "true" || "${MONITORING_STACK_ENABLED:-true}" == "1" ]]
 }
@@ -420,7 +423,11 @@ _portal_extra_args() {
   fi
   if _portal_enabled; then
     extra+=(-e deployment_portal_enabled=true)
-    extra+=(-e caddy_vhost_enabled=true)
+    if _caddy_vhosts_enabled; then
+      extra+=(-e caddy_vhost_enabled=true)
+    else
+      extra+=(-e caddy_vhost_enabled=false)
+    fi
   else
     extra+=(-e deployment_portal_enabled=false)
     extra+=(-e caddy_vhost_enabled=false)

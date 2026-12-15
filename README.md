@@ -193,18 +193,21 @@ ansible-playbook -i inventory.ini 31_setup_base_cluster.yml \
 
 `monitoring_stack_enabled` defaults to **`true`** (Grafana included). Disable with `monitoring_stack_enabled: false` or run only `29` later. Extend the index via `deployment_portal_extra_links` and `deployment_portal_data_service_links`.
 
-### Caddy lab domain (`pvc.cloudera-labs.com`, nip.io-style)
+### Direct-IP portal and optional Caddy vhosts
 
-With `caddy_vhost_enabled: true`, Caddy serves **per-service hostnames** on the ops host (port `deployment_portal_http_port` (default **81**) by default), for example:
+The default `caddy_vhost_enabled: false` mode requires no public DNS. Use the
+ops host IP with direct ports or Caddy paths:
 
-`http://portal.<ops-ip-dashed>.pvc.cloudera-labs.com:81` → deployment portal index  
-`http://pgadmin.<ops-ip-dashed>.pvc.cloudera-labs.com:81` → pgAdmin  
-`http://grafana.<ops-ip-dashed>.pvc.cloudera-labs.com:81` → Grafana  
-`https://ipa.<ops-ip-dashed>.pvc.cloudera-labs.com:9443` → FreeIPA (**self-signed Caddy internal CA**; avoids FreeIPA Dogtag's `8443-8445`; `http://...:81` redirects here; **`redir /` → `/ipa/modern-ui/`**; also **`/ipa/ui`** legacy; Caddy connects to ipaserver over HTTPS using its inventory IP for transport and its FQDN for TLS SNI, `Host`, and path-matched `Referer`)
+`http://<ops-ip>:81/` → deployment portal index
+`http://<ops-ip>:5050/` → pgAdmin
+`http://<ops-ip>:3000/` or `http://<ops-ip>:81/grafana/` → Grafana
+`http://<ops-ip>:9090/` or `http://<ops-ip>:81/prometheus/` → Prometheus
 
 Cloudera Manager and ECS console use **direct** URLs on `cldr-mngr` (`:7180`/`:7183`) and `https://<ecs_console_host_prefix>.<ecs_app_domain>` (default `console-cdp`) — not Caddy.
 
-Set `caddy_vhost_dns_mode: classic_nipio` for **`*.nip.io`** names (no custom DNS). Set `flat` for `portal.pvc.cloudera-labs.com` when you point all A records at the ops IP.
+To opt into per-service hostnames without custom DNS, set
+`caddy_vhost_enabled: true` and `caddy_vhost_dns_mode: classic_nipio`.
+For an owned wildcard DNS suffix, set `caddy_vhost_public_base` explicitly.
 
 Playbooks **28** / **31** verify portal URLs after sync: direct `http://<ops-ip>:81/`, printed access URLs, and Caddy vhost routes (via `Host` header on `127.0.0.1`). IPA vhost checks also confirm FreeIPA responds to its FQDN `Host` header locally on `ipaserver`.
 

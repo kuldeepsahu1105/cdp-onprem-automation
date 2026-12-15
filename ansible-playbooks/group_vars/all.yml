@@ -1986,7 +1986,8 @@ ec2_startstop_inventory_group_scan_order:
   - base-workers
   - ecs-masters
   - ecs-workers
-# Portal + Caddy on ops host when deployment_portal_enabled + caddy_vhost_enabled (resolve_deployment_portal_caddy_enabled.yml). monitoring_stack_enabled gates monitoring install in sync only.
+# Portal + Caddy on ops host when deployment_portal_enabled. Optional host-based
+# routes are controlled separately by caddy_vhost_enabled.
 deployment_portal_enabled: true
 # Set by Jenkins PORTAL / pvc_setup bootstrap — fail instead of silent skip when Caddy gate is off.
 deployment_portal_install_required: false
@@ -2037,7 +2038,7 @@ deployment_portal_pgadmin_postgres_sslmode: prefer
 # When true, print docker logs for pgAdmin after successful PORTAL sync (troubleshooting).
 deployment_portal_pgadmin_debug_logs: false
 # pgAdmin validates PGADMIN_DEFAULT_EMAIL; legacy .local cluster domains fail at container start (default domain is cldr.internal.arpa).
-pgadmin_default_email: "admin@{{ caddy_vhost_public_base }}"
+pgadmin_default_email: admin@example.com
 pgadmin_default_password: "{{ postgres_password }}"
 deployment_portal_inventory_groups:
   - ipaserver
@@ -2097,14 +2098,11 @@ deployment_portal_prefer_fqdn_urls: true
 # Force private profile on cloud-style inventory (no public URLs in portal index)
 deployment_portal_use_private_network_only: false
 
-# Caddy nip.io-style hostnames (all resolve to ops host IP; Caddy reverse-proxies to backends)
-# embedded_ip: portal.10-54-75-123.pvc.cloudera-labs.com  (wildcard DNS on base domain)
-# classic_nipio: portal.10-54-75-123.nip.io  (works without custom DNS)
-# flat: portal.pvc.cloudera-labs.com  (single A record for *.svc → ops IP)
-# Lab vhosts (portal/pgadmin/grafana/prometheus/alertmanager/cadvisor/ipa.<ops-ip-dashed>.pvc…) — deployment_portal_caddy_effective.
-caddy_vhost_enabled: true
-caddy_vhost_public_base: pvc.cloudera-labs.com
-caddy_vhost_dns_mode: embedded_ip
+# Direct IP/port and path URLs are the default. Optional host-based routes use
+# nip.io unless an operator explicitly supplies an owned wildcard DNS suffix.
+caddy_vhost_enabled: false
+caddy_vhost_public_base: ""
+caddy_vhost_dns_mode: classic_nipio
 # Register nip.io-style vhosts for private IP as well (in-VPC browsers); public slug for external/internet
 caddy_vhost_register_private_ip: true
 caddy_vhost_service_names:

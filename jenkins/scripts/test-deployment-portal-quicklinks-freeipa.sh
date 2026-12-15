@@ -48,16 +48,17 @@ def caddy_urls(ip, base, mode="custom_base"):
                 "prometheus": "prometheus",
                 "alertmanager": "alertmanager",
                 "cadvisor": "cadvisor",
+                "radar": "radar",
                 "ipa": "ipa",
             },
         )
     )
 
 
-sample = caddy_urls("47.128.73.19", "pvc.cloudera-labs.com")
-assert sample["ipa"]["url"] == "https://ipa.47-128-73-19.pvc.cloudera-labs.com:9443"
+sample = caddy_urls("47.128.73.19", "lab.example.com")
+assert sample["ipa"]["url"] == "https://ipa.47-128-73-19.lab.example.com:9443"
 assert sample["ipa"]["url"] + "/ipa/modern-ui/" == (
-    "https://ipa.47-128-73-19.pvc.cloudera-labs.com:9443/ipa/modern-ui/"
+    "https://ipa.47-128-73-19.lab.example.com:9443/ipa/modern-ui/"
 )
 
 alternate = caddy_urls("10.24.8.15", "lab.example.com")

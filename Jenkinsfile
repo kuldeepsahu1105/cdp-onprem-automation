@@ -268,7 +268,7 @@ Kept for .tfvars.yaml / docs — typical ports: 22 SSH; 80/443 HTTP(S); 7180/718
     booleanParam(
       name: 'DEPLOYMENT_PORTAL_ENABLED',
       defaultValue: true,
-      description: 'Bootstrap the Caddy deployment portal on the ops host with playbook 10 when PORTAL is selected. No other phase implicitly adds PORTAL.'
+      description: 'Bootstrap the direct-IP Caddy deployment portal on the ops host with playbook 10 when PORTAL is selected. Host-based vhosts are disabled by default.'
     )
     booleanParam(
       name: 'ECS_DATA_SERVICES_DEPLOY_ENABLED',

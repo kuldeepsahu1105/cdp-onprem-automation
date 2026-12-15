@@ -7,7 +7,7 @@
 
 {% macro portal_url_is_caddy_lab(url, caddy_public_base='') -%}
 {%- set _host = portal_url_host_from_url(url) -%}
-{%- set _base = (caddy_public_base | default('pvc.cloudera-labs.com') | string) | trim | lower -%}
+{%- set _base = (caddy_public_base | default('') | string) | trim | lower -%}
 {%- if _host | length == 0 -%}
 false
 {%- elif _base | length > 0 and (_host == _base or _host.endswith('.' ~ _base)) -%}
@@ -135,7 +135,7 @@ false
   _scheme,
   _priv,
   ctx.cluster_domain | default(''),
-  ctx.caddy_vhosts.public_base | default('pvc.cloudera-labs.com')
+  ctx.caddy_vhosts.public_base | default('')
 ) }}
 {%- endmacro %}
 
@@ -158,7 +158,7 @@ false
 
 {% macro portal_url_fqdn_pubip_cm(ctx, url, port, scheme) -%}
 {%- set _cluster_dom = ctx.cluster_domain | default('') | string | trim -%}
-{%- set _caddy_base = ctx.caddy_vhosts.public_base | default('pvc.cloudera-labs.com') | string | trim -%}
+{%- set _caddy_base = ctx.caddy_vhosts.public_base | default('') | string | trim -%}
 {{ portal_url_fqdn_pubip(
   url,
   ctx.cloudera_manager.public_ip | default(''),

@@ -182,9 +182,9 @@ render_access_urls_from_inventory() {
   cm_https="$(read_group_var cm_https_port 7183)"
   cluster_domain="$(read_group_var ipaserver_domain '')"
   [[ -z "$cluster_domain" ]] && cluster_domain="$(read_group_var cluster_domain '')"
-  caddy_on="$(read_group_var caddy_vhost_enabled true)"
-  caddy_mode="$(read_group_var caddy_vhost_dns_mode embedded_ip)"
-  caddy_base="$(read_group_var caddy_vhost_public_base pvc.cloudera-labs.com)"
+  caddy_on="$(read_group_var caddy_vhost_enabled false)"
+  caddy_mode="$(read_group_var caddy_vhost_dns_mode classic_nipio)"
+  caddy_base="$(read_group_var caddy_vhost_public_base '')"
   ecs_app_domain="$(read_group_var ecs_app_domain '')"
   ecs_console_host_prefix="$(read_group_var ecs_console_host_prefix 'console-cdp')"
   monitoring_on="$(read_group_var monitoring_stack_enabled true)"
@@ -244,62 +244,38 @@ render_access_urls_from_inventory() {
     return 0
   fi
 
-  echo "--- Direct URLs (no Caddy) ---"
+  echo "--- Direct host/port URLs ---"
   if [[ "$private_profile" == "true" ]]; then
     echo "Private / bare metal profile:"
     echo "  Portal:     $(url_with_port http "$ops_fqdn" "$http_port" /)"
     echo "  pgAdmin:    $(url_with_port http "$ops_fqdn" "$pg_port" /)"
     if [[ "$monitoring_on" == "true" || "$monitoring_on" == "1" ]]; then
-      gf_path="/grafana/"
-      prom_path="/prometheus/"
-      am_path="/alertmanager/"
-      if [[ "$caddy_on" == "true" || "$caddy_on" == "1" ]]; then
-        gf_path="/"
-        prom_path="/"
-        am_path="/"
-      fi
-      echo "  Grafana:    $(url_with_port http "$ops_fqdn" "$grafana_port" "$gf_path")"
-      echo "  Prometheus: $(url_with_port http "$ops_fqdn" "$prom_port" "$prom_path")"
-      echo "  Alertmanager: $(url_with_port http "$ops_fqdn" "$am_port" "$am_path")"
+      echo "  Grafana:    $(url_with_port http "$ops_fqdn" "$grafana_port" /)"
+      echo "  Prometheus: $(url_with_port http "$ops_fqdn" "$prom_port" /)"
+      echo "  Alertmanager: $(url_with_port http "$ops_fqdn" "$am_port" /)"
       echo "  cAdvisor:   $(url_with_port http "$ops_fqdn" "$cadvisor_port" /)"
-      echo "  (Caddy paths on :${http_port}: /grafana/, /prometheus/, /alertmanager/)"
+      echo "  Caddy paths: $(url_with_port http "$ops_fqdn" "$http_port" /grafana/), /prometheus/, /alertmanager/, /cadvisor/"
     fi
   else
     echo "Public (Jenkins / internet):"
     echo "  Portal:     $(url_with_port http "$ops_pub" "$http_port" /)"
     echo "  pgAdmin:    $(url_with_port http "$ops_pub" "$pg_port" /)"
     if [[ "$monitoring_on" == "true" || "$monitoring_on" == "1" ]]; then
-      gf_path="/grafana/"
-      prom_path="/prometheus/"
-      am_path="/alertmanager/"
-      if [[ "$caddy_on" == "true" || "$caddy_on" == "1" ]]; then
-        gf_path="/"
-        prom_path="/"
-        am_path="/"
-      fi
-      echo "  Grafana:    $(url_with_port http "$ops_pub" "$grafana_port" "$gf_path")"
-      echo "  Prometheus: $(url_with_port http "$ops_pub" "$prom_port" "$prom_path")"
-      echo "  Alertmanager: $(url_with_port http "$ops_pub" "$am_port" "$am_path")"
+      echo "  Grafana:    $(url_with_port http "$ops_pub" "$grafana_port" /)"
+      echo "  Prometheus: $(url_with_port http "$ops_pub" "$prom_port" /)"
+      echo "  Alertmanager: $(url_with_port http "$ops_pub" "$am_port" /)"
       echo "  cAdvisor:   $(url_with_port http "$ops_pub" "$cadvisor_port" /)"
-      echo "  (Caddy paths on :${http_port}: /grafana/, /prometheus/, /alertmanager/)"
+      echo "  Caddy paths: $(url_with_port http "$ops_pub" "$http_port" /grafana/), /prometheus/, /alertmanager/, /cadvisor/"
     fi
     echo "VPC private IP:"
     echo "  Portal:     $(url_with_port http "$ops_priv" "$http_port" /)"
     echo "  pgAdmin:    $(url_with_port http "$ops_priv" "$pg_port" /)"
     if [[ "$monitoring_on" == "true" || "$monitoring_on" == "1" ]]; then
-      gf_path="/grafana/"
-      prom_path="/prometheus/"
-      am_path="/alertmanager/"
-      if [[ "$caddy_on" == "true" || "$caddy_on" == "1" ]]; then
-        gf_path="/"
-        prom_path="/"
-        am_path="/"
-      fi
-      echo "  Grafana:    $(url_with_port http "$ops_priv" "$grafana_port" "$gf_path")"
-      echo "  Prometheus: $(url_with_port http "$ops_priv" "$prom_port" "$prom_path")"
-      echo "  Alertmanager: $(url_with_port http "$ops_priv" "$am_port" "$am_path")"
+      echo "  Grafana:    $(url_with_port http "$ops_priv" "$grafana_port" /)"
+      echo "  Prometheus: $(url_with_port http "$ops_priv" "$prom_port" /)"
+      echo "  Alertmanager: $(url_with_port http "$ops_priv" "$am_port" /)"
       echo "  cAdvisor:   $(url_with_port http "$ops_priv" "$cadvisor_port" /)"
-      echo "  (Caddy paths on :${http_port}: /grafana/, /prometheus/, /alertmanager/)"
+      echo "  Caddy paths: $(url_with_port http "$ops_priv" "$http_port" /grafana/), /prometheus/, /alertmanager/, /cadvisor/"
     fi
   fi
   echo ""

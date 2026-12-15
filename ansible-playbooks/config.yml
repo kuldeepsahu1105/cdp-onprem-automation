@@ -286,8 +286,9 @@ deployment_portal_access_profile: auto  # auto | cloud | private
 deployment_portal_basic_auth_enabled: true
 deployment_portal_expose_credentials: true
 deployment_portal_expose_ssh_keys: true
-caddy_vhost_enabled: true
-caddy_vhost_public_base: pvc.cloudera-labs.com
+caddy_vhost_enabled: false
+caddy_vhost_public_base: ""
+caddy_vhost_dns_mode: classic_nipio
 monitoring_stack_enabled: true
 # Host-level node_exporter listener. 19100 avoids Kubernetes DaemonSet hostPort 9100 conflicts.
 monitoring_node_exporter_port: 19100

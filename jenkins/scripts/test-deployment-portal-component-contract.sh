@@ -48,6 +48,11 @@ blackbox = (
     root
     / "ansible-playbooks/roles/deployment_portal/templates/monitoring_blackbox_probe_targets.j2"
 ).read_text()
+portal_gate = (
+    root
+    / "ansible-playbooks/roles/deployment_portal/tasks/resolve_deployment_portal_caddy_enabled.yml"
+).read_text()
+group_vars = (root / "ansible-playbooks/group_vars/all.yml").read_text()
 
 for component in (
     "Cloudera Manager",
@@ -100,6 +105,19 @@ for service in ("cdw", "cde", "cai", "model_registry"):
 assert "Update portal catalog URL for Model Registry" in model_registry
 assert "'model_registry'" in model_registry
 assert "ecs_model_registry_subdomain" in model_registry
+assert "{{ deployment_portal_enabled | default(true) | bool }}" in portal_gate
+assert "and (caddy_vhost_enabled" not in portal_gate
+assert "caddy_vhost_enabled: false" in group_vars
+assert "caddy_vhost_dns_mode: classic_nipio" in group_vars
+
+retired_domain = "pvc" + ".cloudera-labs.com"
+for path in root.rglob("*"):
+    if (
+        path.is_file()
+        and ".git" not in path.parts
+        and path.suffix in {".groovy", ".j2", ".json", ".md", ".py", ".sh", ".tf", ".yaml", ".yml"}
+    ):
+        assert retired_domain not in path.read_text(), path
 
 print("Deployment portal component contract checks passed")
 PY

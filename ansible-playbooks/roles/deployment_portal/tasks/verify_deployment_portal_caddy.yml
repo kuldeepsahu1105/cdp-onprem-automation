@@ -49,8 +49,9 @@
     msg: >-
       Deployment portal did not respond on http://127.0.0.1:{{ deployment_portal_http_port }}/ on {{ inventory_hostname }}.
       From a browser use ops public IP (inventory ansible_host), e.g. http://<ops-public-ip>:{{ deployment_portal_http_port }}/.
-      Caddy vhost URLs use dashed public IP in the hostname (52-221-251-41 not 52.221.251.41) and need wildcard DNS on
-      {{ caddy_vhost_public_base | default('pvc.cloudera-labs.com') }} — or set caddy_vhost_dns_mode: classic_nipio.
+      Optional Caddy vhost URLs use dashed public IP in the hostname
+      (52-221-251-41 not 52.221.251.41). The default direct-IP mode does not
+      require wildcard DNS; enable classic_nipio explicitly if vhosts are needed.
       Recent Caddy logs:
       {{ caddy_logs_tail.stdout | default('(no logs captured)') }}
   when: portal_local_curl is failed
