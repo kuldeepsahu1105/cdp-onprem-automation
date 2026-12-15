@@ -44,6 +44,13 @@ without that CM service. Existing populated 7.3.3+ clusters may add this service
 and role in place; other missing service types remain blocked from automatic
 topology mutation.
 
+Runtime 7.3.4 also ships an HMS Iceberg REST catalog factory that references a
+newer metastore configuration enum when
+`hive.metastore.catalog.servlet.path` is absent. The base-cluster role sets that
+raw property to `icecli` in the Hive Metastore safety valve. This preserves
+Iceberg engine and Replication service support while avoiding the harmless but
+health-degrading `HMSCatalogFactory` startup exception.
+
 ## Ranger + Solr
 
 Ranger depends on **HDFS + Solr** for default audit storage/search. Default `group_vars/all.yml` sets `solr: true` with `ranger: true`. Set `solr: true` whenever `ranger: true`, or configure Ranger for Solr-only audits per [CFM/CDP install guidance](https://docs.cloudera.com/cfm/4.12.0/deployment/topics/cfm-install-cdp.html).

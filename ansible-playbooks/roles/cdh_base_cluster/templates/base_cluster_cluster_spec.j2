@@ -146,6 +146,14 @@ services:
 {% endif %}
     role_groups:
       - type: HIVEMETASTORE
+{% if (svc.iceberg | default(true) | bool) and (base_cluster_iceberg_replication_supported | default(false) | bool) %}
+        config:
+          hive_metastore_config_safety_valve: >-
+            <property>
+              <name>hive.metastore.catalog.servlet.path</name>
+              <value>icecli</value>
+            </property>
+{% endif %}
       - type: GATEWAY
 {% endif %}
 {% if (svc.iceberg | default(true) | bool) and (base_cluster_iceberg_replication_supported | default(false) | bool) %}

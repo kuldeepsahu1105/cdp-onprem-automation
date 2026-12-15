@@ -1232,6 +1232,150 @@
       - hive_metastore_database_password
   when: base_cluster_install_services.hive | default(true) | bool
 
+- name: Read Hive role config groups for Iceberg catalog compatibility
+  ansible.builtin.uri:
+    url: >-
+      {{ cm_cluster_module_api_url }}/clusters/{{ cdh_basecluster_name
+      }}/services/hive/roleConfigGroups?view=summary
+    method: GET
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: yes
+    validate_certs: no
+    status_code: [200]
+    follow_redirects: none
+  register: base_cluster_hive_role_groups
+  changed_when: false
+  when:
+    - base_cluster_install_services.hive | default(true) | bool
+    - base_cluster_install_services.iceberg | default(true) | bool
+    - base_cluster_iceberg_replication_supported | default(false) | bool
+  delegate_to: "{{ cm_cluster_module_delegate_to }}"
+
+- name: Resolve Hive Metastore role config group
+  ansible.builtin.set_fact:
+    base_cluster_hive_metastore_group: >-
+      {{
+        base_cluster_hive_role_groups.json['items']
+        | default([])
+        | selectattr('roleType', 'equalto', 'HIVEMETASTORE')
+        | map(attribute='name')
+        | first
+        | default('')
+      }}
+  when:
+    - base_cluster_install_services.hive | default(true) | bool
+    - base_cluster_install_services.iceberg | default(true) | bool
+    - base_cluster_iceberg_replication_supported | default(false) | bool
+
+- name: Require Hive Metastore role config group
+  ansible.builtin.assert:
+    that:
+      - base_cluster_hive_metastore_group | length > 0
+    fail_msg: >-
+      Hive is enabled with Iceberg on Runtime 7.3.3+, but CM returned no
+      HIVEMETASTORE role config group.
+  when:
+    - base_cluster_install_services.hive | default(true) | bool
+    - base_cluster_install_services.iceberg | default(true) | bool
+    - base_cluster_iceberg_replication_supported | default(false) | bool
+
+- name: Read Hive Metastore role configuration
+  ansible.builtin.uri:
+    url: >-
+      {{ cm_cluster_module_api_url }}/clusters/{{ cdh_basecluster_name
+      }}/services/hive/roleConfigGroups/{{ base_cluster_hive_metastore_group }}/config?view=full
+    method: GET
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: yes
+    validate_certs: no
+    status_code: [200]
+    follow_redirects: none
+  register: base_cluster_hive_metastore_config
+  changed_when: false
+  when:
+    - base_cluster_install_services.hive | default(true) | bool
+    - base_cluster_install_services.iceberg | default(true) | bool
+    - base_cluster_iceberg_replication_supported | default(false) | bool
+    - base_cluster_hive_metastore_group | length > 0
+  delegate_to: "{{ cm_cluster_module_delegate_to }}"
+
+- name: Resolve current Hive Metastore safety valve
+  ansible.builtin.set_fact:
+    base_cluster_hive_metastore_safety_valve_current: >-
+      {{
+        (
+          base_cluster_hive_metastore_config.json['items']
+          | default([])
+          | selectattr('name', 'equalto', 'hive_metastore_config_safety_valve')
+          | map(attribute='value')
+          | first
+          | default('')
+        )
+        | trim
+      }}
+  when:
+    - base_cluster_install_services.hive | default(true) | bool
+    - base_cluster_install_services.iceberg | default(true) | bool
+    - base_cluster_iceberg_replication_supported | default(false) | bool
+    - base_cluster_hive_metastore_group | length > 0
+
+- name: Resolve required Hive Iceberg catalog safety valve
+  ansible.builtin.set_fact:
+    base_cluster_hive_metastore_safety_valve_desired: >-
+      {%- set property_xml -%}
+      <property>
+        <name>hive.metastore.catalog.servlet.path</name>
+        <value>icecli</value>
+      </property>
+      {%- endset -%}
+      {%- if
+        base_cluster_hive_metastore_safety_valve_current
+        is search('<name>\s*hive\.metastore\.catalog\.servlet\.path\s*</name>')
+      -%}
+      {{
+        base_cluster_hive_metastore_safety_valve_current
+        | regex_replace(
+            '(?s)<property>\s*<name>\s*hive\.metastore\.catalog\.servlet\.path\s*</name>.*?</property>',
+            property_xml | trim
+          )
+      }}
+      {%- else -%}
+      {{
+        (
+          base_cluster_hive_metastore_safety_valve_current
+          ~
+          ('\n' if base_cluster_hive_metastore_safety_valve_current | length > 0 else '')
+          ~
+          property_xml
+        )
+        | trim
+      }}
+      {%- endif -%}
+  when:
+    - base_cluster_install_services.hive | default(true) | bool
+    - base_cluster_install_services.iceberg | default(true) | bool
+    - base_cluster_iceberg_replication_supported | default(false) | bool
+    - base_cluster_hive_metastore_group | length > 0
+
+- name: Configure Hive Iceberg catalog compatibility
+  ansible.builtin.include_tasks: "{{ playbook_dir }}/common_tasks/reconcile_cm_config_api.yml"
+  vars:
+    cm_config_display_name: Hive Metastore Iceberg catalog compatibility
+    cm_config_endpoint: >-
+      {{ cm_cluster_module_api_url }}/clusters/{{ cdh_basecluster_name
+      }}/services/hive/roleConfigGroups/{{ base_cluster_hive_metastore_group }}/config
+    cm_config_desired:
+      hive_metastore_config_safety_valve: >-
+        {{ base_cluster_hive_metastore_safety_valve_desired }}
+    cm_config_require_known_names: true
+  when:
+    - base_cluster_install_services.hive | default(true) | bool
+    - base_cluster_install_services.iceberg | default(true) | bool
+    - base_cluster_iceberg_replication_supported | default(false) | bool
+    - base_cluster_hive_metastore_group | length > 0
+
 - name: Repair stale CM Hive Metastore canary catalogs
   ansible.builtin.include_tasks: "{{ playbook_dir }}/common_tasks/repair_hive_cm_canary_catalogs.yml"
   when:

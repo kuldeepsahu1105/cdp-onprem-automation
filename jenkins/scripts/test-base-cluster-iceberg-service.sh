@@ -24,7 +24,10 @@ assert "type: ICEBERG_REPLICATION_ADMINSERVER" in spec
 assert "hdfs_service:" in spec
 assert "hms_service:" in spec
 assert "yarn_service:" in spec
-assert spec.count("base_cluster_iceberg_replication_supported") == 2
+assert spec.count("base_cluster_iceberg_replication_supported") == 3
+assert "hive_metastore_config_safety_valve:" in spec
+assert "<name>hive.metastore.catalog.servlet.path</name>" in spec
+assert "<value>icecli</value>" in spec
 
 assert "base_cluster_unsupported_missing_service_types" in tasks
 assert "difference(['ICEBERG_REPLICATION'])" in tasks
@@ -33,6 +36,10 @@ assert "cloudera.cluster.service:" in tasks
 assert "Add missing Iceberg Replication Admin Server" in tasks
 assert "type: ICEBERG_REPLICATION_ADMINSERVER" in tasks
 assert "'ICEBERG_REPLICATION' in base_cluster_missing_service_types" in tasks
+assert "Configure Hive Iceberg catalog compatibility" in tasks
+assert "hive_metastore_config_safety_valve" in tasks
+assert "base_cluster_hive_metastore_safety_valve_current" in tasks
+assert "regex_replace(" in tasks
 
 print("OK: Runtime 7.3.3+ creates the supported Iceberg Replication service")
 PY
