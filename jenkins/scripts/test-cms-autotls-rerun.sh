@@ -7,8 +7,9 @@ BASE_TASKS="$REPO_ROOT/ansible-playbooks/roles/cdh_base_cluster/tasks/setup_base
 CMS_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/configure_cm_cms_api.yml"
 POST_AUTOTLS_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/reconcile_cm_cms_after_autotls.yml"
 HEALTH_TASKS="$REPO_ROOT/ansible-playbooks/roles/cdh_base_cluster/tasks/verify_base_cluster_service_health.yml"
+CANARY_TASKS="$REPO_ROOT/ansible-playbooks/roles/cdh_base_cluster/tasks/repair_hive_servicemonitor_canary.yml"
 
-python3 - "$TASKS" "$BASE_TASKS" "$CMS_TASKS" "$POST_AUTOTLS_TASKS" "$HEALTH_TASKS" <<'PY'
+python3 - "$TASKS" "$BASE_TASKS" "$CMS_TASKS" "$POST_AUTOTLS_TASKS" "$HEALTH_TASKS" "$CANARY_TASKS" <<'PY'
 from pathlib import Path
 import sys
 
@@ -17,6 +18,7 @@ base_tasks = Path(sys.argv[2]).read_text()
 cms_tasks = Path(sys.argv[3]).read_text()
 post_autotls_tasks = Path(sys.argv[4]).read_text()
 health_tasks = Path(sys.argv[5]).read_text()
+canary_tasks = Path(sys.argv[6]).read_text()
 
 drift_start = tasks.index("- name: CMS — detect drift in MGMT TLS client truststore settings")
 drift_end = tasks.index("- name: CMS — detect obsolete service-level client keystore safety valve", drift_start)
@@ -39,10 +41,15 @@ def truststore_needs_update(location_matches, autotls_applied=False, explicit_re
 
 
 def servicemonitor_needs_update(
-    checks, redacted=False, explicit_repair=False, lifecycle_forced=False
+    checks,
+    duplicate_checks=None,
+    redacted=False,
+    explicit_repair=False,
+    lifecycle_forced=False,
 ):
+    duplicate_checks = duplicate_checks or [False] * len(checks)
     return (
-        (not redacted and not all(checks))
+        (not redacted and (not all(checks) or any(duplicate_checks)))
         or explicit_repair
         or lifecycle_forced
     )
@@ -56,6 +63,7 @@ assert servicemonitor_needs_update([False] * 6)
 assert not truststore_needs_update(True)
 assert not servicemonitor_needs_update([False] * 6, redacted=True)
 assert not servicemonitor_needs_update([True] * 6)
+assert servicemonitor_needs_update([True] * 6, duplicate_checks=[True] * 6)
 
 # Intentional CA/password changes still force reconciliation.
 assert truststore_needs_update(True, autotls_applied=True)
@@ -85,6 +93,13 @@ assert "base_cluster_cluster_autotls_applied_this_run" in trust
 assert "service.get('healthChecks', [])" in health_tasks
 assert "check.get('explanation', '')" in health_tasks
 assert "failed_checks[:3]" in health_tasks
+
+assert "HIVEMETASTORE_CANARY_HEALTH" in canary_tasks
+assert "NoClassDefFoundError: Could not initialize class" in canary_tasks
+assert "cloudera-manager-daemons" in canary_tasks
+assert '"${package_manager}" -y reinstall' in canary_tasks
+assert "restart_cm_management_service_api.yml" in canary_tasks
+assert "disable the canary" in canary_tasks
 
 restart_start = base_tasks.index(
     "- name: Determine whether Cloudera Management Service restart is required"

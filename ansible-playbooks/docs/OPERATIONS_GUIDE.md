@@ -116,6 +116,35 @@ CM JDBC and Reports Manager probes still use `postgres_host_fqdn` regardless of 
 
   Combine multiple overrides space-separated: `ANSIBLE_EXTRA_VARS='ansible_ssh_reachability_skip=true ansible_control_reachability=private'`.
 
+### Hive Metastore canary and Service Monitor `HiveConf`
+
+Playbook `31_setup_base_cluster.yml` now waits for
+`HIVEMETASTORE_CANARY_HEALTH=GOOD`; an HMS process that is merely running does
+not pass. If Service Monitor logs contain `IllegalAccessError` while loading
+`HiveConf`, followed by `NoClassDefFoundError: Could not initialize class
+org.apache.hadoop.hive.conf.HiveConf`, the failure is in the CM Service Monitor
+CDH client classloader, not in the HMS process or metastore database.
+
+Automation collects the CM package verification and the jars providing
+`HiveConf.class` and Hadoop `Configuration.class`, reinstalls the exact installed
+`cloudera-manager-daemons` NEVRA once, restarts CMS, and waits again. If the
+same package still fails, install the matching Cloudera Manager maintenance
+release or Cloudera hotfix; do not disable the canary.
+
+Manual recovery:
+
+1. On the CM server, record `rpm -q cloudera-manager-daemons`, then reinstall
+   that exact NEVRA with `dnf reinstall` (or `yum reinstall`).
+2. In Cloudera Manager, open **Clusters > Cloudera Management Service** and run
+   **Actions > Restart**.
+3. Wait through the Service Monitor startup grace period, then confirm the HMS
+   role reports **Hive Metastore Canary: Good**.
+
+Restarting only Hive Metastore from the UI does not reload the failing Service
+Monitor client classes. Restarting only Cloudera Management Service can clear
+the cached class-initialization failure temporarily, but it is not a durable
+repair when the package/classpath is inconsistent.
+
 ### Service URL verification (portal stack + Cloudera Manager)
 
 Printed URLs live in `CDP_ACCESS_URLS_*` / `jenkins/artifacts/access-urls.txt`.

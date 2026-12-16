@@ -1,0 +1,350 @@
+---
+# The Hive canary runs inside Service Monitor. A STARTED HMS role can still be
+# concerning when the Service Monitor CDH client classloader cannot initialize
+# HiveConf. Repair only that exact signature; other canary failures remain hard
+# failures with their native CM health explanation.
+
+- name: Hive canary — wait for Hive Metastore canary health
+  ansible.builtin.uri:
+    url: >-
+      {{ cm_cluster_module_api_url }}/clusters/{{ cdh_basecluster_name
+      }}/services/hive/roles?view=full
+    method: GET
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: yes
+    validate_certs: no
+    status_code: [200]
+    follow_redirects: none
+  register: base_cluster_hive_canary_poll
+  changed_when: false
+  failed_when: false
+  retries: "{{ base_cluster_hive_canary_wait_retries | default(18) }}"
+  delay: "{{ base_cluster_hive_canary_wait_delay | default(20) }}"
+  until:
+    - base_cluster_hive_canary_poll.status | default(0) | int == 200
+    - >-
+      (
+        base_cluster_hive_canary_poll.json['items'] | default([])
+        | selectattr('type', 'equalto', 'HIVEMETASTORE')
+        | list
+        | length
+      ) > 0
+    - >-
+      {%- set failed = [] -%}
+      {%- for role in
+        base_cluster_hive_canary_poll.json['items'] | default([])
+        | selectattr('type', 'equalto', 'HIVEMETASTORE')
+        | list
+      -%}
+        {%- set canary =
+          role.get('healthChecks', [])
+          | selectattr('name', 'equalto', 'HIVEMETASTORE_CANARY_HEALTH')
+          | first
+          | default({})
+        -%}
+        {%- if canary.get('summary', '') != 'GOOD' -%}
+          {%- set _ = failed.append(role.get('name', 'unknown')) -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ failed | length == 0 }}
+  delegate_to: "{{ cm_cluster_module_delegate_to }}"
+
+- name: Hive canary — collect current canary health
+  ansible.builtin.set_fact:
+    base_cluster_hive_canary_details: >-
+      {%- set details = [] -%}
+      {%- for role in
+        base_cluster_hive_canary_poll.json['items'] | default([])
+        | selectattr('type', 'equalto', 'HIVEMETASTORE')
+        | list
+      -%}
+        {%- set canary =
+          role.get('healthChecks', [])
+          | selectattr('name', 'equalto', 'HIVEMETASTORE_CANARY_HEALTH')
+          | first
+          | default({})
+        -%}
+        {%- set _ = details.append({
+          'role': role.get('name', 'unknown'),
+          'summary': canary.get('summary', 'MISSING'),
+          'explanation': canary.get('explanation', '')
+        }) -%}
+      {%- endfor -%}
+      {{ details }}
+    base_cluster_hive_canary_healthy: >-
+      {{
+        base_cluster_hive_canary_poll.status | default(0) | int == 200
+        and (
+          base_cluster_hive_canary_poll.json['items'] | default([])
+          | selectattr('type', 'equalto', 'HIVEMETASTORE')
+          | list
+          | length
+        ) > 0
+        and (
+          base_cluster_hive_canary_poll.json['items'] | default([])
+          | selectattr('type', 'equalto', 'HIVEMETASTORE')
+          | map(attribute='healthChecks')
+          | flatten
+          | selectattr('name', 'equalto', 'HIVEMETASTORE_CANARY_HEALTH')
+          | list
+          | length
+        ) == (
+          base_cluster_hive_canary_poll.json['items'] | default([])
+          | selectattr('type', 'equalto', 'HIVEMETASTORE')
+          | list
+          | length
+        )
+        and (
+          base_cluster_hive_canary_poll.json['items'] | default([])
+          | selectattr('type', 'equalto', 'HIVEMETASTORE')
+          | map(attribute='healthChecks')
+          | flatten
+          | selectattr('name', 'equalto', 'HIVEMETASTORE_CANARY_HEALTH')
+          | rejectattr('summary', 'equalto', 'GOOD')
+          | list
+          | length
+        ) == 0
+      }}
+
+- name: Hive canary — inspect Service Monitor logs for HiveConf classloader failure
+  ansible.builtin.shell: |
+    set -o pipefail
+    find \
+      /var/log/cloudera-scm-firehose \
+      /var/run/cloudera-scm-agent/process \
+      -maxdepth 4 -type f \
+      \( -name '*.log' -o -name '*.log.out' -o -name 'stderr.log' \) \
+      -print0 2>/dev/null \
+    | xargs -0r grep -hE \
+        'HiveMetastoreCanary|NoClassDefFoundError: Could not initialize class org\.apache\.hadoop\.hive\.conf\.HiveConf|IllegalAccessError:.*HiveConf' \
+    | tail -n 160
+  args:
+    executable: /bin/bash
+  register: base_cluster_hive_canary_servicemonitor_log
+  changed_when: false
+  failed_when: false
+  become: true
+  delegate_to: "{{ cm_manager_inventory_host }}"
+  when: not (base_cluster_hive_canary_healthy | bool)
+
+- name: Hive canary — classify Service Monitor HiveConf classloader failure
+  ansible.builtin.set_fact:
+    base_cluster_hive_canary_classloader_failure: >-
+      {{
+        (
+          base_cluster_hive_canary_servicemonitor_log.stdout | default('')
+          is search(
+            'NoClassDefFoundError: Could not initialize class '
+            ~ 'org\\.apache\\.hadoop\\.hive\\.conf\\.HiveConf'
+          )
+        )
+        or (
+          base_cluster_hive_canary_servicemonitor_log.stdout | default('')
+          is search('IllegalAccessError:.*HiveConf')
+        )
+      }}
+  when: not (base_cluster_hive_canary_healthy | bool)
+
+- name: Hive canary — inspect CM daemons package and CDH client class providers
+  ansible.builtin.shell: |
+    set -o pipefail
+    package_nevra="$(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' cloudera-manager-daemons)"
+    echo "package=${package_nevra}"
+    echo "package_verification_begin"
+    rpm -V cloudera-manager-daemons || true
+    echo "package_verification_end"
+    for wanted in \
+      org/apache/hadoop/hive/conf/HiveConf.class \
+      org/apache/hadoop/conf/Configuration.class
+    do
+      echo "providers=${wanted}"
+      find /opt/cloudera/cm/lib/cdh7 -maxdepth 1 -type f -name '*.jar' -print0 \
+      | while IFS= read -r -d '' jar_file; do
+          if unzip -l "${jar_file}" "${wanted}" 2>/dev/null | grep -q "${wanted}"; then
+            echo "${jar_file}"
+          fi
+        done
+    done
+    if test -f "{{ base_cluster_hive_canary_repair_marker_path }}"; then
+      printf 'repair_marker='
+      cat "{{ base_cluster_hive_canary_repair_marker_path }}"
+    fi
+  args:
+    executable: /bin/bash
+  register: base_cluster_hive_canary_package_diagnostics
+  changed_when: false
+  become: true
+  delegate_to: "{{ cm_manager_inventory_host }}"
+  when:
+    - not (base_cluster_hive_canary_healthy | bool)
+    - base_cluster_hive_canary_classloader_failure | default(false) | bool
+
+- name: Hive canary — resolve pinned CM daemons package repair state
+  ansible.builtin.set_fact:
+    base_cluster_hive_canary_cm_daemons_nevra: >-
+      {{
+        base_cluster_hive_canary_package_diagnostics.stdout_lines
+        | select('match', '^package=')
+        | map('regex_replace', '^package=', '')
+        | first
+        | default('')
+      }}
+    base_cluster_hive_canary_package_already_repaired: >-
+      {{
+        (
+          base_cluster_hive_canary_package_diagnostics.stdout_lines
+          | select('match', '^repair_marker=')
+          | map('regex_replace', '^repair_marker=', '')
+          | first
+          | default('')
+        )
+        == (
+          base_cluster_hive_canary_package_diagnostics.stdout_lines
+          | select('match', '^package=')
+          | map('regex_replace', '^package=', '')
+          | first
+          | default('missing-package')
+        )
+      }}
+  when:
+    - not (base_cluster_hive_canary_healthy | bool)
+    - base_cluster_hive_canary_classloader_failure | default(false) | bool
+
+- name: Hive canary — reinstall pinned CM daemons package
+  ansible.builtin.shell: |
+    set -euo pipefail
+    package_manager="$(command -v dnf || command -v yum)"
+    "${package_manager}" -y reinstall "{{ base_cluster_hive_canary_cm_daemons_nevra }}"
+  args:
+    executable: /bin/bash
+  register: base_cluster_hive_canary_package_reinstall
+  become: true
+  delegate_to: "{{ cm_manager_inventory_host }}"
+  when:
+    - base_cluster_repair_hive_servicemonitor_classpath | default(true) | bool
+    - not (base_cluster_hive_canary_healthy | bool)
+    - base_cluster_hive_canary_classloader_failure | default(false) | bool
+    - not (base_cluster_hive_canary_package_already_repaired | default(false) | bool)
+    - base_cluster_hive_canary_cm_daemons_nevra | default('') | length > 0
+  changed_when: true
+
+- name: Hive canary — record CM daemons package repair
+  ansible.builtin.copy:
+    dest: "{{ base_cluster_hive_canary_repair_marker_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+    content: "{{ base_cluster_hive_canary_cm_daemons_nevra }}\n"
+  become: true
+  delegate_to: "{{ cm_manager_inventory_host }}"
+  when:
+    - base_cluster_hive_canary_package_reinstall is defined
+    - base_cluster_hive_canary_package_reinstall is changed
+
+- name: Hive canary — restart CMS after CM client library repair
+  ansible.builtin.include_tasks: "{{ playbook_dir }}/common_tasks/restart_cm_management_service_api.yml"
+  vars:
+    cm_krb_api_url: "{{ cm_cluster_module_api_url }}"
+    cm_api_uri_delegate_to: "{{ cm_cluster_module_delegate_to }}"
+  when:
+    - base_cluster_hive_canary_package_reinstall is defined
+    - base_cluster_hive_canary_package_reinstall is changed
+
+- name: Hive canary — wait for health after CM client library repair
+  ansible.builtin.uri:
+    url: >-
+      {{ cm_cluster_module_api_url }}/clusters/{{ cdh_basecluster_name
+      }}/services/hive/roles?view=full
+    method: GET
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: yes
+    validate_certs: no
+    status_code: [200]
+    follow_redirects: none
+  register: base_cluster_hive_canary_repair_poll
+  changed_when: false
+  failed_when: false
+  retries: "{{ base_cluster_hive_canary_wait_retries | default(18) }}"
+  delay: "{{ base_cluster_hive_canary_wait_delay | default(20) }}"
+  until:
+    - base_cluster_hive_canary_repair_poll.status | default(0) | int == 200
+    - >-
+      {%- set failed = [] -%}
+      {%- for role in
+        base_cluster_hive_canary_repair_poll.json['items'] | default([])
+        | selectattr('type', 'equalto', 'HIVEMETASTORE')
+        | list
+      -%}
+        {%- set canary =
+          role.get('healthChecks', [])
+          | selectattr('name', 'equalto', 'HIVEMETASTORE_CANARY_HEALTH')
+          | first
+          | default({})
+        -%}
+        {%- if canary.get('summary', '') != 'GOOD' -%}
+          {%- set _ = failed.append(role.get('name', 'unknown')) -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{
+        (
+          base_cluster_hive_canary_repair_poll.json['items'] | default([])
+          | selectattr('type', 'equalto', 'HIVEMETASTORE')
+          | list
+          | length
+        ) > 0
+        and failed | length == 0
+      }}
+  delegate_to: "{{ cm_cluster_module_delegate_to }}"
+  when:
+    - base_cluster_hive_canary_package_reinstall is defined
+    - base_cluster_hive_canary_package_reinstall is changed
+
+- name: Hive canary — require GOOD health
+  ansible.builtin.assert:
+    that:
+      - >-
+        (
+          base_cluster_hive_canary_healthy | bool
+        )
+        or (
+          base_cluster_hive_canary_repair_poll is defined
+          and not (base_cluster_hive_canary_repair_poll.skipped | default(false))
+          and (
+            base_cluster_hive_canary_repair_poll.json['items'] | default([])
+            | selectattr('type', 'equalto', 'HIVEMETASTORE')
+            | map(attribute='healthChecks')
+            | flatten
+            | selectattr('name', 'equalto', 'HIVEMETASTORE_CANARY_HEALTH')
+            | list
+            | length
+          ) == (
+            base_cluster_hive_canary_repair_poll.json['items'] | default([])
+            | selectattr('type', 'equalto', 'HIVEMETASTORE')
+            | list
+            | length
+          )
+          and (
+            base_cluster_hive_canary_repair_poll.json['items'] | default([])
+            | selectattr('type', 'equalto', 'HIVEMETASTORE')
+            | map(attribute='healthChecks')
+            | flatten
+            | selectattr('name', 'equalto', 'HIVEMETASTORE_CANARY_HEALTH')
+            | rejectattr('summary', 'equalto', 'GOOD')
+            | list
+            | length
+          ) == 0
+        )
+    fail_msg: >-
+      Hive Metastore roles are STARTED, but HIVEMETASTORE_CANARY_HEALTH did not
+      become GOOD. Health={{ base_cluster_hive_canary_details }}.
+      Service Monitor HiveConf classloader failure={{
+      base_cluster_hive_canary_classloader_failure | default(false) }}.
+      CM daemons package diagnostics={{
+      base_cluster_hive_canary_package_diagnostics.stdout | default('not collected') }}.
+      If the pinned package was already reinstalled, install a Cloudera Manager
+      maintenance release/hotfix that matches the active Runtime parcel; do not
+      disable the canary. Then restart Cloudera Management Service and rerun
+      31_setup_base_cluster.yml.
+

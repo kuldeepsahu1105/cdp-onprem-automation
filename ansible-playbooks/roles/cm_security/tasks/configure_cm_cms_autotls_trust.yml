@@ -381,6 +381,50 @@
         }}
   when: cms_autotls_trust_required | default(false) | bool
 
+- name: CMS — detect duplicate managed Service Monitor Auto-TLS JVM options
+  ansible.builtin.set_fact:
+    cms_servicemonitor_tls_duplicate_checks:
+      key_store_path: >-
+        {{
+          cms_servicemonitor_existing_java_opts
+          | regex_findall('(^|\\s)-Djavax\\.net\\.ssl\\.keyStore=\\S+')
+          | length > 1
+        }}
+      key_store_password: >-
+        {{
+          cms_servicemonitor_existing_java_opts
+          | regex_findall('(^|\\s)-Djavax\\.net\\.ssl\\.keyStorePassword=\\S+')
+          | length > 1
+        }}
+      key_store_type: >-
+        {{
+          cms_servicemonitor_existing_java_opts
+          | regex_findall('(^|\\s)-Djavax\\.net\\.ssl\\.keyStoreType=\\S+')
+          | length > 1
+        }}
+      trust_store_path: >-
+        {{
+          cms_servicemonitor_existing_java_opts
+          | regex_findall('(^|\\s)-Djavax\\.net\\.ssl\\.trustStore=\\S+')
+          | length > 1
+        }}
+      trust_store_password: >-
+        {{
+          cms_servicemonitor_existing_java_opts
+          | regex_findall('(^|\\s)-Djavax\\.net\\.ssl\\.trustStorePassword=\\S+')
+          | length > 1
+        }}
+      trust_store_type: >-
+        {{
+          cms_servicemonitor_existing_java_opts
+          | regex_findall('(^|\\s)-Djavax\\.net\\.ssl\\.trustStoreType=\\S+')
+          | length > 1
+        }}
+  no_log: true
+  when:
+    - cms_autotls_trust_required | default(false) | bool
+    - not (cms_servicemonitor_java_opts_redacted | default(false) | bool)
+
 - name: CMS — detect Service Monitor Auto-TLS JVM option drift
   ansible.builtin.set_fact:
     cms_servicemonitor_tls_needs_update: >-
@@ -390,6 +434,15 @@
           and (
             cms_servicemonitor_tls_checks.values()
             | reject('equalto', true)
+            | list
+            | length > 0
+          )
+        )
+        or (
+          not (cms_servicemonitor_java_opts_redacted | bool)
+          and (
+            cms_servicemonitor_tls_duplicate_checks.values()
+            | select('equalto', true)
             | list
             | length > 0
           )
@@ -415,6 +468,11 @@
       cms_servicemonitor_tls_checks
       | dict2items
       | rejectattr('value', 'equalto', true)
+      | map(attribute='key')
+      | list }}; duplicate_managed_options={{
+      cms_servicemonitor_tls_duplicate_checks | default({})
+      | dict2items
+      | selectattr('value', 'equalto', true)
       | map(attribute='key')
       | list }}; explicit_password_repair={{
       cm_cms_update_autotls_truststore_password | default(false) | bool }};
