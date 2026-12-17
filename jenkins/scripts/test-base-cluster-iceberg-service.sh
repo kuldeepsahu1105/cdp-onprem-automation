@@ -12,30 +12,40 @@ import sys
 tasks = Path(sys.argv[1]).read_text()
 spec = Path(sys.argv[2]).read_text()
 
-assert "cdh_version_normalized is version('7.3.3.0', '>=')" in tasks
+assert tasks.count("cdh_version_normalized is version('7.3.3.0', '>=')") == 2
 assert "{ service: iceberg, dependency: hdfs }" in tasks
 assert "{ service: iceberg, dependency: hive }" in tasks
 assert "{ service: iceberg, dependency: yarn }" in tasks
+assert "{ service: iceberg, dependency: metering_v2 }" in tasks
 assert "{ service: iceberg, dependency: impala }" not in tasks
 assert "{ service: iceberg, dependency: spark3 }" not in tasks
 
 assert "type: ICEBERG_REPLICATION" in spec
 assert "type: ICEBERG_REPLICATION_ADMINSERVER" in spec
+assert "type: METERINGV2" in spec
+assert "type: METERINGV2_SERVER" in spec
 assert "hdfs_service:" in spec
 assert "hms_service:" in spec
 assert "yarn_service:" in spec
 assert spec.count("base_cluster_iceberg_replication_supported") == 3
+assert spec.count("base_cluster_metering_v2_supported") == 2
 assert "hive_metastore_config_safety_valve:" in spec
 assert "<name>hive.metastore.catalog.servlet.path</name>" in spec
 assert "<value>icecli</value>" in spec
 
 assert "base_cluster_unsupported_missing_service_types" in tasks
-assert "difference(['ICEBERG_REPLICATION'])" in tasks
+assert "difference(['ICEBERG_REPLICATION', 'METERINGV2'])" in tasks
 assert "Add missing Iceberg Replication service to existing cluster" in tasks
 assert "cloudera.cluster.service:" in tasks
 assert "Add missing Iceberg Replication Admin Server" in tasks
 assert "type: ICEBERG_REPLICATION_ADMINSERVER" in tasks
 assert "'ICEBERG_REPLICATION' in base_cluster_missing_service_types" in tasks
+assert "Add missing Metering V2 service to existing cluster" in tasks
+assert "Add missing Metering V2 server" in tasks
+assert "type: METERINGV2_SERVER" in tasks
+assert "'METERINGV2' in base_cluster_missing_service_types" in tasks
+assert "base_cluster_required_config_changed | bool" in tasks
+assert "base_cluster_install_services.metering_v2 | default(true) | bool" in tasks
 assert "Configure Hive Iceberg catalog compatibility" in tasks
 assert "hive_metastore_config_safety_valve" in tasks
 assert "base_cluster_hive_metastore_safety_valve_current" in tasks

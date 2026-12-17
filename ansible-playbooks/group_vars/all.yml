@@ -876,6 +876,9 @@ base_cluster_install_services:
   # Runtime 7.3.3+ creates ICEBERG_REPLICATION and its Admin Server.
   # Older 7.3.x releases retain engine-level Iceberg capability only.
   iceberg: true
+  # Required by the HMS Iceberg REST catalog. Its local health service listens
+  # on ports 50051/50052 and prevents catalog traffic when unavailable.
+  metering_v2: true
   # Replication Manager is not on CDH 7.3.2; enable when the parcel supports REPLICATION_MANAGER.
   replication: false
   impala: true

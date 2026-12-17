@@ -145,6 +145,21 @@ Monitor client classes. Restarting only Cloudera Management Service can clear
 the cached class-initialization failure temporarily, but it is not a durable
 repair when the package/classpath is inconsistent.
 
+### Iceberg REST catalog stops traffic when metering is absent
+
+When HMS logs show both local metering health endpoints on ports `50051` and
+`50052` refusing connections followed by `MeteringHealthWatcher ... stopping
+catalog traffic`, the core HMS Thrift service can remain healthy while the
+embedded Iceberg REST catalog rejects requests. The required cluster service is
+`METERINGV2`, with one `METERINGV2_SERVER` role colocated with HMS on the base
+master. Playbook `31_setup_base_cluster.yml` creates this topology for fresh
+clusters and adds it safely to existing clusters.
+
+Manual CM UI recovery: use **Add Service** to add **Metering V2**, place its
+**Metering V2 Server** role on the HMS/base-master host, then start the service
+and restart Hive. Confirm that one of ports `50051` or `50052` is listening and
+that HMS no longer logs `stopping catalog traffic`.
+
 ### Service URL verification (portal stack + Cloudera Manager)
 
 Printed URLs live in `CDP_ACCESS_URLS_*` / `jenkins/artifacts/access-urls.txt`.
