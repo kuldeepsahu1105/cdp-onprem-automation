@@ -101,6 +101,13 @@ assert "check.get('explanation', '')" in health_tasks
 assert "failed_checks[:3]" in health_tasks
 
 assert "HIVEMETASTORE_CANARY_HEALTH" in canary_tasks
+assert "restart CMS to reload Service Monitor Hive client configuration" in canary_tasks
+assert "base_cluster_hive_canary_healthy_after_cms_restart" in canary_tasks
+assert canary_tasks.index(
+    "restart CMS to reload Service Monitor Hive client configuration"
+) < canary_tasks.index(
+    "inspect Service Monitor logs for HiveConf classloader failure"
+)
 assert "NoClassDefFoundError: Could not initialize class" in canary_tasks
 assert "cloudera-manager-daemons" in canary_tasks
 assert '"${package_manager}" -y reinstall' in canary_tasks

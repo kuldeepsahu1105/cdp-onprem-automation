@@ -1054,6 +1054,7 @@ cm_cms_smon_listen_wait_timeout_seconds: 120
 # the pinned CM daemons package once and restart CMS before failing with
 # package/class-provider diagnostics.
 base_cluster_verify_hive_metastore_canary: true
+base_cluster_restart_cms_for_hive_canary: true
 base_cluster_repair_hive_servicemonitor_classpath: true
 base_cluster_hive_canary_wait_retries: 18
 base_cluster_hive_canary_wait_delay: 20

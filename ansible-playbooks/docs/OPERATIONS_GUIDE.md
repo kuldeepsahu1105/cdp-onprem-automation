@@ -120,7 +120,12 @@ CM JDBC and Reports Manager probes still use `postgres_host_fqdn` regardless of 
 
 Playbook `31_setup_base_cluster.yml` now waits for
 `HIVEMETASTORE_CANARY_HEALTH=GOOD`; an HMS process that is merely running does
-not pass. If Service Monitor logs contain `IllegalAccessError` while loading
+not pass. When the canary remains non-GOOD after its startup grace period,
+automation first restarts Cloudera Management Service so Service Monitor reloads
+the Hive client configuration changed during HMS/Iceberg reconciliation. Set
+`base_cluster_restart_cms_for_hive_canary: false` only when an operator will
+manage that restart separately. If the canary still fails and Service Monitor
+logs contain `IllegalAccessError` while loading
 `HiveConf`, followed by `NoClassDefFoundError: Could not initialize class
 org.apache.hadoop.hive.conf.HiveConf`, the failure is in the CM Service Monitor
 CDH client classloader, not in the HMS process or metastore database.
@@ -140,10 +145,10 @@ Manual recovery:
 3. Wait through the Service Monitor startup grace period, then confirm the HMS
    role reports **Hive Metastore Canary: Good**.
 
-Restarting only Hive Metastore from the UI does not reload the failing Service
-Monitor client classes. Restarting only Cloudera Management Service can clear
-the cached class-initialization failure temporarily, but it is not a durable
-repair when the package/classpath is inconsistent.
+Restarting only Hive Metastore from the UI does not reload Service Monitor's
+Hive client configuration or classes. A CMS restart is the first recovery for
+stale client configuration; package reinstall remains reserved for the exact
+classloader failure signature.
 
 ### Iceberg REST catalog stops traffic when metering is absent
 
