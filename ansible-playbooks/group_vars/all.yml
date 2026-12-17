@@ -1859,8 +1859,9 @@ ecs_cde_control_plane_namespace: cdp
 ecs_cde_diagnostics_log_since: 20m
 ecs_cde_diagnostics_log_tail: 300
 ecs_cde_virtual_cluster_name: "{{ ecs_cde_service_name }}-vc"
-# Runtime 7.3.1+ requires the Spark 3.5.4 catalog selector exposed by CDE 1.25+.
-ecs_cde_virtual_cluster_spark_version: SPARK3_5_4
+# This private CDE build exposes only Spark 3.5.4 in the UI but its createVc
+# schema rejects the newer enum. Empty lets the server select its sole catalog.
+ecs_cde_virtual_cluster_spark_version: ""
 ecs_cde_virtual_cluster_spark_os_name: SECURITYHARDENED
 # Try the stable base name first, then -1, -2, ... only when retained
 # completed-deletion history or another non-reusable record reserves a name.

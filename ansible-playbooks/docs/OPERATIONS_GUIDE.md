@@ -1635,10 +1635,11 @@ console identity. Posting directly to the callback or using another IAM/LDAP
 identity can redirect back to the JavaScript challenge page with no session
 token.
 
-CDE 1.25+ exposes the Spark 3.5.4 catalog as `SPARK3_5_4`, and Runtime 7.3.1+
-requires that selector. Virtual Cluster creation therefore defaults to
-`SPARK3_5_4` with the `SECURITYHARDENED` image. The isolated CDP CLI is pinned
-to 0.9.166 because that release adds `SPARK3_5_4` to the `createVc` API model.
+CDE 1.27 displays only Spark 3.5.4, but this private `createVc` schema accepts
+only enums through `SPARK3_3`; sending `SPARK3_5_4` is rejected before catalog
+selection, while legacy `SPARK3` is unavailable. Virtual Cluster creation
+therefore omits `sparkVersion`, allowing the server to select its sole Spark
+3.5.4 catalog, and explicitly sends the `SECURITYHARDENED` image selector.
 Both values remain configurable through
 `ecs_cde_virtual_cluster_spark_version` and
 `ecs_cde_virtual_cluster_spark_os_name`.

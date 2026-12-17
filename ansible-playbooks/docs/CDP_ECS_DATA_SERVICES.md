@@ -4,8 +4,8 @@ Playbook `34_setup_ecs_data_services.yml` enables Cloudera Data Services on an e
 
 The controller prerequisite task pins `cdpcli==0.9.166` from the configured
 Python package index because that release exposes the private-cloud LDAP IAM
-operations used by post-install automation and the CDE `SPARK3_5_4` Virtual
-Cluster selector required with Runtime 7.3.1+. It installs the CLI in the dedicated
+operations used by post-install automation and current private-cloud API
+models. It installs the CLI in the dedicated
 versioned virtual environment `ecs_cdp_cli_venv_path`, which defaults beneath
 `ecs_persistent_state_dir` (`CDP_STATE_DIR` in Jenkins). This keeps the CLI in
 the same writable `holautosa` state location as the credential cache instead of
