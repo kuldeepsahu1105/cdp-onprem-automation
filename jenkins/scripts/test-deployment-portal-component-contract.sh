@@ -168,6 +168,8 @@ assert "deployment_portal_ipa_https_effective | default(false) | bool" in operat
 assert "postgres_exporter:" in monitoring_compose
 assert "DATA_SOURCE_NAME: ${POSTGRES_EXPORTER_DATA_SOURCE_NAME}" in monitoring_compose
 assert "POSTGRES_EXPORTER_DATA_SOURCE_NAME=" in monitoring_env
+assert "_postgres_exporter_host" in monitoring_env
+assert ".get('postgresql', {}).get(" in monitoring_env
 assert "job_name: postgres_cm" in monitoring_prometheus
 assert "postgres_cm_database.json" in group_vars
 assert "postgres-exporter:v0.21.1" in group_vars
@@ -181,6 +183,8 @@ assert "/hosts?view=full" in live_stats
 assert "/services?view=summary" in live_stats
 assert "/parcels?view=summary" in live_stats
 assert "failed_when: false" in live_stats
+assert "deployment_portal_postgres_connect_host:" in load_host_facts
+assert "hostvars['localhost']['deployment_portal_postgres_connect_host']" in load_host_facts
 assert live_stats_payload == legacy_live_stats_payload
 assert "cm_api_available: true" in live_stats_payload
 assert "json['items']" in live_stats_payload

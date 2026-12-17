@@ -12,6 +12,20 @@
         hostvars['localhost']['deployment_portal_postgres_fqdn']
         | default(postgres_host_fqdn)
       }}
+    deployment_portal_postgres_inv: >-
+      {{
+        hostvars['localhost']['deployment_portal_postgres_inv']
+        | default(postgres_inventory_host | default(''))
+      }}
+    deployment_portal_postgres_connect_host: >-
+      {{
+        hostvars['localhost']['deployment_portal_postgres_connect_host']
+        | default(
+            hostvars['localhost']['deployment_portal_context'].postgresql.connect_host
+            | default(postgres_host_fqdn | default('')),
+            true
+          )
+      }}
     deployment_portal_cm_upstream_host: "{{ hostvars['localhost']['deployment_portal_cm_upstream_host'] | default('') }}"
     deployment_portal_ops_public_ip: "{{ hostvars['localhost']['deployment_portal_ops_public_ip'] | default('') }}"
     deployment_portal_ops_private_ip: "{{ hostvars['localhost']['deployment_portal_ops_private_ip'] | default('') }}"
