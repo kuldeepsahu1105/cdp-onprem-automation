@@ -211,19 +211,21 @@
   become: true
   delegate_to: "{{ ecs_radar_master_host }}"
 
-- name: Radar | Verify restricted ingress health from ECS master
-  ansible.builtin.uri:
-    url: "http://{{ ecs_radar_master_private_ip }}/api/health"
-    method: GET
-    headers:
-      Host: "{{ ecs_radar_ingress_hostname }}"
-    status_code: 200
-    return_content: true
-    timeout: 30
+- name: Radar | Verify service health through Kubernetes API proxy
+  ansible.builtin.command:
+    argv:
+      - "{{ ecs_coredns_kubectl_path }}"
+      - --kubeconfig
+      - "{{ ecs_coredns_kubeconfig_path }}"
+      - get
+      - --raw
+      - "/api/v1/namespaces/{{ ecs_radar_namespace }}/services/http:{{ ecs_radar_release_name }}:9280/proxy/api/health"
   register: ecs_radar_health
+  changed_when: false
+  failed_when: false
   retries: 12
   delay: 5
-  until: ecs_radar_health is succeeded
+  until: ecs_radar_health.rc | int == 0
   become: true
   delegate_to: "{{ ecs_radar_master_host }}"
 

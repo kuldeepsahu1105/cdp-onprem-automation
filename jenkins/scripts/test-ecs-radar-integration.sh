@@ -40,7 +40,7 @@ for name in (
     "Radar | Render read-only Helm values",
     "Radar | Install or upgrade pinned Helm release",
     "Radar | Verify deployment rollout",
-    "Radar | Verify restricted ingress health from ECS master",
+    "Radar | Verify service health through Kubernetes API proxy",
 ):
     assert name in radar_task_names
 radar_by_name = {task.get("name"): task for task in radar_tasks}
@@ -54,6 +54,12 @@ assert "caddy_vhost_enabled | default(false) | bool" in proxy_expression
 assert "deployment_portal_basic_auth_enabled | default(false) | bool" in proxy_expression
 report_access = radar_by_name["Radar | Report access"]["ansible.builtin.debug"]["msg"]
 assert "ecs_radar_portal_proxy_effective | default(false) | bool" in report_access
+health_probe = radar_by_name[
+    "Radar | Verify service health through Kubernetes API proxy"
+]["ansible.builtin.command"]["argv"]
+assert "get" in health_probe
+assert "--raw" in health_probe
+assert any("services/http:" in arg and "/proxy/api/health" in arg for arg in health_probe)
 
 values = (
     root / "ansible-playbooks/roles/ecs/templates/ecs_radar_values.yml.j2"

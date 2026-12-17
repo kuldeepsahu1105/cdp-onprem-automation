@@ -1605,7 +1605,11 @@ master. When the deployment portal, Caddy vhosts, and portal authentication are
 all enabled, the normal operator URL is the authenticated Caddy HTTPS vhost
 shown by the portal after playbook **35**. Otherwise Radar installation
 continues without failing ECS completion and reports the restricted
-`kubectl port-forward` access method. Radar defaults to read-only RBAC: no Secret
+`kubectl port-forward` access method. Installation verifies `/api/health`
+through the Kubernetes API Service proxy; it does not probe the source-IP
+whitelisted ingress from the ECS master because ingress NAT can legitimately
+present a different source address and return a false `403`. Radar defaults to
+read-only RBAC: no Secret
 reads, Helm writes, pod exec, port-forward, self-upgrade, usage reporting, or
 MCP. A blank `ecs_radar_prometheus_url` uses the ops-host Prometheus when the
 monitoring stack is enabled, then falls back to Radar discovery when it is not.
