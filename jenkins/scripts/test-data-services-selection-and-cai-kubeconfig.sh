@@ -276,6 +276,9 @@ assert "ecs_coredns_kubeconfig_path" in combined
 assert group_vars["ecs_cde_virtual_cluster_name_max_length"] == 30
 assert group_vars["ecs_cde_virtual_cluster_prefix_max_length"] == 8
 assert group_vars["ecs_cdp_cli_version"] == "0.9.166"
+assert group_vars["ecs_reconcile_stale_cli_job"] is True
+assert group_vars["ecs_control_plane_cli_job_namespace"] == "cdp"
+assert group_vars["ecs_control_plane_cli_job_name"] == "cli"
 assert group_vars["ecs_cde_virtual_cluster_spark_version"] == "SPARK3_5_4"
 assert group_vars["ecs_cde_virtual_cluster_spark_os_name"] == "SECURITYHARDENED"
 assert group_vars["ecs_cdw_dwx_login_username"] == "{{ ipaadmin_principal }}"

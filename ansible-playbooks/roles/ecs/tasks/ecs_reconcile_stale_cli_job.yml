@@ -1,0 +1,157 @@
+---
+- name: Stale CLI job | Read installer job
+  ansible.builtin.command:
+    argv:
+      - "{{ ecs_coredns_kubectl_path }}"
+      - --kubeconfig
+      - "{{ ecs_coredns_kubeconfig_path }}"
+      - --namespace
+      - "{{ ecs_control_plane_cli_job_namespace }}"
+      - get
+      - job
+      - "{{ ecs_control_plane_cli_job_name }}"
+      - --ignore-not-found
+      - --output
+      - json
+  register: ecs_control_plane_cli_job_read
+  changed_when: false
+  become: true
+  delegate_to: "{{ groups[ecs_cluster_master_group][0] }}"
+  connection: ssh
+
+- name: Stale CLI job | Parse installer job
+  ansible.builtin.set_fact:
+    ecs_control_plane_cli_job: >-
+      {{
+        ecs_control_plane_cli_job_read.stdout | from_json
+        if (
+          ecs_control_plane_cli_job_read.stdout
+          | default('')
+          | trim
+          is match('^[{]')
+        )
+        else {}
+      }}
+
+- name: Stale CLI job | Classify terminal failure
+  ansible.builtin.set_fact:
+    ecs_control_plane_cli_job_failed_terminal: >-
+      {{
+        ecs_control_plane_cli_job | length > 0
+        and (
+          ecs_control_plane_cli_job.status.failed
+          | default(0)
+          | int
+        ) > 0
+        and (
+          ecs_control_plane_cli_job.status.active
+          | default(0)
+          | int
+        ) == 0
+        and (
+          ecs_control_plane_cli_job.status.conditions
+          | default([])
+          | selectattr('type', 'equalto', 'Failed')
+          | selectattr('status', 'equalto', 'True')
+          | list
+          | length
+        ) > 0
+      }}
+
+- name: Stale CLI job | Confirm configured environment exists
+  ansible.builtin.command:
+    argv: >-
+      {{
+        ecs_data_services_cdp_cli_prefix
+        + [
+          'environments',
+          'describe-environment',
+          '--environment-name',
+          ecs_cdp_environment_name
+        ]
+      }}
+  environment: "{{ ecs_cdp_cli_environment }}"
+  register: ecs_control_plane_cli_job_environment
+  changed_when: false
+  failed_when: false
+  become: false
+  delegate_to: "{{ ecs_data_services_delegate_host }}"
+  connection: ssh
+  when: ecs_control_plane_cli_job_failed_terminal | bool
+
+- name: Stale CLI job | Parse configured environment
+  ansible.builtin.set_fact:
+    ecs_control_plane_cli_job_environment_payload: >-
+      {{
+        ecs_control_plane_cli_job_environment.stdout | from_json
+        if (
+          ecs_control_plane_cli_job_environment.rc | default(1) | int == 0
+          and ecs_control_plane_cli_job_environment.stdout
+            | default('')
+            | trim
+            is match('^[{]')
+        )
+        else {}
+      }}
+  when: ecs_control_plane_cli_job_failed_terminal | bool
+
+- name: Stale CLI job | Resolve environment confirmation
+  ansible.builtin.set_fact:
+    ecs_control_plane_cli_job_environment_confirmed: >-
+      {{
+        (
+          ecs_control_plane_cli_job_environment_payload.environment
+          | default(
+              ecs_control_plane_cli_job_environment_payload,
+              true
+            )
+        ).environmentName
+        | default('')
+        == ecs_cdp_environment_name
+      }}
+  when: ecs_control_plane_cli_job_failed_terminal | bool
+
+- name: Stale CLI job | Preserve unverified failed job
+  ansible.builtin.debug:
+    msg: >-
+      Retaining failed Kubernetes job
+      {{ ecs_control_plane_cli_job_namespace }}/{{ ecs_control_plane_cli_job_name }}
+      because the signed API did not confirm environment
+      {{ ecs_cdp_environment_name }}. Inspect its pod logs before manual removal.
+  when:
+    - ecs_control_plane_cli_job_failed_terminal | bool
+    - not (ecs_control_plane_cli_job_environment_confirmed | default(false) | bool)
+
+- name: Stale CLI job | Remove failed installer job after environment recovery
+  ansible.builtin.command:
+    argv:
+      - "{{ ecs_coredns_kubectl_path }}"
+      - --kubeconfig
+      - "{{ ecs_coredns_kubeconfig_path }}"
+      - --namespace
+      - "{{ ecs_control_plane_cli_job_namespace }}"
+      - delete
+      - job
+      - "{{ ecs_control_plane_cli_job_name }}"
+      - --wait=true
+      - --timeout=2m
+  register: ecs_control_plane_cli_job_delete
+  changed_when: ecs_control_plane_cli_job_delete.rc == 0
+  become: true
+  delegate_to: "{{ groups[ecs_cluster_master_group][0] }}"
+  connection: ssh
+  when:
+    - ecs_control_plane_cli_job_failed_terminal | bool
+    - ecs_control_plane_cli_job_environment_confirmed | default(false) | bool
+
+- name: Stale CLI job | Report reconciled health alert
+  ansible.builtin.debug:
+    msg: >-
+      Removed terminally failed Kubernetes job
+      {{ ecs_control_plane_cli_job_namespace }}/{{ ecs_control_plane_cli_job_name }}
+      after confirming environment {{ ecs_cdp_environment_name }} exists.
+      Prometheus KubeJobCompletion/KubeJobFailed alerts should clear on the
+      next evaluation interval.
+  when:
+    - ecs_control_plane_cli_job_delete is defined
+    - ecs_control_plane_cli_job_delete is changed

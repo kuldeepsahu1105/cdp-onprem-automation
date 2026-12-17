@@ -205,6 +205,33 @@ data_services = (
 ).read_text()
 assert "ecs_reconcile_coredns.yml" in data_services
 assert "ecs_data_services_verify_dns.yml" in data_services
+assert "ecs_reconcile_stale_cli_job.yml" in data_services
+assert setup_text.index("ecs_data_services_runtime.yml") < setup_text.index(
+    "ecs_reconcile_stale_cli_job.yml"
+)
+
+stale_cli_job = yaml.safe_load(
+    (role_tasks / "ecs_reconcile_stale_cli_job.yml").read_text()
+)
+stale_cli_text = (
+    role_tasks / "ecs_reconcile_stale_cli_job.yml"
+).read_text()
+stale_cli_by_name = {task.get("name"): task for task in stale_cli_job}
+stale_cli_read = stale_cli_by_name["Stale CLI job | Read installer job"]
+assert stale_cli_read["connection"] == "ssh"
+assert stale_cli_read["delegate_to"] == (
+    "{{ groups[ecs_cluster_master_group][0] }}"
+)
+stale_cli_delete = stale_cli_by_name[
+    "Stale CLI job | Remove failed installer job after environment recovery"
+]
+assert (
+    "ecs_control_plane_cli_job_environment_confirmed"
+    in stale_cli_delete["when"][1]
+)
+assert "--wait=true" in stale_cli_delete["ansible.builtin.command"]["argv"]
+assert "selectattr('type', 'equalto', 'Failed')" in stale_cli_text
+assert "selectattr('status', 'equalto', 'True')" in stale_cli_text
 
 print("ECS active First Run adoption checks passed")
 PY

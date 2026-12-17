@@ -639,5 +639,9 @@
     - name: Configure CDP CLI profile for ECS IAM
       ansible.builtin.import_tasks: ecs_data_services_runtime.yml
 
+    - name: Clear recovered ECS installer job alerts
+      ansible.builtin.import_tasks: ecs_reconcile_stale_cli_job.yml
+      when: ecs_reconcile_stale_cli_job | default(true) | bool
+
     - name: Configure ECS LDAP and admin user
       ansible.builtin.import_tasks: ecs_control_plane_ldap_and_admin.yml
