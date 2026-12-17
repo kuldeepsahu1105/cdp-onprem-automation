@@ -59,14 +59,8 @@
     name: "{{ os.java_packages }}"
     state: present
 
-- name: Verify Java installation
-  ansible.builtin.command: java -version
-  register: java_version_output
-  changed_when: false
-
-- name: Display Java version
-  ansible.builtin.debug:
-    msg: "{{ java_version_output.stderr_lines | default(java_version_output.stdout_lines) }}"
+- name: Select and verify configured Java runtime
+  ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/ensure_configured_java.yml"
 
 - name: Display psycopg2 installation
   ansible.builtin.debug:

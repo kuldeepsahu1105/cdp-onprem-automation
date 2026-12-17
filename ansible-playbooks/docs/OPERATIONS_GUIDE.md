@@ -803,6 +803,18 @@ bash pvc_setup.sh
 
 Or run playbooks `00` through `09` individually.
 
+The prerequisite phase installs `java_version` and explicitly selects that
+runtime as `/usr/bin/java`. Installing OpenJDK alone is insufficient on an
+image that already has a newer Java alternative selected. CM installation
+revalidates the active major before installing or starting CM packages.
+
+For CM 7.13.4 with Runtime 7.3.4, keep the default `java_version: "17"`.
+Starting Service Monitor on an unsupported newer JVM can leave the Hive
+Metastore canary `CONCERNING` with `HiveConf` `IllegalAccessError` /
+`NoClassDefFoundError` errors while HMS itself remains operational. On an
+affected host, rerun `06_prereq_setup.yml`, then rerun the base-cluster phase
+so the management service restart launches Service Monitor on Java 17.
+
 ### 5. Run Phase 2 (identity + DNS)
 
 ```bash

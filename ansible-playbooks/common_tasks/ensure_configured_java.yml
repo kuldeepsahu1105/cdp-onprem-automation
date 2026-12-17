@@ -1,0 +1,66 @@
+---
+- name: Find installed Java executables
+  ansible.builtin.find:
+    paths: /usr/lib/jvm
+    patterns: java
+    file_type: file
+    recurse: true
+  register: installed_java_executables
+
+- name: Select configured Java executable
+  ansible.builtin.set_fact:
+    configured_java_executable: >-
+      {{
+        installed_java_executables.files
+        | map(attribute='path')
+        | select('search', '/java-' + java_version + '-openjdk[^/]*/bin/java$')
+        | sort
+        | first
+        | default('')
+      }}
+
+- name: Require configured Java runtime
+  ansible.builtin.assert:
+    that:
+      - configured_java_executable | length > 0
+    fail_msg: >-
+      No Java {{ java_version }} executable was found under /usr/lib/jvm.
+      Install {{ os.java_packages | join(', ') }} before starting Cloudera
+      Manager or Runtime services.
+
+- name: Select configured Java as the system runtime
+  community.general.alternatives:
+    name: java
+    path: "{{ configured_java_executable }}"
+    link: /usr/bin/java
+
+- name: Verify configured Java installation
+  ansible.builtin.command: java -version
+  register: java_version_output
+  changed_when: false
+
+- name: Require active Java major to match configuration
+  ansible.builtin.assert:
+    that:
+      - >-
+        (
+          (
+            (java_version_output.stderr | default(''))
+            ~ ' '
+            ~ (java_version_output.stdout | default(''))
+          )
+          | regex_search(
+              '(?:openjdk|java) version "' + java_version + '(?:[.]|")'
+            )
+        ) is not none
+    fail_msg: >-
+      The active system Java does not match configured Java {{ java_version }}.
+      java -version returned:
+      {{
+        (java_version_output.stderr | default(''))
+        ~ (java_version_output.stdout | default(''))
+      }}
+
+- name: Display Java version
+  ansible.builtin.debug:
+    msg: "{{ java_version_output.stderr_lines | default(java_version_output.stdout_lines) }}"
