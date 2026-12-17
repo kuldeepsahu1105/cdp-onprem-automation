@@ -84,25 +84,35 @@ mkdir -p "$OUT_DIR"
   echo ""
 
   pem_file=""
-  for candidate in "$OUT_DIR"/*.pem "$ANSIBLE_DIR"/sshkey.pem "$ANSIBLE_DIR"/*.pem; do
+  for candidate in "$OUT_DIR"/sshkey.pem "$OUT_DIR"/*.pem "$ANSIBLE_DIR"/sshkey.pem "$ANSIBLE_DIR"/*.pem; do
+    [[ "$candidate" == */cm-ipa-ca-bundle.pem ]] && continue
     [[ -f "$candidate" ]] && pem_file="$candidate" && break
   done
 
   ssh_user="$(read_group_var ansible_user ec2-user)"
   cm_ip="$(inventory_host_ip cldr-mngr || true)"
+  local_key="./your-key.pem"
+  if [[ -n "$pem_file" ]]; then
+    local_key="./$(basename "$pem_file")"
+  fi
+  printf -v quoted_key '%q' "$local_key"
+  printf -v quoted_user '%q' "$ssh_user"
 
   echo "SSH access (EC2 instances)"
   echo "--------------------------"
   if [[ -n "$pem_file" ]]; then
     echo "Private key file: ${pem_file#${REPO_ROOT}/}"
     echo "                (attached to this email when collected)"
-    echo "Key permissions: chmod 600 <pem-file>"
+    echo "Save the attached $(basename "$pem_file") in your current directory."
   else
     echo "Private key:     not found in jenkins/artifacts/ or ansible-playbooks/"
+    echo "Replace ./your-key.pem below with your local SSH private key path."
   fi
+  echo "Key permissions: chmod 600 ${quoted_key}"
   echo "SSH user:        ${ssh_user}"
   if [[ -n "$cm_ip" ]]; then
-    echo "Example (CM host): ssh -i <pem-file> ${ssh_user}@${cm_ip}"
+    printf -v quoted_host '%q' "$cm_ip"
+    echo "Example (CM host): ssh -i ${quoted_key} -l ${quoted_user} ${quoted_host}"
   fi
   echo ""
 

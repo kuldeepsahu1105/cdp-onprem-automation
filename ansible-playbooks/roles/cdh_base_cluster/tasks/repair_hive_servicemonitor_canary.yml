@@ -30,7 +30,9 @@
         | list
         | length
       ) > 0
-    - >-
+    - _base_cluster_hive_canary_poll_roles_good | bool
+  vars:
+    _base_cluster_hive_canary_poll_roles_good: >-
       {%- set failed = [] -%}
       {%- for role in
         base_cluster_hive_canary_poll.json['items'] | default([])
@@ -364,7 +366,9 @@
   delay: "{{ base_cluster_hive_canary_wait_delay | default(20) }}"
   until:
     - base_cluster_hive_canary_repair_poll.status | default(0) | int == 200
-    - >-
+    - _base_cluster_hive_canary_repair_poll_roles_good | bool
+  vars:
+    _base_cluster_hive_canary_repair_poll_roles_good: >-
       {%- set failed = [] -%}
       {%- for role in
         base_cluster_hive_canary_repair_poll.json['items'] | default([])

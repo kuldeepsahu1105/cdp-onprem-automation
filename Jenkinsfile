@@ -1629,7 +1629,11 @@ def sendPipelineEmail(String buildResult) {
   }
 
   def summaryFile = "${env.WORKSPACE}/jenkins/artifacts/build-summary.txt"
-  def summaryText = fileExists(summaryFile) ? readFile(summaryFile).take(8000).replace('\n', '<br/>') : 'n/a'
+  def summaryText = fileExists(summaryFile) ? readFile(summaryFile).take(8000)
+    .replace('&', '&amp;')
+    .replace('<', '&lt;')
+    .replace('>', '&gt;')
+    .replace('\n', '<br/>') : 'n/a'
   def stageInfo = env.PIPELINE_ACTION ?: params.PIPELINE_STAGES ?: 'n/a'
   def phaseInfo = env.ANSIBLE_PHASES ?: 'n/a'
 

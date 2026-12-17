@@ -138,6 +138,10 @@ Visible duplicate managed `javax.net.ssl.*` options are drift: the helper remove
 
 **Hive Metastore canary:** after the ordinary service-health gate, `repair_hive_servicemonitor_canary.yml` requires every HMS role's `HIVEMETASTORE_CANARY_HEALTH` to become `GOOD`. A `STARTED` HMS role or merely `CONCERNING` Hive service is not sufficient. A non-GOOD canary first restarts CMS once so Service Monitor reloads Hive client configuration changed by HMS/Iceberg reconciliation, then polls again. Only the exact remaining Service Monitor `HiveConf` `IllegalAccessError` / `NoClassDefFoundError` signature triggers package repair: the pinned installed `cloudera-manager-daemons` NEVRA is reinstalled once, CMS is restarted, and the canary is polled again. The per-NEVRA marker prevents endless package reinstall loops. Other canary failures, or the same failure after a clean reinstall, fail with CM health and class-provider diagnostics; automation must never disable the canary.
 
+Both canary polls evaluate their per-role templates through task-local variables,
+which are re-rendered from the registered response on every retry. Keep `until`
+entries as plain Boolean expressions, without Jinja delimiters or block statements.
+
 **CM UI:** Cloudera Manager **`frontend_url`** is not set via Caddy. Portal index and Jenkins list **direct** `https://cldr-mngr.<domain>:7183` (or `:7180`). Optional `cm_external_url` in `group_vars` sets `cm_frontend_url_effective` only when you need a custom published URL.
 
 | Fact | Set by |

@@ -373,6 +373,11 @@ Success/failure emails (Email Extension plugin) include:
   **`cm-autotls-ca.crt`**, plus combined **`cm-ipa-ca-bundle.pem`**
 - Build summary, inventory, and stage logs
 
+SSH commands use the collected key's filename relative to your current directory:
+save the attachment there, then copy the supplied `chmod 600` and `ssh -i` commands.
+The SSH username uses `-l` instead of `user@host` to avoid email-client mail links.
+When no key was collected, replace `./your-key.pem` with your own local key path.
+
 CA private keys are never collected or emailed. The source paths are
 `/etc/ipa/ca.crt` on the FreeIPA server and
 `/var/lib/cloudera-scm-agent/agent-cert/cm-auto-in_cluster_ca_cert.pem` on
