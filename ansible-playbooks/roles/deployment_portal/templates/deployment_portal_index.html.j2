@@ -5,7 +5,7 @@
 {% set ipa_legacy_url = ctx.identity.ipa_caddy_legacy_url | default('') if (ctx.identity.ipa_caddy_legacy_url | default('') | length > 0) else (ctx.identity.ipa_ui_legacy_url | default('')) %}
 {% set ipa_tile_url = ipa_modern_url %}
 {% set ecs_tile_url = ctx.ecs.console_hint | default('') if ctx.ecs.deployed else '' %}
-{% set radar_tile_url = ctx.ecs.radar_url_portal | default('') if (ctx.ecs.deployed and ctx.ecs.radar_enabled | default(false) | bool) else '' %}
+{% set radar_tile_url = (ctx.ecs.radar_url_portal | default('') if ctx.ecs.radar_url_portal | default('') | length > 0 else ctx.ecs.radar_url_direct | default('')) if (ctx.ecs.deployed and ctx.ecs.radar_enabled | default(false) | bool) else '' %}
 {% set _portal_caddy_url = ctx.caddy_vhosts.urls_public.portal.url | default('') if (ctx.caddy_vhosts.enabled | default(false)) else '' %}
 {% set portal_tile_url = _portal_caddy_url if (_portal_caddy_url | length > 0) else ctx.portal.index_url | default('') %}
 {% set portal_tile_hint = ctx.caddy_vhosts.urls_public.portal.hostname if (_portal_caddy_url | length > 0) else 'Ops host Caddy index' %}
