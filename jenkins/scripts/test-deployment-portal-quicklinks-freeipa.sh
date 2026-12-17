@@ -57,8 +57,8 @@ def caddy_urls(ip, base, mode="custom_base"):
 
 sample = caddy_urls("47.128.73.19", "lab.example.com")
 assert sample["ipa"]["url"] == "https://ipa.47-128-73-19.lab.example.com:9443"
-assert sample["ipa"]["url"] + "/ipa/modern-ui/" == (
-    "https://ipa.47-128-73-19.lab.example.com:9443/ipa/modern-ui/"
+assert sample["ipa"]["url"] + "/ipa/modern-ui/login" == (
+    "https://ipa.47-128-73-19.lab.example.com:9443/ipa/modern-ui/login"
 )
 
 alternate = caddy_urls("10.24.8.15", "lab.example.com")
@@ -138,9 +138,15 @@ discovery = (
 
 assert "deployment_portal_dynamic_links: []" in facts
 assert "deployment_portal_dynamic_links | default([])" not in facts
+assert "ipa_ui_modern_url:" in facts
+assert "'/ipa/modern-ui/login'" in facts
+assert "ipa_ui_legacy_url:" in facts
 assert "ctx.ecs.links | default([])" in index
 assert '<span class="tile-label">Cloudera Manager</span>' in index
 assert '<span class="tile-label">ECS</span>' in index
+assert "ctx.identity.ipa_ui_modern_url" in index
+assert "ctx.identity.ipa_ui_legacy_url" in index
+assert "ipa_legacy_url != ipa_tile_url" in index
 for unwanted in ("Ranger Admin", "Ozone Recon UI", "HDFS NameNode UI", "Knox Gateway"):
     assert unwanted in base_urls
     assert unwanted not in index

@@ -33,7 +33,7 @@
     ipa_caddy_modern_public_url: >-
       {{
         (caddy_vhost_urls_external.ipa.url | default('') | trim | regex_replace('/+$', ''))
-        + '/ipa/modern-ui/'
+        + '/ipa/modern-ui/login'
       }}
     ipa_caddy_legacy_public_url: >-
       {{

@@ -674,7 +674,26 @@
       identity:
         ipa_ui_url: >-
           {{
-            ('https://' + deployment_portal_ipa_fqdn + deployment_portal_ipa_ui_path)
+            (
+              'https://' + deployment_portal_ipa_fqdn
+              + (
+                '/ipa/modern-ui/login'
+                if deployment_portal_ipa_modern_ui_available | default(false) | bool
+                else '/ipa/ui/'
+              )
+            )
+            if deployment_portal_has_ipa | bool
+            else ''
+          }}
+        ipa_ui_modern_url: >-
+          {{
+            ('https://' + deployment_portal_ipa_fqdn + '/ipa/modern-ui/login')
+            if deployment_portal_has_ipa | bool
+            else ''
+          }}
+        ipa_ui_legacy_url: >-
+          {{
+            ('https://' + deployment_portal_ipa_fqdn + '/ipa/ui/')
             if deployment_portal_has_ipa | bool
             else ''
           }}
@@ -691,7 +710,7 @@
           {{
             (
               caddy_vhost_urls_external.ipa.url | default('') | trim | regex_replace('/+$', '')
-              + '/ipa/modern-ui/'
+              + '/ipa/modern-ui/login'
             )
             if (
               caddy_vhost_enabled | default(false) | bool

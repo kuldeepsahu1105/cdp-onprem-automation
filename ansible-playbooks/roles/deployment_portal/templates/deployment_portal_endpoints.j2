@@ -41,7 +41,7 @@
 {% endif %}
 {% if deployment_portal_has_ipa | bool and caddy_vhost_urls_external.ipa.url | default('') | length > 0 %}
 - name: "FreeIPA (modern UI)"
-  url: "{{ (caddy_vhost_urls_external.ipa.url | trim | regex_replace('/+$', '')) ~ '/ipa/modern-ui/' }}"
+  url: "{{ (caddy_vhost_urls_external.ipa.url | trim | regex_replace('/+$', '')) ~ '/ipa/modern-ui/login' }}"
   hostname: "{{ deployment_portal_ipa_fqdn | default('') }}"
   note: "Caddy vhost {{ caddy_vhost_urls_external.ipa.hostname | default('') }}"
 - name: "FreeIPA (legacy UI)"

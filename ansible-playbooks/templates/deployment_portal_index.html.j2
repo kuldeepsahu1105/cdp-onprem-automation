@@ -1,9 +1,9 @@
 {% set ctx = deployment_portal_context %}
 {% set cm_tile_url = ctx.cloudera_manager.ui_url_https %}
 {% set pgadmin_tile_url = ctx.portal.pgadmin_caddy_url | default('') if (ctx.portal.pgadmin_caddy_url | default('') | length > 0) else (ctx.portal.pgadmin_url_direct | default(ctx.portal.pgadmin_url | default(''))) %}
-{% set ipa_modern_url = ctx.identity.ipa_caddy_modern_url | default('') if (ctx.identity.ipa_caddy_modern_url | default('') | length > 0) else (ctx.identity.ipa_caddy_url | default('')) %}
-{% set ipa_legacy_caddy_url = ctx.identity.ipa_caddy_legacy_url | default('') %}
-{% set ipa_tile_url = ipa_modern_url if (ipa_modern_url | length > 0) else (ctx.identity.ipa_ui_url | default('')) %}
+{% set ipa_modern_url = ctx.identity.ipa_caddy_modern_url | default('') if (ctx.identity.ipa_caddy_modern_url | default('') | length > 0) else (ctx.identity.ipa_ui_modern_url | default(ctx.identity.ipa_ui_url | default(''))) %}
+{% set ipa_legacy_url = ctx.identity.ipa_caddy_legacy_url | default('') if (ctx.identity.ipa_caddy_legacy_url | default('') | length > 0) else (ctx.identity.ipa_ui_legacy_url | default('')) %}
+{% set ipa_tile_url = ipa_modern_url %}
 {% set ecs_tile_url = ctx.ecs.console_hint | default('') if ctx.ecs.deployed else '' %}
 {% set radar_tile_url = ctx.ecs.radar_url_portal | default('') if (ctx.ecs.deployed and ctx.ecs.radar_enabled | default(false) | bool) else '' %}
 {% set _portal_caddy_url = ctx.caddy_vhosts.urls_public.portal.url | default('') if (ctx.caddy_vhosts.enabled | default(false)) else '' %}
@@ -987,15 +987,10 @@
           <span class="tile-hint">Identity management (default)</span>
         </a>
         {% endif %}
-        {% if ipa_legacy_caddy_url | length > 0 %}
-        <a class="tile tile-rose" href="{{ ipa_legacy_caddy_url }}" target="_blank" rel="noopener noreferrer">
+        {% if ipa_legacy_url | length > 0 and ipa_legacy_url != ipa_tile_url %}
+        <a class="tile tile-rose" href="{{ ipa_legacy_url }}" target="_blank" rel="noopener noreferrer">
           <span class="tile-label">{{ ctx.identity.ipa_ui_legacy_label | default('FreeIPA (legacy UI)') }}</span>
           <span class="tile-hint">Classic Web UI</span>
-        </a>
-        {% elif ctx.identity.ipa_ui_url | default('') | length > 0 and ipa_tile_url != ctx.identity.ipa_ui_url %}
-        <a class="tile tile-rose" href="{{ ctx.identity.ipa_ui_url }}" target="_blank" rel="noopener noreferrer">
-          <span class="tile-label">{{ ctx.identity.ipa_ui_legacy_label | default('FreeIPA (direct HTTPS)') }}</span>
-          <span class="tile-hint">Direct HTTPS</span>
         </a>
         {% endif %}
         {% if ecs_tile_url | length > 0 %}
