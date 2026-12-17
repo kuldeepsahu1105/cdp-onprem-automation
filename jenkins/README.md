@@ -456,8 +456,8 @@ sudo -u jenkins sudo -n -u holautosa cat /home/holautosa/.aws/credentials | head
 |---|---|---|
 | `VPC_MODE` | `USE_DEFAULT` | Use account default VPC (`create_vpc=false`) |
 | `VPC_MODE` | `CREATE_NEW` | Create VPC — set `VPC_NAME`, `VPC_CIDR_BLOCK`, `VPC_AZS`, subnets, NAT/VPN |
-| `SG_MODE` | `USE_EXISTING` | Lookup SG by name or `sg-id` (default `{ENVIRONMENT}-pvc_cluster_sg`) |
-| `SG_MODE` | `CREATE_NEW` | Terraform creates SG — set `SG_NAME`, `ALLOWED_CIDRS`, `ALLOW_ALL` |
+| `SG_MODE` | `CREATE_NEW` (default) | Terraform creates SG — set `SG_NAME`, `ALLOWED_CIDRS`, `ALLOW_ALL` |
+| `SG_MODE` | `USE_EXISTING` | Lookup SG by name or `sg-id` (default `{ENVIRONMENT}-pvc_cluster_sg`); it must already exist in the target VPC |
 | `CREATE_EIP` | `true` | Elastic IP for Cloudera Manager |
 
 #### Terraform combinations (`VPC_MODE` × `SG_MODE`)

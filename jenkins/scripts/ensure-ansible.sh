@@ -14,6 +14,9 @@ export PATH="${HOME}/.local/bin:${PATH}"
 
 if command -v ansible-playbook >/dev/null 2>&1; then
   log "OK ansible-playbook ($(/usr/bin/env ansible-playbook --version 2>&1 | head -1))"
+  if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+    return 0
+  fi
   exit 0
 fi
 

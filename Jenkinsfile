@@ -169,10 +169,10 @@ Works with any SG_MODE. CREATE_NEW VPC + USE_EXISTING SG only if that SG already
     )
     choice(
       name: 'SG_MODE',
-      choices: ['USE_EXISTING', 'CREATE_NEW'],
+      choices: ['CREATE_NEW', 'USE_EXISTING'],
       description: '''Terraform security group (TERRAFORM stage). USE_EXISTING: create_new_sg=false — attach SG by EXISTING_SG_NAME (sg-id or name in the target VPC; default {ENVIRONMENT}-pvc_cluster_sg); Terraform does not change its rules — edit in AWS. CREATE_NEW: create_new_sg=true — Terraform creates SG in the target VPC; ingress via ALLOW_ALL + ALLOWED_CIDRS (all protocols/ports).
 
-Target VPC = default VPC when VPC_MODE=USE_DEFAULT, or the new VPC when VPC_MODE=CREATE_NEW. Recommended pairs: USE_DEFAULT+USE_EXISTING | USE_DEFAULT+CREATE_NEW | CREATE_NEW+CREATE_NEW.'''
+Target VPC = default VPC when VPC_MODE=USE_DEFAULT, or the new VPC when VPC_MODE=CREATE_NEW. CREATE_NEW is the safe greenfield default. Select USE_EXISTING only when the named SG already exists in the target VPC.'''
     )
     booleanParam(
       name: 'CREATE_EIP',
@@ -1339,7 +1339,7 @@ def validatePipelineInputs() {
 
   if (stages.contains('TERRAFORM')) {
     def vpcMode = params.VPC_MODE?.trim() ?: 'USE_DEFAULT'
-    def sgMode = params.SG_MODE?.trim() ?: 'USE_EXISTING'
+    def sgMode = params.SG_MODE?.trim() ?: 'CREATE_NEW'
     echo "Terraform infra: VPC_MODE=${vpcMode}, SG_MODE=${sgMode}, CREATE_EIP=${params.CREATE_EIP}"
     if (vpcMode == 'CREATE_NEW') {
       def cidr = params.VPC_CIDR_BLOCK?.trim()

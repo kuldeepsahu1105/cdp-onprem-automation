@@ -10,7 +10,7 @@ apply_jenkins_pipeline_defaults() {
   local kp_suffix="${KEYPAIR_NAME_SUFFIX:-pvc-new-keypair}"
   local sg_suffix="${SG_NAME_SUFFIX:-pvc_cluster_sg}"
   local vpc_mode="${VPC_MODE:-USE_DEFAULT}"
-  local sg_mode="${SG_MODE:-USE_EXISTING}"
+  local sg_mode="${SG_MODE:-CREATE_NEW}"
 
   # Key pair: always create per environment
   export CREATE_KEYPAIR=true
@@ -27,7 +27,7 @@ apply_jenkins_pipeline_defaults() {
       ;;
   esac
 
-  # Security group: default = use existing by env prefix; CREATE_NEW = Terraform creates SG
+  # Security group: greenfield default is Terraform-managed creation.
   case "$sg_mode" in
     CREATE_NEW)
       export CREATE_NEW_SG=true
