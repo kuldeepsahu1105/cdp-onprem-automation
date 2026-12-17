@@ -505,6 +505,36 @@ within the IAM user inline-policy character limit. Repository storage does not
 apply the policy to AWS; attach it to the intended Jenkins principal (`ksahu`)
 or to a group containing that user.
 
+#### IAM identity policies, resources, and principals
+
+An IAM policy attached to a user, group, or role is an **identity policy**. It
+must not contain a `Principal` element: the identity receiving the policy is
+the principal. Setting `"Resource": "*"` grants the listed actions against all
+supported resources; it does **not** grant those permissions to every IAM
+user.
+
+`Principal` is used in resource policies and role trust policies. Do not use
+`"Principal": "*"` to share deployment permissions because it can trust
+principals outside the intended users or account.
+
+To grant the same deployment policy to multiple users:
+
+1. Create an IAM group such as `cdp-deployers`.
+2. Attach the customer-managed deployment policy to that group.
+3. Add both `ksahu` and `ygulati` when both identities require access.
+
+The Jenkins runtime receives permissions from the AWS identity in
+`/home/holautosa/.aws/credentials`, not from the Terraform `OWNER` tag. Verify
+the effective identity before a deployment:
+
+```bash
+sudo -u holautosa aws sts get-caller-identity
+```
+
+Attach the policy to the ARN reported by this command (or to a group containing
+that user). A policy attached only to `ksahu` cannot authorize a build whose
+credentials resolve to `ygulati`.
+
 ### Security group ingress rules
 
 **Default (`ALLOW_ALL=false`, recommended):** One inbound rule — **All traffic** (protocol `-1`, ports 0–0) from **ALLOWED_CIDRS** only. Set office/Jenkins agent IPs as `/32` in **ALLOWED_CIDRS**. This restricts **who** can connect, not **which ports** — every allowed source can use any protocol/port (SSH, CM UI, Kerberos, etc.).
