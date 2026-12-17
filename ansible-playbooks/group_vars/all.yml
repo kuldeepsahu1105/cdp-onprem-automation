@@ -1812,7 +1812,7 @@ ecs_cdw_dataviz_user_groups: []
 ecs_cdw_dataviz_admin_groups:
   - "{{ ecs_ldap_admin_group }}"
 ecs_cdw_dataviz_resource_template: ""
-ecs_cdw_dataviz_resource_pool: ""
+ecs_cdw_dataviz_resource_pool: "root.{{ ecs_cdp_environment_name }}.cdw"
 ecs_cdw_dataviz_wait_retries: 120
 ecs_cdw_dataviz_wait_delay: 30
 ecs_cdw_dbc_wait_retries: 40

@@ -56,10 +56,11 @@
   ansible.builtin.set_fact:
     ecs_cdw_dataviz_name_effective: "{{ ecs_cdw_dataviz_selection.name }}"
 
-- name: DataViz | Require LDAP administrator groups
+- name: DataViz | Require LDAP administrator groups and resource pool
   ansible.builtin.assert:
     that:
       - ecs_cdw_dataviz_admin_groups | default([]) | length > 0
+      - ecs_cdw_dataviz_resource_pool | default('') | length > 0
       - >-
         ecs_cdw_dataviz_admin_groups
         | reject('equalto', '')
@@ -69,7 +70,9 @@
       Data Visualization requires at least one LDAP administrator group.
       Configure ecs_cdw_dataviz_admin_groups with groups visible through the
       ECS LDAP provider. FreeIPA deployments create and use
-      {{ ecs_ldap_admin_group }} by default.
+      {{ ecs_ldap_admin_group }} by default. Configure
+      ecs_cdw_dataviz_resource_pool with the CDW parent pool, normally
+      root.{{ ecs_cdp_environment_name }}.cdw.
   when: not (ecs_cdw_dataviz_selection.existing | bool)
 
 - name: DataViz | Create unused resource
@@ -137,6 +140,29 @@
         ) | default({})
       }}
 
+- name: DataViz | Collect failed provisioning events
+  ansible.builtin.command:
+    argv: >-
+      {{
+        ecs_data_services_cdp_cli_prefix
+        + [
+          'dw', 'list-events',
+          '--service-id', ecs_cdw_dataviz_final.id,
+          '--limit', '50',
+          '--ascending'
+        ]
+      }}
+  environment: "{{ ecs_cdp_cli_environment }}"
+  register: ecs_cdw_dataviz_events
+  changed_when: false
+  failed_when: false
+  become: false
+  delegate_to: "{{ ecs_data_services_delegate_host }}"
+  connection: ssh
+  when:
+    - ecs_cdw_dataviz_final.status | default('') != 'Running'
+    - ecs_cdw_dataviz_final.id | default('') | length > 0
+
 - name: DataViz | Require Running state
   ansible.builtin.assert:
     that:
@@ -144,6 +170,10 @@
     fail_msg: >-
       Data Visualization {{ ecs_cdw_dataviz_name_effective }} reached
       {{ ecs_cdw_dataviz_final.status | default('unknown') }} instead of Running.
+      Events={{
+        ecs_cdw_dataviz_events.stdout
+        | default('No Data Visualization events were returned.', true)
+      }}
 
 - name: DataViz | Record green result and catalog metadata
   ansible.builtin.set_fact:

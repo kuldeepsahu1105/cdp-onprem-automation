@@ -459,6 +459,10 @@ assert group_vars["ecs_ldap_provider"] == "auto"
 assert group_vars["ecs_cdw_dataviz_admin_groups"] == [
     "{{ ecs_ldap_admin_group }}"
 ]
+assert (
+    group_vars["ecs_cdw_dataviz_resource_pool"]
+    == "root.{{ ecs_cdp_environment_name }}.cdw"
+)
 
 ldap_phase = (
     root
@@ -505,9 +509,12 @@ dataviz_tasks = (
     root
     / "ansible-playbooks/roles/ecs/tasks/ecs_data_service_cdw_dataviz.yml"
 ).read_text()
-assert "DataViz | Require LDAP administrator groups" in dataviz_tasks
+assert "DataViz | Require LDAP administrator groups and resource pool" in dataviz_tasks
 assert "ecs_cdw_dataviz_admin_groups | default([]) | length > 0" in dataviz_tasks
+assert "ecs_cdw_dataviz_resource_pool | default('') | length > 0" in dataviz_tasks
 assert "'adminGroups': ecs_cdw_dataviz_admin_groups" in dataviz_tasks
+assert "'--resource-pool', ecs_cdw_dataviz_resource_pool" in dataviz_tasks
+assert "'dw', 'list-events'" in dataviz_tasks
 
 base_cluster_role = (
     root / "ansible-playbooks/roles/cdh_base_cluster/tasks/setup_base_cluster.yml"

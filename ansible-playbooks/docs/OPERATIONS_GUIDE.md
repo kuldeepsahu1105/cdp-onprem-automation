@@ -689,6 +689,12 @@ configured names are retained. Override
 `ecs_cdw_vw_tshirt_size`, or `ecs_cdw_vw_resource_pool` only when the target
 CDW deployment uses different established values.
 
+Data Visualization uses the same required CDW resource-pool hierarchy and
+defaults `ecs_cdw_dataviz_resource_pool` to
+`root.<environment>.cdw`. Leaving the pool empty causes the private DWX
+control plane to reject namespace creation after accepting the request.
+Failed provisioning assertions include the Data Visualization service events.
+
 Impala-specific creation settings are controlled by
 `ecs_cdw_impala_options`, `ecs_cdw_impala_ha_settings`,
 `ecs_cdw_impala_autoscaling`, and `ecs_cdw_impala_additional_quota`. Defaults
