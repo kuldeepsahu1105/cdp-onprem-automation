@@ -121,6 +121,7 @@
     password: "{{ ecs_cdw_dwx_login_password }}"
     operation: create_hive_virtual_warehouse
     environment: "{{ ecs_cdp_environment_name }}"
+    cluster_id: "{{ ecs_cdw_cluster.cluster.id }}"
     validate_certs: "{{ ecs_control_plane_validate_certs | default(false) | bool }}"
     ca_path: "{{ ecs_control_plane_ca_bundle | default(omit, true) }}"
     timeout: 60

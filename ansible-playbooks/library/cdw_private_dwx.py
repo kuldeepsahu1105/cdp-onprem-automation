@@ -35,6 +35,9 @@ options:
     description: CDP environment name.
     required: true
     type: str
+  cluster_id:
+    description: CDW cluster identifier required for Virtual Warehouse creation.
+    type: str
   environment_crn:
     description: Environment CRN required for activation.
     type: str
@@ -83,6 +86,7 @@ EXAMPLES = r"""
     password: "{{ console_password }}"
     operation: create_hive_virtual_warehouse
     environment: env-example
+    cluster_id: cluster-id
     payload:
       computeName: hive-vw
       warehouseId: warehouse-example
@@ -163,6 +167,23 @@ def build_login_body(username, password):
             "password": password,
         }
     ).encode("utf-8")
+
+
+def build_operation_url(
+    base_url,
+    operation,
+    environment_crn=None,
+    cluster_id=None,
+):
+    if operation == "activate_environment":
+        return (
+            f"{base_url}/dwx/api/v2/environments?"
+            f"environmentCrn={quote(environment_crn, safe='')}"
+        )
+    return (
+        f"{base_url}/dwx/api/v2/environments/"
+        f"{quote(cluster_id, safe='')}/llaps?start"
+    )
 
 
 def parse_login_failure(body):
@@ -251,6 +272,7 @@ def main():
                 ],
             },
             "environment": {"type": "str", "required": True},
+            "cluster_id": {"type": "str", "required": False},
             "environment_crn": {"type": "str", "required": False},
             "payload": {"type": "dict", "required": True},
             "validate_certs": {"type": "bool", "default": True},
@@ -259,6 +281,7 @@ def main():
         },
         required_if=[
             ("operation", "activate_environment", ["environment_crn"]),
+            ("operation", "create_hive_virtual_warehouse", ["cluster_id"]),
         ],
         supports_check_mode=True,
     )
@@ -360,16 +383,12 @@ def main():
             response=parse_login_failure(login_response),
         )
 
-    if operation == "activate_environment":
-        operation_url = (
-            f"{base_url}/dwx/api/v2/environments?"
-            f"environmentCrn={quote(module.params['environment_crn'], safe='')}"
-        )
-    else:
-        operation_url = (
-            f"{base_url}/dwx/api/v2/environments/"
-            f"{quote(environment, safe='')}/llaps?start"
-        )
+    operation_url = build_operation_url(
+        base_url,
+        operation,
+        module.params["environment_crn"],
+        module.params["cluster_id"],
+    )
     operation_request = Request(
         operation_url,
         data=json.dumps(module.params["payload"], separators=(",", ":")).encode("utf-8"),

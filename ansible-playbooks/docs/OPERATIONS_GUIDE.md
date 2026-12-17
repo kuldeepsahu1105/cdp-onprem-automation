@@ -503,6 +503,8 @@ the exact DWX v2 UI creation contract: it derives the account and image
 version, opens an ephemeral local-console session from configured Ansible
 credentials, and submits `xsmall`, the template ID, resource pool, and captured
 UI autoscaling/query-isolation defaults. Login and cookie-bearing tasks use
+the live UI route `/dwx/api/v2/environments/<cluster-id>/llaps?start`; the
+path segment is the CDW cluster ID, not the environment name. These tasks use
 `no_log`, and no session token is persisted. For Hive,
 the generated query executor must request no more than
 `ecs_cdw_hive_reduced_executor_memory_max_gib` (default 64 GiB); this catches

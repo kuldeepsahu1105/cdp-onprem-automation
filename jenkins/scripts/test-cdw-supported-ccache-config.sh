@@ -59,6 +59,17 @@ def require(condition: bool, message: str) -> None:
         raise AssertionError(message)
 
 
+require(
+    dwx_runtime.build_operation_url(
+        "https://console.example",
+        "create_hive_virtual_warehouse",
+        cluster_id="cluster/id",
+    )
+    == "https://console.example/dwx/api/v2/environments/cluster%2Fid/llaps?start",
+    "Hive DWX operation URL must use the URL-encoded CDW cluster ID",
+)
+
+
 def decode_serialized_stdout(value):
     payload = json.loads(json.dumps(value))
     if isinstance(payload, str):
@@ -362,6 +373,10 @@ require(
     and "NoRedirectHandler" in dwx_module
     and "cdw_private_dwx:" in vw_tasks,
     "Hive reduced-resource creation must use the exact DWX v2 UI route",
+)
+require(
+    'cluster_id: "{{ ecs_cdw_cluster.cluster.id }}"' in vw_tasks,
+    "Hive DWX creation must key the v2 route by CDW cluster ID",
 )
 require(
     '"activate_environment"' in dwx_module

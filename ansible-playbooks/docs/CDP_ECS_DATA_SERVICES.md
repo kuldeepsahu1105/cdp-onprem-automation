@@ -534,7 +534,8 @@ automation uses the exact private DWX v2 UI endpoint because signed v1
 `createVw` accepts but does not apply `resourceTemplate`. It opens a
 short-lived local-console session from configured credentials, submits the
 captured UI payload (`xsmall`, `hive-low`, resource pool, image version,
-autoscaling, query isolation, and SSO/HA flags), and protects both login and
+autoscaling, query isolation, and SSO/HA flags) to the CDW cluster-ID route,
+and protects both login and
 cookie-bearing requests with `no_log`. No browser cookie or session token is
 read from Jenkins, files, or operator input. Trino creation accepts
 `ecs_cdw_trino_autoscaling` and
