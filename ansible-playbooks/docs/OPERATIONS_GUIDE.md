@@ -1614,6 +1614,14 @@ reads, Helm writes, pod exec, port-forward, self-upgrade, usage reporting, or
 MCP. A blank `ecs_radar_prometheus_url` uses the ops-host Prometheus when the
 monitoring stack is enabled, then falls back to Radar discovery when it is not.
 
+**CDE creator identity:** Fresh private-cloud CDE creation must run with a
+human `:user:` CRN because CDE copies the workload username into a Kubernetes
+Owner label; machine-user names contain `/` and are invalid label values.
+Automation prefers `ecs_cde_creator_crn`, then the LDAP-admin CRN from the
+current run, and finally resolves the existing IAM user whose email matches
+`ecs_ldap_admin_email`. Set `ecs_cde_creator_crn` only when a different human
+creator is required.
+
 **Bare metal / private network (no public IP):** Set `deployment_environment: baremetal` (or `deployment_portal_access_profile: private`). The portal index shows only private-network URLs — typically `http://<ops-fqdn>:81/` when `deployment_portal_prefer_fqdn_urls: true`, or `http://<management-ip>:81/` otherwise. pgAdmin stays on port `5050` on the same ops host; database is **cldr-mngr** PostgreSQL. Caddy lab hostnames use the ops management IP (often `caddy_vhost_dns_mode: flat` with IPA/AD DNS).
 
 **Node URL display:** Whenever a portal web or JDBC endpoint uses an inventory node FQDN under `cluster_domain`, the portal shows the FQDN first, followed by distinct clickable public-IP and private-IP web alternatives or copyable JDBC alternatives in parentheses. Paths, schemes, and ports are preserved; Caddy lab hostnames remain unpaired because their DNS name already encodes or resolves to the intended edge address.

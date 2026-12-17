@@ -952,5 +952,37 @@ assert "access-value" not in redacted_cli_error
 assert "secret-value" not in redacted_cli_error
 assert redacted_cli_error.count("<redacted>") == 2
 
+cde_start_tasks = yaml.safe_load(
+    (
+        root
+        / "ansible-playbooks/roles/ecs/tasks/ecs_data_service_cde_start.yml"
+    ).read_text()
+)
+cde_start_by_name = {task.get("name"): task for task in cde_start_tasks}
+cde_user_lookup = cde_start_by_name[
+    "CDE | List IAM users when creator CRN is not already known"
+]
+assert "list-users" in str(cde_user_lookup["ansible.builtin.command"]["argv"])
+cde_email_match = cde_start_by_name[
+    "CDE | Match configured admin email to IAM user"
+]
+assert "ecs_ldap_admin_email" in str(
+    cde_email_match["ansible.builtin.set_fact"]["ecs_cde_creator_user_matches"]
+)
+cde_unique_match = cde_start_by_name[
+    "CDE | Require unique configured admin IAM user"
+]
+assert "ecs_cde_creator_user_matches | length == 1" in str(
+    cde_unique_match["ansible.builtin.assert"]["that"]
+)
+cde_creator_resolution = cde_start_by_name[
+    "CDE | Resolve human service creator CRN"
+]
+assert "ecs_cde_creator_user_matches" in str(
+    cde_creator_resolution["ansible.builtin.set_fact"][
+        "ecs_cde_creator_crn_effective"
+    ]
+)
+
 print("Data Services selection and CAI kubeconfig checks passed")
 PY

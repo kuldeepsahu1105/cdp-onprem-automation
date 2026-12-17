@@ -1,11 +1,67 @@
 ---
+- name: CDE | List IAM users when creator CRN is not already known
+  ansible.builtin.command:
+    argv: >-
+      {{
+        ecs_data_services_cdp_cli_prefix
+        + ['iam', 'list-users', '--no-paginate']
+      }}
+  environment: "{{ ecs_cdp_cli_environment }}"
+  register: ecs_cde_creator_users_lookup
+  changed_when: false
+  become: false
+  delegate_to: "{{ ecs_data_services_delegate_host }}"
+  connection: ssh
+  when:
+    - not (ecs_cde_service_existing | default(false) | bool)
+    - ecs_cde_creator_crn | default('') | trim | length == 0
+    - ecs_ldap_admin_user_crn | default('') | trim | length == 0
+
+- name: CDE | Match configured admin email to IAM user
+  ansible.builtin.set_fact:
+    ecs_cde_creator_user_matches: >-
+      {{
+        (ecs_cde_creator_users_lookup.stdout | from_json).users
+        | default([])
+        | selectattr('email', 'defined')
+        | selectattr('email', 'equalto', ecs_ldap_admin_email)
+        | list
+      }}
+  when:
+    - ecs_cde_creator_users_lookup is defined
+    - not (ecs_cde_creator_users_lookup.skipped | default(false))
+
+- name: CDE | Require unique configured admin IAM user
+  ansible.builtin.assert:
+    that:
+      - ecs_cde_creator_user_matches | length == 1
+    fail_msg: >-
+      Automatic CDE creator lookup expected exactly one IAM user with email
+      {{ ecs_ldap_admin_email }}, found {{
+      ecs_cde_creator_user_matches | length }}. Set ecs_cde_creator_crn to the
+      intended human :user: CRN.
+  when:
+    - ecs_cde_creator_users_lookup is defined
+    - not (ecs_cde_creator_users_lookup.skipped | default(false))
+
 - name: CDE | Resolve human service creator CRN
   ansible.builtin.set_fact:
     ecs_cde_creator_crn_effective: >-
       {{
         ecs_cde_creator_crn | default('') | trim
         if (ecs_cde_creator_crn | default('') | trim | length > 0)
-        else ecs_ldap_admin_user_crn | default('') | trim
+        else (
+          ecs_ldap_admin_user_crn | default('') | trim
+          if (ecs_ldap_admin_user_crn | default('') | trim | length > 0)
+          else (
+            ecs_cde_creator_user_matches
+            | default([])
+            | map(attribute='crn')
+            | first
+            | default('')
+            | trim
+          )
+        )
       }}
   when: not (ecs_cde_service_existing | default(false) | bool)
 
@@ -20,7 +76,7 @@
       copies the authenticated workload username into the Kubernetes
       Owner label. Machine-user workload usernames contain '/', which is not
       valid in a Kubernetes label value. Set ecs_cde_creator_crn or enable the
-      ECS LDAP admin lookup so ecs_ldap_admin_user_crn is available.
+      ECS LDAP admin user so a human creator can be resolved.
   when: not (ecs_cde_service_existing | default(false) | bool)
 
 - name: CDE | Create temporary access key for human service creator
