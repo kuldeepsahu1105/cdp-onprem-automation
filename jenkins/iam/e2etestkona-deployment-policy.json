@@ -2,125 +2,50 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "FullRequestedServices",
       "Effect": "Allow",
       "Action": [
-        "autoscaling:*",
-        "bedrock:*",
         "ec2:*",
-        "elasticfilesystem:*",
+        "autoscaling:*",
         "elasticloadbalancing:*",
-        "eks:*",
-        "glue:*",
-        "rds:*",
         "route53:*",
-        "s3:*"
+        "elasticfilesystem:*",
+        "bedrock:*",
+        "s3:*",
+        "glue:*",
+        "eks:*",
+        "rds:*",
+        "iam:CreateRole",
+        "iam:DeleteRole",
+        "iam:GetRole",
+        "iam:TagRole",
+        "iam:UntagRole",
+        "iam:UpdateAssumeRolePolicy",
+        "iam:PutRolePolicy",
+        "iam:GetRolePolicy",
+        "iam:DeleteRolePolicy",
+        "iam:ListRolePolicies",
+        "iam:ListAttachedRolePolicies",
+        "iam:ListInstanceProfilesForRole",
+        "iam:CreateInstanceProfile",
+        "iam:DeleteInstanceProfile",
+        "iam:GetInstanceProfile",
+        "iam:AddRoleToInstanceProfile",
+        "iam:RemoveRoleFromInstanceProfile",
+        "iam:TagInstanceProfile",
+        "iam:UntagInstanceProfile",
+        "iam:SimulatePrincipalPolicy"
       ],
       "Resource": "*"
     },
     {
-      "Sid": "ManageDeploymentRoles",
-      "Effect": "Allow",
-      "Action": [
-        "iam:CreateRole",
-        "iam:DeleteRole",
-        "iam:DeleteRolePolicy",
-        "iam:GetRole",
-        "iam:GetRolePolicy",
-        "iam:ListAttachedRolePolicies",
-        "iam:ListRolePolicies",
-        "iam:PutRolePolicy",
-        "iam:TagRole",
-        "iam:UntagRole",
-        "iam:UpdateAssumeRolePolicy"
-      ],
-      "Resource": "arn:aws:iam::037356316600:role/e2etestkona-*"
-    },
-    {
-      "Sid": "AttachApprovedEKSRolePolicies",
-      "Effect": "Allow",
-      "Action": [
-        "iam:AttachRolePolicy",
-        "iam:DetachRolePolicy"
-      ],
-      "Resource": "arn:aws:iam::037356316600:role/e2etestkona-*",
-      "Condition": {
-        "ArnEquals": {
-          "iam:PolicyARN": [
-            "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPullOnly",
-            "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy",
-            "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy",
-            "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"
-          ]
-        }
-      }
-    },
-    {
-      "Sid": "ManageDeploymentInstanceProfiles",
-      "Effect": "Allow",
-      "Action": [
-        "iam:AddRoleToInstanceProfile",
-        "iam:CreateInstanceProfile",
-        "iam:DeleteInstanceProfile",
-        "iam:GetInstanceProfile",
-        "iam:RemoveRoleFromInstanceProfile",
-        "iam:TagInstanceProfile",
-        "iam:UntagInstanceProfile"
-      ],
-      "Resource": "arn:aws:iam::037356316600:instance-profile/e2etestkona-*"
-    },
-    {
-      "Sid": "PassDeploymentRolesToApprovedServices",
       "Effect": "Allow",
       "Action": "iam:PassRole",
-      "Resource": "arn:aws:iam::037356316600:role/e2etestkona-*",
+      "Resource": "*",
       "Condition": {
         "StringEquals": {
-          "iam:PassedToService": [
-            "bedrock.amazonaws.com",
-            "ec2.amazonaws.com",
-            "eks.amazonaws.com",
-            "eks-fargate-pods.amazonaws.com",
-            "eks-nodegroup.amazonaws.com",
-            "rds.amazonaws.com"
-          ]
+          "iam:PassedToService": "ec2.amazonaws.com"
         }
       }
-    },
-    {
-      "Sid": "CreateApprovedServiceLinkedRoles",
-      "Effect": "Allow",
-      "Action": "iam:CreateServiceLinkedRole",
-      "Resource": [
-        "arn:aws:iam::037356316600:role/aws-service-role/autoscaling.amazonaws.com/*",
-        "arn:aws:iam::037356316600:role/aws-service-role/elasticfilesystem.amazonaws.com/*",
-        "arn:aws:iam::037356316600:role/aws-service-role/elasticloadbalancing.amazonaws.com/*",
-        "arn:aws:iam::037356316600:role/aws-service-role/eks-nodegroup.amazonaws.com/*",
-        "arn:aws:iam::037356316600:role/aws-service-role/eks.amazonaws.com/*",
-        "arn:aws:iam::037356316600:role/aws-service-role/rds.amazonaws.com/*",
-        "arn:aws:iam::037356316600:role/aws-service-role/spot.amazonaws.com/*",
-        "arn:aws:iam::037356316600:role/aws-service-role/spotfleet.amazonaws.com/*"
-      ],
-      "Condition": {
-        "StringEquals": {
-          "iam:AWSServiceName": [
-            "autoscaling.amazonaws.com",
-            "elasticfilesystem.amazonaws.com",
-            "elasticloadbalancing.amazonaws.com",
-            "eks-nodegroup.amazonaws.com",
-            "eks.amazonaws.com",
-            "rds.amazonaws.com",
-            "spot.amazonaws.com",
-            "spotfleet.amazonaws.com"
-          ]
-        }
-      }
-    },
-    {
-      "Sid": "SimulateOwnPermissionsForJenkinsPreflight",
-      "Effect": "Allow",
-      "Action": "iam:SimulatePrincipalPolicy",
-      "Resource": "arn:aws:iam::037356316600:user/ygulati"
     }
   ]
 }

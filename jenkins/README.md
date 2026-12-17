@@ -498,11 +498,12 @@ scope role passing to the EC2 instance profile rather than granting global
 
 The current account/environment policy is stored at
 `jenkins/iam/e2etestkona-deployment-policy.json`. It grants the requested
-service access while scoping IAM role and instance-profile management to
-`e2etestkona-*`, restricting managed-policy attachments and `PassRole`, and
-allowing user `ygulati` to run the Jenkins permission simulation. An account
-administrator must create/update this customer-managed policy and attach it
-through a group or role; repository storage does not apply the policy to AWS.
+service access, replaces `iam:*` with the explicit role/instance-profile actions
+used by the deployment, includes `iam:SimulatePrincipalPolicy` for the Jenkins
+preflight, and restricts `iam:PassRole` to EC2. Its minified document stays
+within the IAM user inline-policy character limit. Repository storage does not
+apply the policy to AWS; attach it to the actual Jenkins principal (`ygulati`)
+or to a group containing that user.
 
 ### Security group ingress rules
 

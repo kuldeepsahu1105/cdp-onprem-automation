@@ -44,11 +44,11 @@ grep -q 'iam:PassedToService' "$REPO_ROOT/jenkins/scripts/validate-aws-resources
 jq -e '
   .Statement
   | any(
-      .Sid == "SimulateOwnPermissionsForJenkinsPreflight"
-      and .Action == "iam:SimulatePrincipalPolicy"
-      and .Resource == "arn:aws:iam::037356316600:user/ygulati"
+      ((.Action | type) == "array")
+      and (.Action | index("iam:SimulatePrincipalPolicy"))
     )
 ' "$REPO_ROOT/jenkins/iam/e2etestkona-deployment-policy.json" >/dev/null
 ! grep -q '"iam:\*"' "$REPO_ROOT/jenkins/iam/e2etestkona-deployment-policy.json"
+test "$(jq -c . "$REPO_ROOT/jenkins/iam/e2etestkona-deployment-policy.json" | awk '{print length($0)}')" -le 2048
 
 echo "OK: Terraform IAM permissions are rejected before apply when denied"
