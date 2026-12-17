@@ -18,6 +18,25 @@ root = Path(sys.argv[1])
 group_vars = yaml.safe_load(
     (root / "ansible-playbooks/group_vars/all.yml").read_text()
 )
+coredns_bootstrap = (
+    root
+    / "ansible-playbooks/roles/ecs/tasks/ecs_stage_coredns_bootstrap.yml"
+).read_text()
+data_services_dns = (
+    root
+    / "ansible-playbooks/roles/ecs/tasks/ecs_data_services_reconcile_cm_dns.yml"
+).read_text()
+freeipa_dns = (
+    root
+    / "ansible-playbooks/roles/identity/tasks/freeipa_dns_records.yml"
+).read_text()
+assert "ecs_coredns_bootstrap_reverse_zones" in coredns_bootstrap
+assert "in-addr.arpa" in coredns_bootstrap
+assert "Critical DNS | Add base-worker record requirements" in data_services_dns
+assert "Critical DNS | Reconcile FreeIPA reverse records" in data_services_dns
+assert "configured_reverse_zones" in data_services_dns
+assert 'nslookup "$3"' in data_services_dns
+assert "hostvars[item].private_ip" in freeipa_dns
 ccache_policy = (
     root
     / "ansible-playbooks/roles/identity/tasks/ensure_krb5_default_ccache_commented.yml"
@@ -426,6 +445,7 @@ assert group_vars["base_cluster_ranger_usersync_group_search_scope"] == "sub"
 assert group_vars["base_cluster_ranger_usersync_referral"] == "follow"
 assert group_vars["base_cluster_ranger_usersync_unix_backend"] == "nss"
 assert group_vars["ecs_coredns_kubeconfig_path"] == "/etc/rancher/rke2/rke2.yaml"
+assert group_vars["ecs_coredns_reverse_zones"] == []
 assert group_vars["ecs_cde_cpu_requests"] == "300"
 assert group_vars["ecs_cde_memory_requests"] == "1000Gi"
 assert group_vars["ecs_cai_static_subdomain"] == "cai"
@@ -758,6 +778,8 @@ assert "ecs_cdw_trino_additional_quota | to_json" in cdw_vw
 assert "ecs_cdw_vw_existing.virtual_warehouses | default([]) | length == 0" in cdw_vw
 assert "Converge CDW Virtual Warehouses sequentially" in cdw_followup
 assert "loop_var: ecs_cdw_vw" in cdw_followup
+assert "Wait for new {{ ecs_cdw_vw.type }} creation to settle" in cdw_vw
+assert "Require successful new {{ ecs_cdw_vw.type }} creation" in cdw_vw
 assert "running|stopped|suspended|failed|error" in cdw_vw
 assert "ecs_data_service_cdw_reconcile_vw_ccaches.yml" not in cdw_followup
 assert "'describe-dbc-config'" in cdw_followup
@@ -776,6 +798,9 @@ assert "No KCM server|default ccache.*KCM|KCM server" in cdw_followup
 assert "'describe-vw-config'" in cdw_vw
 assert "'update-vw'" in cdw_vw
 assert "Require Hive pods to use FILE credential cache" in cdw_vw
+assert "Wait for Hive workload readiness" in cdw_vw
+assert "Collect Hive workload failure diagnostics" in cdw_vw
+assert "query-executor-0" in cdw_vw
 assert "/dwx/api/v2/environments/" in cdw_dwx_module
 assert "/llaps?start" in cdw_dwx_module
 assert "/authenticate/callback/local" in cdw_dwx_module

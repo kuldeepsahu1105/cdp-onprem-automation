@@ -425,6 +425,15 @@ managed externally. Fresh IPv4-only pod probes must resolve CM, the ECS
 console, and the effective FreeIPA or Active Directory LDAP endpoint through
 the normal Kubernetes DNS Service, then independently connect to the
 validated IPv4 addresses on CM 7183 and LDAP 636.
+
+CoreDNS must forward both the cluster domain and its authoritative reverse
+zone to identity DNS. `ecs_coredns_reverse_zones` is normally empty, which
+derives the deployment `/16` reverse zone from the identity DNS forwarder;
+set it explicitly for a different reverse-zone boundary. Data Services
+reconciles A/PTR records for base workers and verifies both directions from a
+fresh Kubernetes pod before creating CDW workloads. This prevents Java SASL
+canonicalization from requesting ZooKeeper principals for cloud-provider PTR
+names such as `ip-172-31-...compute.internal`.
 When the Service path remains transiently inconsistent after bounded retries,
 the same fresh pod may query one ready CoreDNS endpoint directly. The fallback
 is accepted only when every required A answer and direct TCP dependency check

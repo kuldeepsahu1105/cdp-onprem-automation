@@ -286,6 +286,60 @@
         | default('')
       }}
 
+- name: "CDW VW | Wait for new {{ ecs_cdw_vw.type }} creation to settle"
+  cloudera.cloud.dw_virtual_warehouse_info:
+    cluster_id: "{{ ecs_cdw_cluster.cluster.id }}"
+    name: "{{ ecs_cdw_vw.name }}"
+    endpoint_tls: "{{ ecs_data_services_verify_tls | default(false) | bool }}"
+  environment: "{{ ecs_cdp_cli_environment }}"
+  register: ecs_cdw_vw_creation_status
+  until:
+    - ecs_cdw_vw_creation_status.virtual_warehouses | default([]) | length > 0
+    - >-
+      (
+        ecs_cdw_vw_creation_status.virtual_warehouses
+        | first
+        | default({})
+      ).status
+      | default('')
+      is search('(?i)^(running|stopped|suspended|failed|error)$')
+  retries: "{{ ecs_cdw_vw_wait_retries | int }}"
+  delay: "{{ ecs_cdw_vw_wait_delay | int }}"
+  failed_when: false
+  become: false
+  delegate_to: "{{ ecs_data_services_delegate_host }}"
+  connection: ssh
+  when:
+    - ecs_cdw_vw.type != 'hive'
+    - ecs_cdw_vw_existing.virtual_warehouses | default([]) | length == 0
+
+- name: "CDW VW | Require successful new {{ ecs_cdw_vw.type }} creation"
+  ansible.builtin.assert:
+    that:
+      - ecs_cdw_vw_creation_status.virtual_warehouses | default([]) | length > 0
+      - >-
+        (
+          ecs_cdw_vw_creation_status.virtual_warehouses
+          | first
+          | default({})
+        ).status
+        | default('')
+        is search('(?i)^(running|stopped|suspended)$')
+    fail_msg: >-
+      New {{ ecs_cdw_vw.type }} Virtual Warehouse {{ ecs_cdw_vw.name }}
+      did not finish creation successfully; status={{
+        (
+          ecs_cdw_vw_creation_status.virtual_warehouses
+          | default([])
+          | first
+          | default({})
+        ).status
+        | default('NotFound')
+      }}.
+  when:
+    - ecs_cdw_vw.type != 'hive'
+    - ecs_cdw_vw_existing.virtual_warehouses | default([]) | length == 0
+
 - name: "CDW VW | Read {{ ecs_cdw_vw.type }} service configuration"
   ansible.builtin.command:
     argv: >-
@@ -652,6 +706,93 @@
   when:
     - ecs_cdw_vw.type == 'hive'
     - ecs_cdw_vw_resource_template_name | default('') | length > 0
+
+- name: "CDW VW | Wait for Hive workload readiness"
+  ansible.builtin.shell: |
+    set -o pipefail
+    {{ ecs_coredns_kubectl_path | quote }} \
+      --kubeconfig {{ ecs_coredns_kubeconfig_path | quote }} \
+      --namespace {{ ('compute-' ~ ecs_cdw_vw.name) | quote }} \
+      get statefulset hiveserver2 query-coordinator-0 query-executor-0 \
+      --output json |
+      python3 -c '
+    import json
+    import sys
+
+    payload = json.load(sys.stdin)
+    observed = {}
+    for item in payload.get("items", []):
+        name = item.get("metadata", {}).get("name", "")
+        status = item.get("status", {})
+        observed[name] = {
+            "ready": status.get("readyReplicas", 0),
+            "replicas": status.get("replicas", 0),
+        }
+    print(json.dumps(observed, sort_keys=True))
+    expected = {"hiveserver2", "query-coordinator-0", "query-executor-0"}
+    raise SystemExit(
+        0
+        if set(observed) == expected
+        and all(
+            state["replicas"] > 0
+            and state["ready"] == state["replicas"]
+            for state in observed.values()
+        )
+        else 3
+    )
+    '
+  args:
+    executable: /bin/bash
+  register: ecs_cdw_hive_workload_readiness
+  changed_when: false
+  failed_when: false
+  until: ecs_cdw_hive_workload_readiness.rc | default(1) == 0
+  retries: "{{ ecs_cdw_vw_wait_retries | int }}"
+  delay: "{{ ecs_cdw_vw_wait_delay | int }}"
+  become: true
+  delegate_to: "{{ ecs_data_services_delegate_host }}"
+  connection: ssh
+  when: ecs_cdw_vw.type == 'hive'
+
+- name: "CDW VW | Collect Hive workload failure diagnostics"
+  ansible.builtin.shell: |
+    set -o pipefail
+    kubectl_cmd=(
+      {{ ecs_coredns_kubectl_path | quote }}
+      --kubeconfig {{ ecs_coredns_kubeconfig_path | quote }}
+      --namespace {{ ('compute-' ~ ecs_cdw_vw.name) | quote }}
+    )
+    "${kubectl_cmd[@]}" get pods --output wide
+    for pod in query-executor-0-0 query-coordinator-0-0 hiveserver2-0; do
+      echo "=== ${pod} current ==="
+      "${kubectl_cmd[@]}" logs "${pod}" --all-containers=true --tail=120 2>&1 || true
+      echo "=== ${pod} previous ==="
+      "${kubectl_cmd[@]}" logs "${pod}" --all-containers=true --previous --tail=120 2>&1 || true
+    done
+    echo "=== namespace events ==="
+    "${kubectl_cmd[@]}" get events --sort-by=.lastTimestamp | tail -80
+  args:
+    executable: /bin/bash
+  register: ecs_cdw_hive_workload_diagnostics
+  changed_when: false
+  failed_when: false
+  become: true
+  delegate_to: "{{ ecs_data_services_delegate_host }}"
+  connection: ssh
+  when:
+    - ecs_cdw_vw.type == 'hive'
+    - ecs_cdw_hive_workload_readiness.rc | default(1) != 0
+
+- name: "CDW VW | Require ready Hive workloads"
+  ansible.builtin.assert:
+    that:
+      - ecs_cdw_hive_workload_readiness.rc | default(1) == 0
+    fail_msg: >-
+      Hive Virtual Warehouse {{ ecs_cdw_vw.name }} did not reach ready
+      hiveserver2, query-coordinator, and query-executor StatefulSets.
+      {{ ecs_cdw_hive_workload_diagnostics.stdout
+         | default('No Kubernetes diagnostics were returned.', true) }}
+  when: ecs_cdw_vw.type == 'hive'
 
 - name: "CDW VW | Wait for {{ ecs_cdw_vw.type }} terminal status"
   cloudera.cloud.dw_virtual_warehouse_info:

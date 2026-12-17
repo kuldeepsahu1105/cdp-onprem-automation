@@ -1477,6 +1477,9 @@ ecs_node_local_dns_configmap_name: node-local-dns
 ecs_node_local_dns_daemonset_name: node-local-dns
 # Empty = verified FreeIPA inventory addresses, or ad_dns_servers for AD.
 ecs_coredns_forwarders: []
+# Empty = derive the /16 reverse zone from the identity DNS forwarders. Override
+# for networks whose authoritative reverse DNS uses a different zone boundary.
+ecs_coredns_reverse_zones: []
 # Node resolvers are considered only when no direct candidate proves that it
 # resolves the exact CM FQDN to the inventory private IP.
 ecs_coredns_allow_node_resolver_fallback: true

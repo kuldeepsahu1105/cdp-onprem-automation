@@ -681,6 +681,11 @@ require(
     and "running|stopped|suspended" in vw_tasks,
     "Virtual Warehouse waits must accept healthy autosuspended rerun states",
 )
+require(
+    "Wait for new {{ ecs_cdw_vw.type }} creation to settle" in vw_tasks
+    and "Require successful new {{ ecs_cdw_vw.type }} creation" in vw_tasks,
+    "new Impala and Trino warehouses must settle before update-vw reconciliation",
+)
 
 require(
     group_vars["ecs_cdw_workload_krb5ccname"]

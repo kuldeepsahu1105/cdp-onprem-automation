@@ -52,6 +52,7 @@
         zone: "{{ ipaserver_domain | default(cluster_domain) }}"
         fqdn: "{{ ecs_data_services_cm_fqdn }}"
         address: "{{ ecs_data_services_cm_private_ip }}"
+        reverse: true
       - label: ECS Management Console
         name: "{{ ecs_console_host_prefix }}.apps"
         zone: "{{ ipaserver_domain | default(cluster_domain) }}"
@@ -63,6 +64,38 @@
             | regex_replace(':.*$', '')
           }}
         address: "{{ ecs_data_services_ecs_master_private_ip }}"
+        reverse: false
+
+- name: Critical DNS | Add base-worker record requirements
+  ansible.builtin.set_fact:
+    ecs_data_services_critical_dns_records: >-
+      {{
+        ecs_data_services_critical_dns_records
+        + [
+          {
+            'label': 'Base worker ' + item,
+            'name': hostvars[item].cldr_hostname,
+            'zone': ipaserver_domain | default(cluster_domain),
+            'fqdn': (
+              hostvars[item].cldr_hostname
+              + '.'
+              + (ipaserver_domain | default(cluster_domain))
+            ),
+            'address': (
+              hostvars[item].private_ip
+              | default(hostvars[item].ansible_host, true)
+            ),
+            'reverse': true
+          }
+        ]
+      }}
+  loop: "{{ groups.get('base-workers', []) }}"
+  when:
+    - hostvars[item].cldr_hostname | default('') | length > 0
+    - >-
+      hostvars[item].private_ip
+      | default(hostvars[item].ansible_host | default(''), true)
+      | length > 0
 
 - name: Critical DNS | Resolve FreeIPA inventory host
   ansible.builtin.set_fact:
@@ -104,7 +137,8 @@
                   hostvars[ecs_data_services_ipa_inventory_host].ansible_host,
                   true
                 )
-            )
+            ),
+            'reverse': true
           }
         ]
       }}
@@ -155,17 +189,31 @@
         existing = sys.argv[1]
         records = json.loads(sys.argv[2])
         forwarders = json.loads(sys.argv[3])
+        configured_reverse_zones = json.loads(sys.argv[4])
         begin = "# BEGIN ANSIBLE DATA SERVICES PRIVATE DNS"
         end = "# END ANSIBLE DATA SERVICES PRIVATE DNS"
         managed = re.compile(
             rf"(?ms)^{re.escape(begin)}\n.*?^{re.escape(end)}\n?"
         )
         corefile = managed.sub("", existing).rstrip()
-        zones = sorted({
+        forward_zones = {
             record["zone"].rstrip(".").lower()
             for record in records
             if record.get("zone")
-        })
+        }
+        reverse_zones = {
+            f'{parts[1]}.{parts[0]}.in-addr.arpa'
+            for record in records
+            if record.get("reverse")
+            for parts in [record.get("address", "").split(".")]
+            if len(parts) == 4
+        }
+        reverse_zones.update(
+            zone.rstrip(".").lower()
+            for zone in configured_reverse_zones
+            if zone
+        )
+        zones = sorted(forward_zones | reverse_zones)
         blocks = []
         for zone in zones:
             if re.search(
@@ -183,15 +231,18 @@
             lines = [
                 f"{zone}:53 " + chr(123),
                 "    errors",
-                "    hosts {",
             ]
-            lines.extend(
-                f'        {record["address"]} {record["fqdn"]}'
-                for record in zone_records
-            )
+            if zone_records:
+                lines.append("    hosts {")
+                lines.extend(
+                    f'        {record["address"]} {record["fqdn"]}'
+                    for record in zone_records
+                )
+                lines.extend([
+                    "        fallthrough",
+                    "    }",
+                ])
             lines.extend([
-                "        fallthrough",
-                "    }",
                 f'    forward . {" ".join(forwarders)}',
                 "    cache 30",
                 "}",
@@ -210,6 +261,7 @@
       - "{{ ecs_data_services_coredns_config_data.Corefile | default('') }}"
       - "{{ ecs_data_services_critical_dns_records | to_json }}"
       - "{{ ecs_coredns_forwarders_effective | to_json }}"
+      - "{{ ecs_coredns_reverse_zones | default([]) | to_json }}"
   register: ecs_data_services_coredns_private_zone
   changed_when: false
   become: false
@@ -336,6 +388,31 @@
     - identity_provider_effective | default('freeipa') == 'freeipa'
     - groups.get('ipaserver', []) | length > 0
 
+- name: Critical DNS | Reconcile FreeIPA reverse records
+  freeipa.ansible_freeipa.ipadnsrecord:
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    name: "{{ item.address.split('.')[3] }}.{{ item.address.split('.')[2] }}"
+    zone_name: >-
+      {{ item.address.split('.')[1] }}.{{ item.address.split('.')[0] }}.in-addr.arpa
+    record_type: PTR
+    record_value: "{{ item.fqdn }}."
+    state: present
+  register: ecs_data_services_critical_reverse_dns_reconcile
+  delegate_to: "{{ groups.get('ipaserver', []) | default(['localhost'], true) | first }}"
+  connection: ssh
+  loop: >-
+    {{
+      ecs_data_services_critical_dns_records
+      | selectattr('reverse', 'defined')
+      | selectattr('reverse', 'equalto', true)
+      | list
+    }}
+  loop_control:
+    label: "{{ item.label }}: {{ item.address }} -> {{ item.fqdn }}"
+  when:
+    - identity_provider_effective | default('freeipa') == 'freeipa'
+    - groups.get('ipaserver', []) | length > 0
+
 - name: Critical DNS | Reconcile FreeIPA wildcard application record
   freeipa.ansible_freeipa.ipadnsrecord:
     ipaadmin_password: "{{ ipaadmin_password }}"
@@ -428,7 +505,14 @@
           output="$(nslookup -type=A "$2" 2>&1)" || true
           printf '%s\n' "$output"
           if printf '%s\n' "$output" | grep -F "$3" >/dev/null; then
-            exit 0
+            if [ "$5" != "true" ]; then
+              exit 0
+            fi
+            reverse_output="$(nslookup "$3" 2>&1)" || true
+            printf '%s\n' "$reverse_output"
+            if printf '%s\n' "$reverse_output" | grep -F "$2" >/dev/null; then
+              exit 0
+            fi
           fi
           attempt=$((attempt + 1))
           sleep "$4"
@@ -439,6 +523,7 @@
       - "{{ item.fqdn }}"
       - "{{ item.address }}"
       - "{{ ecs_data_services_dns_probe_wait_delay | int }}"
+      - "{{ item.reverse | default(false) | bool | lower }}"
   register: ecs_data_services_pod_dns_starts
   changed_when: false
   failed_when: false
@@ -528,10 +613,14 @@
       - >-
         item.item.address | length == 0
         or item.item.address in item.stdout
+      - >-
+        not (item.item.reverse | default(false) | bool)
+        or item.item.fqdn in item.stdout
     fail_msg: >-
       {{ item.item.label }} hostname {{ item.item.fqdn }} must resolve
       {{ 'to ' + item.item.address if item.item.address | length > 0 else '' }}
-      through Kubernetes cluster DNS before enabling CDE/CDW/CAI.
+      through Kubernetes cluster DNS, and reverse DNS must return the same
+      FQDN when required, before enabling CDE/CDW/CAI.
       Pod resolver output:
       {{ item.stdout | default(item.stderr, true) }}
     quiet: true
