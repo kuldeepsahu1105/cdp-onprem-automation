@@ -58,12 +58,15 @@ grep -q "terraform_init_backend" "$repo_root/jenkins/scripts/run-ansible.sh"
 ! grep -q "holautosa_purge_terraform_module_cache" \
   "$repo_root/jenkins/scripts/run-terraform-destroy.sh"
 
-python3 - "$repo_root/scripts/lib/holautosa_exec_dir.sh" <<'PY'
+python3 - \
+  "$repo_root/scripts/lib/holautosa_exec_dir.sh" \
+  "$repo_root/clone_and_run_terraform.sh" <<'PY'
 from pathlib import Path
 import re
 import sys
 
 text = Path(sys.argv[1]).read_text()
+runner = Path(sys.argv[2]).read_text()
 restore = re.search(
     r"restore_terraform_state_to_workspace\(\) \{(?P<body>.*?)\n\}",
     text,
@@ -71,6 +74,8 @@ restore = re.search(
 )
 assert restore
 assert "holautosa_purge_terraform_module_cache" not in restore.group("body")
+assert runner.count('persist_terraform_state_from_workspace "$TERRAFORM_DIR"') >= 3
+assert "partial state was persisted for safe retry" in runner
 PY
 
 echo "Terraform init once-per-configuration checks passed"

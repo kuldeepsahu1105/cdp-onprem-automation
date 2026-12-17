@@ -24,8 +24,17 @@ jenkinsfile = Path(sys.argv[1]).read_text()
 defaults = Path(sys.argv[2]).read_text()
 
 assert "choices: ['CREATE_NEW', 'USE_EXISTING']" in jenkinsfile
-assert "params.SG_MODE?.trim() ?: 'CREATE_NEW'" in jenkinsfile
+assert "params.SG_MODE?.toString()?.trim() ?: 'CREATE_NEW'" in jenkinsfile
 assert 'local sg_mode="${SG_MODE:-CREATE_NEW}"' in defaults
+assert "'EXISTING_SG_NAME'," in jenkinsfile
+assert "'required when SG_MODE=USE_EXISTING'" in jenkinsfile
+assert "'ALLOWED_CIDRS must contain at least one source CIDR when '" in jenkinsfile
+assert "'VPC_AZS must contain at least one availability zone when VPC_MODE=CREATE_NEW.'" in jenkinsfile
+assert "'VPC_PUBLIC_SUBNETS_CIDR must contain at least one subnet when VPC_MODE=CREATE_NEW.'" in jenkinsfile
+assert "'VPC_PRIVATE_SUBNETS_CIDR must contain at least one subnet when '" in jenkinsfile
+assert "'ECS_DATA_SERVICES_DEPLOY_ENABLED=true requires at least one of '" in jenkinsfile
+assert "'ECS_DATA_SERVICES_DEPLOY_ENABLED=true requires the ECS_DATA_SERVICES pipeline stage.'" in jenkinsfile
+assert "persist_terraform_state_from_workspace terraform-code/cloudera-pvc-terraform" in jenkinsfile
 PY
 
-echo "OK: prerequisite validation continues after sourced Ansible check and defaults to SG creation"
+echo "OK: prerequisite flow continues and mode-dependent Jenkins parameters are validated early"

@@ -186,7 +186,7 @@ Target VPC = default VPC when VPC_MODE=USE_DEFAULT, or the new VPC when VPC_MODE
     string(name: 'VPC_PRIVATE_SUBNETS_CIDR', defaultValue: '[]', description: 'CREATE_NEW VPC: JSON private subnet CIDRs')
     booleanParam(name: 'ENABLE_NAT_GATEWAY', defaultValue: false, description: 'CREATE_NEW VPC: enable NAT gateway')
     booleanParam(name: 'ENABLE_VPN_GATEWAY', defaultValue: false, description: 'CREATE_NEW VPC: enable VPN gateway')
-    string(name: 'EXISTING_SG_NAME', defaultValue: '', description: 'USE_EXISTING SG: sg-id or name (empty = {ENVIRONMENT}-pvc_cluster_sg)')
+    string(name: 'EXISTING_SG_NAME', defaultValue: '', description: 'Required when SG_MODE=USE_EXISTING: existing sg-id or exact SG name in the target VPC')
     string(name: 'SG_NAME', defaultValue: '', description: 'CREATE_NEW SG: name (empty = {ENVIRONMENT}-pvc_cluster_sg)')
     booleanParam(
       name: 'ALLOW_ALL',
@@ -453,6 +453,20 @@ Kept for .tfvars.yaml / docs — typical ports: 22 SSH; 80/443 HTTP(S); 7180/718
       steps {
         sh '''
           set -euo pipefail
+          if [[ -f scripts/lib/holautosa_exec_dir.sh ]] &&
+             [[ -d terraform-code/cloudera-pvc-terraform ]]; then
+            export ENVIRONMENT="${JENKINS_ENVIRONMENT:-development}"
+            export CREDENTIALS_USER="${CREDENTIALS_USER:-holautosa}"
+            # Preserve state and generated keys left by a failed Terraform apply
+            # before CleanBeforeCheckout removes the prior workspace.
+            source scripts/lib/holautosa_exec_dir.sh
+            current_state="terraform-code/cloudera-pvc-terraform/terraform.tfstate.d/${ENVIRONMENT}/terraform.tfstate"
+            if [[ -f "$current_state" ]] && prepare_holautosa_workdir; then
+              persist_terraform_state_from_workspace terraform-code/cloudera-pvc-terraform
+              persist_ansible_artifacts_from_workspace "${WORKSPACE:-$PWD}"
+              echo "Salvaged failed Terraform state before checkout: ${ENVIRONMENT}"
+            fi
+          fi
           chmod +x jenkins/scripts/clean-workspace-pycache.sh 2>/dev/null || true
           pycache_sudo=0
           if [[ -x jenkins/scripts/clean-workspace-pycache.sh ]]; then
@@ -1252,6 +1266,123 @@ def validatePipelineInputs() {
     validationFail("Unknown PIPELINE_STAGES value(s): ${unknown.join(', ')}. Valid checkboxes: ${orderedAnsibleStageIds().plus(['VALIDATE', 'TERRAFORM', 'STARTSTOP_AUTOMATION', 'DESTROY_STACK']).join(', ')} (use ECS_INSTALL not ECS-INSTALL). Run REFRESH_JENKINSFILE=YES after Jenkinsfile changes.")
   }
 
+  def terraformSelected = stages.contains('TERRAFORM')
+  def startstopSelected = stages.contains('STARTSTOP_AUTOMATION')
+  def vpcMode = params.VPC_MODE?.toString()?.trim() ?: 'USE_DEFAULT'
+  def sgMode = params.SG_MODE?.toString()?.trim() ?: 'CREATE_NEW'
+  def missingParameters = []
+  def requireParameter = { String name, boolean required, String condition ->
+    if (required && !params."${name}"?.toString()?.trim()) {
+      missingParameters << "${name} (${condition})"
+    }
+  }
+
+  requireParameter(
+    'CREDENTIALS_USER',
+    (terraformSelected || startstopSelected) && isParamEnabled(params.USE_CREDENTIALS_USER_AWS),
+    'required when USE_CREDENTIALS_USER_AWS=true'
+  )
+  requireParameter(
+    'EXISTING_SG_NAME',
+    terraformSelected && sgMode == 'USE_EXISTING',
+    'required when SG_MODE=USE_EXISTING'
+  )
+  requireParameter(
+    'VPC_CIDR_BLOCK',
+    terraformSelected && vpcMode == 'CREATE_NEW',
+    'required when VPC_MODE=CREATE_NEW'
+  )
+  requireParameter(
+    'VPC_AZS',
+    terraformSelected && vpcMode == 'CREATE_NEW',
+    'required when VPC_MODE=CREATE_NEW'
+  )
+  requireParameter(
+    'VPC_PUBLIC_SUBNETS_CIDR',
+    terraformSelected && vpcMode == 'CREATE_NEW',
+    'required when VPC_MODE=CREATE_NEW'
+  )
+  requireParameter(
+    'VPC_PRIVATE_SUBNETS_CIDR',
+    terraformSelected && vpcMode == 'CREATE_NEW' && isParamEnabled(params.ENABLE_NAT_GATEWAY),
+    'required when VPC_MODE=CREATE_NEW and ENABLE_NAT_GATEWAY=true'
+  )
+  requireParameter(
+    'ALLOWED_CIDRS',
+    terraformSelected && sgMode == 'CREATE_NEW' && !isParamEnabled(params.ALLOW_ALL),
+    'required when SG_MODE=CREATE_NEW and ALLOW_ALL=false'
+  )
+  if (!missingParameters.isEmpty()) {
+    validationFail(
+      'Missing required Jenkins parameter(s): ' + missingParameters.join(', ') + '.'
+    )
+  }
+
+  if (
+    terraformSelected
+    && sgMode == 'CREATE_NEW'
+    && !isParamEnabled(params.ALLOW_ALL)
+    && params.ALLOWED_CIDRS?.toString()?.replaceAll(/\s+/, '') == '[]'
+  ) {
+    validationFail(
+      'ALLOWED_CIDRS must contain at least one source CIDR when ' +
+      'SG_MODE=CREATE_NEW and ALLOW_ALL=false.'
+    )
+  }
+
+  if (
+    terraformSelected
+    && vpcMode == 'CREATE_NEW'
+    && params.VPC_AZS?.toString()?.replaceAll(/\s+/, '') == '[]'
+  ) {
+    validationFail('VPC_AZS must contain at least one availability zone when VPC_MODE=CREATE_NEW.')
+  }
+
+  if (
+    terraformSelected
+    && vpcMode == 'CREATE_NEW'
+    && params.VPC_PUBLIC_SUBNETS_CIDR?.toString()?.replaceAll(/\s+/, '') == '[]'
+  ) {
+    validationFail('VPC_PUBLIC_SUBNETS_CIDR must contain at least one subnet when VPC_MODE=CREATE_NEW.')
+  }
+
+  if (
+    terraformSelected
+    && vpcMode == 'CREATE_NEW'
+    && isParamEnabled(params.ENABLE_NAT_GATEWAY)
+    && params.VPC_PRIVATE_SUBNETS_CIDR?.toString()?.replaceAll(/\s+/, '') == '[]'
+  ) {
+    validationFail(
+      'VPC_PRIVATE_SUBNETS_CIDR must contain at least one subnet when ' +
+      'VPC_MODE=CREATE_NEW and ENABLE_NAT_GATEWAY=true.'
+    )
+  }
+
+  def selectedDataServices = [
+    CDW: isParamEnabled(params.ECS_DEPLOY_CDW),
+    CDE: isParamEnabled(params.ECS_DEPLOY_CDE),
+    CAI: isParamEnabled(params.ECS_DEPLOY_CAI),
+    CAI_REGISTRY: isParamEnabled(params.ECS_DEPLOY_CAI_REGISTRY),
+  ].findAll { name, selected -> selected }.keySet().toList()
+  def dataServicesEnabled = isParamEnabled(params.ECS_DATA_SERVICES_DEPLOY_ENABLED)
+  if (dataServicesEnabled && selectedDataServices.isEmpty()) {
+    validationFail(
+      'ECS_DATA_SERVICES_DEPLOY_ENABLED=true requires at least one of ' +
+      'ECS_DEPLOY_CDW, ECS_DEPLOY_CDE, ECS_DEPLOY_CAI, or ECS_DEPLOY_CAI_REGISTRY.'
+    )
+  }
+  if (!dataServicesEnabled && !selectedDataServices.isEmpty()) {
+    validationFail(
+      'Selected ECS Data Services require ECS_DATA_SERVICES_DEPLOY_ENABLED=true: ' +
+      selectedDataServices.join(', ') + '.'
+    )
+  }
+  if (dataServicesEnabled && !stages.contains('ECS_DATA_SERVICES')) {
+    validationFail(
+      'ECS_DATA_SERVICES_DEPLOY_ENABLED=true requires the ECS_DATA_SERVICES pipeline stage.'
+    )
+  }
+
   if (
     stages.contains('ECS_CLEANUP')
     && !isParamEnabled(params.DRY_RUN)
@@ -1338,8 +1469,6 @@ def validatePipelineInputs() {
   }
 
   if (stages.contains('TERRAFORM')) {
-    def vpcMode = params.VPC_MODE?.trim() ?: 'USE_DEFAULT'
-    def sgMode = params.SG_MODE?.trim() ?: 'CREATE_NEW'
     echo "Terraform infra: VPC_MODE=${vpcMode}, SG_MODE=${sgMode}, CREATE_EIP=${params.CREATE_EIP}"
     if (vpcMode == 'CREATE_NEW') {
       def cidr = params.VPC_CIDR_BLOCK?.trim()
@@ -1416,15 +1545,6 @@ def validatePipelineInputs() {
   }
   if (stages.contains('ECS_POST_INSTALL_TASKS') && !stages.contains('ECS_INSTALL')) {
     echo 'INFO: ECS_POST_INSTALL_TASKS requires an existing ECS cluster with a reachable Management Console.'
-  }
-  def dataServicesRequested =
-    isParamEnabled(params.ECS_DATA_SERVICES_DEPLOY_ENABLED) ||
-    isParamEnabled(params.ECS_DEPLOY_CDW) ||
-    isParamEnabled(params.ECS_DEPLOY_CDE) ||
-    isParamEnabled(params.ECS_DEPLOY_CAI) ||
-    isParamEnabled(params.ECS_DEPLOY_CAI_REGISTRY)
-  if (dataServicesRequested && !stages.contains('ECS_DATA_SERVICES')) {
-    echo 'WARN: ECS Data Services options are enabled but ECS_DATA_SERVICES is not selected; those options will not run.'
   }
   if (stages.contains('CM_INSTALL') && !stages.contains('PREREQS') && !stages.contains('TERRAFORM')) {
     echo 'WARN: CM_INSTALL without PREREQS — ensure prerequisites were applied previously.'

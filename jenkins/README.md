@@ -457,7 +457,7 @@ sudo -u jenkins sudo -n -u holautosa cat /home/holautosa/.aws/credentials | head
 | `VPC_MODE` | `USE_DEFAULT` | Use account default VPC (`create_vpc=false`) |
 | `VPC_MODE` | `CREATE_NEW` | Create VPC — set `VPC_NAME`, `VPC_CIDR_BLOCK`, `VPC_AZS`, subnets, NAT/VPN |
 | `SG_MODE` | `CREATE_NEW` (default) | Terraform creates SG — set `SG_NAME`, `ALLOWED_CIDRS`, `ALLOW_ALL` |
-| `SG_MODE` | `USE_EXISTING` | Lookup SG by name or `sg-id` (default `{ENVIRONMENT}-pvc_cluster_sg`); it must already exist in the target VPC |
+| `SG_MODE` | `USE_EXISTING` | Lookup SG by name or `sg-id`; `EXISTING_SG_NAME` is required and the SG must already exist in the target VPC |
 | `CREATE_EIP` | `true` | Elastic IP for Cloudera Manager |
 
 #### Terraform combinations (`VPC_MODE` × `SG_MODE`)
@@ -478,6 +478,19 @@ Jenkins maps UI choices to Terraform `create_vpc` / `create_new_sg` in `apply_je
 Naming suffix in `.tfvars.yaml`: `sg_name_suffix: pvc_cluster_sg` → `{ENVIRONMENT}-pvc_cluster_sg`.
 
 If `USE_EXISTING` fails (SG not in VPC), switch to **SG_MODE=CREATE_NEW** or set **EXISTING_SG_NAME** to a valid `sg-xxxxxxxx` ID.
+
+The **Check Parameters** stage rejects missing or inconsistent conditional
+inputs before checkout or Terraform. This includes a missing
+`EXISTING_SG_NAME` for `USE_EXISTING`, missing VPC network fields for
+`CREATE_NEW`, an empty restricted `ALLOWED_CIDRS` list, NAT without private
+subnets, missing `CREDENTIALS_USER` when user credentials are selected, and
+inconsistent ECS Data Services enable/service/stage selections.
+
+The **Validate Prerequisites** stage also uses IAM policy simulation before
+Terraform starts. The selected AWS principal must be able to create, configure,
+tag, and pass the `{ENVIRONMENT}-ipaserver-ec2-ss` role and instance profile.
+If permission simulation itself is denied, validation stops before any AWS
+resources are changed and reports the required actions.
 
 ### Security group ingress rules
 

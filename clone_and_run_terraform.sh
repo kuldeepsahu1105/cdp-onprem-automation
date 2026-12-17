@@ -245,8 +245,14 @@ case "${DRY_RUN:-false}" in
 esac
 
 ui_step "Terraform apply" "🚀"
-terraform apply -auto-approve tfplan.out
-persist_terraform_state_from_workspace "$TERRAFORM_DIR"
+if terraform apply -auto-approve tfplan.out; then
+  persist_terraform_state_from_workspace "$TERRAFORM_DIR"
+else
+  apply_rc=$?
+  persist_terraform_state_from_workspace "$TERRAFORM_DIR"
+  ui_err "Terraform apply failed (exit ${apply_rc}); partial state was persisted for safe retry"
+  exit "$apply_rc"
+fi
 
 ui_section "Ansible inventory" "📦"
 if [[ -f "$GEN_SCRIPT" ]]; then
