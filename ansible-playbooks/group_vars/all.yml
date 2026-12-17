@@ -2193,9 +2193,12 @@ monitoring_cadvisor_host_docker_volume_args:
   - /var/lib/containerd:/var/lib/containerd:ro
   - --device
   - /dev/kmsg
-# ECS groups receive the standalone host cAdvisor. The ops host is already covered by the monitoring
-# Compose cAdvisor; CM/base hosts use node_exporter/process_exporter and normally have no containers.
+# CM, Runtime, and ECS groups receive standalone host cAdvisor. The ops/IPA host is already covered
+# by the monitoring Compose cAdvisor, so it is intentionally excluded to avoid duplicate scraping.
 monitoring_cadvisor_host_groups:
+  - cldr-mngr
+  - base-masters
+  - base-workers
   - ecs-masters
   - ecs-workers
 # blackbox_exporter runs in Docker on the ops host (Prometheus scrapes cldr-mon-blackbox:9115).

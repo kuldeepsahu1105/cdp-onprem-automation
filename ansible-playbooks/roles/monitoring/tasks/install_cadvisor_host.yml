@@ -3,48 +3,83 @@
 # Prometheus can scrape per-container metrics outside the ops monitoring compose stack.
 # Imported from enroll_monitoring_exporters.yml when monitoring_cadvisor_host_enabled.
 
-- name: Resolve Docker CLI for host cAdvisor
+- name: Resolve container runtime CLI for host cAdvisor
   ansible.builtin.command:
     argv:
       - bash
       - -lc
       - >-
-        command -v docker
-        || test -x /opt/cloudera/parcels/ECS/docker/docker && echo /opt/cloudera/parcels/ECS/docker/docker
-        || test -x /usr/bin/docker && echo /usr/bin/docker
-        || true
+        for candidate in
+        "$(command -v docker 2>/dev/null || true)"
+        /opt/cloudera/parcels/ECS/docker/docker
+        /usr/bin/docker;
+        do
+          if test -n "$candidate" && test -x "$candidate" && "$candidate" info >/dev/null 2>&1;
+          then
+            printf 'docker|%s\n' "$candidate";
+            exit 0;
+          fi;
+        done;
+        podman_bin="$(command -v podman 2>/dev/null || true)";
+        if test -n "$podman_bin" && "$podman_bin" info >/dev/null 2>&1;
+        then
+          printf 'podman|%s\n' "$podman_bin";
+        fi
   register: _cadvisor_docker_bin_cmd
   changed_when: false
   failed_when: false
 
-- name: Set Docker binary path fact for host cAdvisor
+- name: Set container runtime type for host cAdvisor
   ansible.builtin.set_fact:
-    _cadvisor_docker_bin: "{{ (_cadvisor_docker_bin_cmd.stdout | default('') | trim) or 'docker' }}"
+    _cadvisor_container_runtime: >-
+      {{
+        (
+          _cadvisor_docker_bin_cmd.stdout | default('') | trim | split('|') | first
+        )
+        | default('', true)
+      }}
 
-- name: Check Docker daemon for host cAdvisor
+- name: Set container runtime binary for host cAdvisor
+  ansible.builtin.set_fact:
+    _cadvisor_docker_bin: >-
+      {{
+        (
+          _cadvisor_docker_bin_cmd.stdout | default('') | trim | split('|') | last
+        )
+        | default('docker', true)
+      }}
+
+- name: Check selected container runtime for host cAdvisor
   ansible.builtin.command:
     argv: ["{{ _cadvisor_docker_bin }}", "info"]
   register: _cadvisor_docker_info
   changed_when: false
   failed_when: false
+  when: _cadvisor_container_runtime | length > 0
 
-- name: Skip host cAdvisor when Docker is not available on this host
+- name: Skip host cAdvisor when no supported container runtime is available
   ansible.builtin.debug:
     msg: >-
-      Docker CLI or daemon is unavailable on {{ inventory_hostname }}; skipping host cAdvisor
+      Docker or Podman is unavailable on {{ inventory_hostname }}; skipping host cAdvisor
       enrollment and omitting this host from Prometheus targets.
-      Command={{ _cadvisor_docker_bin }}, rc={{ _cadvisor_docker_info.rc }},
+      Command={{ _cadvisor_docker_bin }}, rc={{ _cadvisor_docker_info.rc | default('not-run') }},
       error={{ _cadvisor_docker_info.stderr | default('') | trim | default('none', true) }}.
-      On ECS nodes, verify the Docker service installed by ECS.
-  when: _cadvisor_docker_info.rc != 0
+      Install/start Docker or Podman on the host before rerunning MONITORING.
+  when:
+    - _cadvisor_container_runtime | length == 0
+      or _cadvisor_docker_info.rc | default(1) != 0
 
 - name: Mark host cAdvisor scrape target inactive when Docker is unavailable
   ansible.builtin.set_fact:
     monitoring_cadvisor_host_scrape_enabled: false
-  when: _cadvisor_docker_info.rc != 0
+  when:
+    - _cadvisor_container_runtime | length == 0
+      or _cadvisor_docker_info.rc | default(1) != 0
 
 - name: Install and run host cAdvisor container
-  when: _cadvisor_docker_info.rc == 0
+  when:
+    - _cadvisor_container_runtime | length > 0
+    - _cadvisor_docker_info.rc | default(1) == 0
   block:
     - name: Ensure Docker service is started when systemd unit exists
       ansible.builtin.systemd:
@@ -53,6 +88,7 @@
         enabled: true
       register: _cadvisor_docker_systemd
       failed_when: false
+      when: _cadvisor_container_runtime == 'docker'
 
     - name: Pull pinned cAdvisor image for host deployment
       ansible.builtin.command:

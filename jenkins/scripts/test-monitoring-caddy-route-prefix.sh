@@ -36,6 +36,11 @@ sync = (
     / "ansible-playbooks/roles/deployment_portal/tasks"
     / "sync_deployment_portal_monitoring.yml"
 ).read_text()
+cadvisor_enroll = (
+    root
+    / "ansible-playbooks/roles/monitoring/tasks/install_cadvisor_host.yml"
+).read_text()
+group_vars = (root / "ansible-playbooks/group_vars/all.yml").read_text()
 compat_verify = (
     root / "ansible-playbooks/common_tasks/verify_deployment_portal_monitoring.yml"
 ).read_text()
@@ -98,6 +103,10 @@ assert (
     "_monitoring_grafana_prometheus_datasource.json.url | default('')"
     in sync
 )
+assert "command -v podman" in cadvisor_enroll
+assert "_cadvisor_container_runtime == 'docker'" in cadvisor_enroll
+for group_name in ("cldr-mngr", "base-masters", "base-workers", "ecs-masters", "ecs-workers"):
+    assert f"  - {group_name}" in group_vars
 
 print("monitoring Caddy route-prefix checks passed")
 PY
