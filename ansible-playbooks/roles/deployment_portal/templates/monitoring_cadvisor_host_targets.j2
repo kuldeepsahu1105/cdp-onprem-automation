@@ -1,5 +1,5 @@
 {# YAML list of host-level cAdvisor Prometheus scrape targets (Docker/Podman on cluster nodes).
-   The ops host is covered by Compose; these groups cover CM, Runtime, and ECS. #}
+   The ops host is covered by Compose; these groups cover ECS container hosts. #}
 {% set _seen = namespace(hosts=[]) %}
 {% for group_name in monitoring_cadvisor_host_groups | default([]) %}
 {% for inv_host in groups.get(group_name, []) %}

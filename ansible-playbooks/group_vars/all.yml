@@ -2188,17 +2188,12 @@ monitoring_cadvisor_host_container: cldr-host-cadvisor
 # Nonstandard host publish port avoids YARN/UI ports such as 8088 on ECS workers.
 monitoring_cadvisor_cluster_port: 19180
 monitoring_cadvisor_host_docker_privileged: true
-monitoring_cadvisor_host_docker_volume_args:
-  - --volume
-  - /var/lib/containerd:/var/lib/containerd:ro
-  - --device
-  - /dev/kmsg
-# CM, Runtime, and ECS groups receive standalone host cAdvisor. The ops/IPA host is already covered
-# by the monitoring Compose cAdvisor, so it is intentionally excluded to avoid duplicate scraping.
+# Additional runtime-specific arguments appended after auto-detected Docker, containerd, Podman,
+# and /dev/kmsg mounts. Keep empty unless a deployment has another known container storage path.
+monitoring_cadvisor_host_docker_volume_args: []
+# ECS groups receive standalone host cAdvisor because they run container workloads. The ops/IPA
+# host is covered by the monitoring Compose cAdvisor; CM and Runtime nodes use node/process exporters.
 monitoring_cadvisor_host_groups:
-  - cldr-mngr
-  - base-masters
-  - base-workers
   - ecs-masters
   - ecs-workers
 # blackbox_exporter runs in Docker on the ops host (Prometheus scrapes cldr-mon-blackbox:9115).

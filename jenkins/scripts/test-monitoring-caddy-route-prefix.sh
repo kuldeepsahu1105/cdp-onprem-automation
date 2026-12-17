@@ -105,7 +105,11 @@ assert (
 )
 assert "command -v podman" in cadvisor_enroll
 assert "_cadvisor_container_runtime == 'docker'" in cadvisor_enroll
-for group_name in ("cldr-mngr", "base-masters", "base-workers", "ecs-masters", "ecs-workers"):
+assert "Detect optional host cAdvisor runtime paths" in cadvisor_enroll
+assert "_cadvisor_detected_runtime_args" in cadvisor_enroll
+assert "'/var/lib/docker', false" in cadvisor_enroll
+assert "'/var/lib/containerd', false" in cadvisor_enroll
+for group_name in ("ecs-masters", "ecs-workers"):
     assert f"  - {group_name}" in group_vars
 
 print("monitoring Caddy route-prefix checks passed")

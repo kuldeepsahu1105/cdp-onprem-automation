@@ -76,6 +76,65 @@
     - _cadvisor_container_runtime | length == 0
       or _cadvisor_docker_info.rc | default(1) != 0
 
+- name: Detect optional host cAdvisor runtime paths
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /var/lib/docker
+    - /var/lib/containerd
+    - /var/lib/containers
+    - /dev/kmsg
+  register: _cadvisor_optional_path_stats
+  when:
+    - _cadvisor_container_runtime | length > 0
+    - _cadvisor_docker_info.rc | default(1) == 0
+
+- name: Index detected host cAdvisor runtime paths
+  ansible.builtin.set_fact:
+    _cadvisor_optional_path_exists: >-
+      {{
+        dict(
+          (_cadvisor_optional_path_stats.results | map(attribute='item') | list)
+          | zip(
+              _cadvisor_optional_path_stats.results
+              | map(attribute='stat.exists')
+              | list
+            )
+        )
+      }}
+  when:
+    - _cadvisor_optional_path_stats is defined
+    - _cadvisor_optional_path_stats.results | default([]) | length > 0
+
+- name: Build detected host cAdvisor runtime arguments
+  ansible.builtin.set_fact:
+    _cadvisor_detected_runtime_args: >-
+      {{
+        (
+          ['--volume', '/var/lib/docker:/var/lib/docker:ro']
+          if (_cadvisor_optional_path_exists.get('/var/lib/docker', false) | bool)
+          else []
+        )
+        + (
+          ['--volume', '/var/lib/containerd:/var/lib/containerd:ro']
+          if (_cadvisor_optional_path_exists.get('/var/lib/containerd', false) | bool)
+          else []
+        )
+        + (
+          ['--volume', '/var/lib/containers:/var/lib/containers:ro']
+          if (_cadvisor_optional_path_exists.get('/var/lib/containers', false) | bool)
+          else []
+        )
+        + (
+          ['--device', '/dev/kmsg']
+          if (_cadvisor_optional_path_exists.get('/dev/kmsg', false) | bool)
+          else []
+        )
+      }}
+  when:
+    - _cadvisor_container_runtime | length > 0
+    - _cadvisor_docker_info.rc | default(1) == 0
+
 - name: Install and run host cAdvisor container
   when:
     - _cadvisor_container_runtime | length > 0
@@ -107,7 +166,10 @@
               'image': monitoring_cadvisor_image,
               'port': monitoring_cadvisor_cluster_port | string,
               'privileged': monitoring_cadvisor_host_docker_privileged | default(true) | bool,
-              'extra_args': monitoring_cadvisor_host_docker_volume_args | default([])
+              'extra_args': (
+                _cadvisor_detected_runtime_args | default([])
+                + monitoring_cadvisor_host_docker_volume_args | default([])
+              )
             }
             | to_json
             | hash('sha256')
@@ -193,13 +255,13 @@
               '--volume', '/:/rootfs:ro',
               '--volume', '/var/run:/var/run:ro',
               '--volume', '/sys:/sys:ro',
-              '--volume', '/var/lib/docker/:/var/lib/docker:ro',
             ]
             + (
               ['--privileged']
               if (monitoring_cadvisor_host_docker_privileged | default(true) | bool)
               else []
             )
+            + (_cadvisor_detected_runtime_args | default([]))
             + (monitoring_cadvisor_host_docker_volume_args | default([]))
             + [monitoring_cadvisor_image]
           }}
