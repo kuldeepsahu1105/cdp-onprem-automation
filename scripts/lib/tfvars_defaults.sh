@@ -45,7 +45,7 @@ CLDR_EIP_NAME="${CLDR_EIP_NAME:-${ENVIRONMENT}-cldr-mngr-eip}"
 
 # --- Cloudera versions (Ansible / group_vars/all.yml — reference only in tfvars) ---
 CM_VERSION="${CM_VERSION:-7.13.4.0}"
-# CDH_VERSION="7.3.4.1"               # base cluster parcel (ansible group_vars)
+# CDH_VERSION="7.3.4.0"               # base cluster parcel (ansible group_vars)
 # ECS_PVC_DS_VERSION="1.5.5-h40000"    # ECS Data Services repo tag (ansible group_vars)
 
 # --- AMI ---

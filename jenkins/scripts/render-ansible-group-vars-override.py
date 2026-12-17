@@ -124,9 +124,7 @@ def _normalize_cdh_release_overrides(overrides: dict) -> None:
     """Canonicalize three-part CDH releases to their published build."""
     raw_version = str(overrides.get("cdh_version", "")).strip()
     if raw_version and len(raw_version.split(".")) == 3:
-        normalized_version = (
-            "7.3.4.1" if raw_version == "7.3.4" else f"{raw_version}.0"
-        )
+        normalized_version = f"{raw_version}.0"
         print(
             f"[ansible-vars] WARN: cdh_version {raw_version} normalized to "
             f"{normalized_version}",

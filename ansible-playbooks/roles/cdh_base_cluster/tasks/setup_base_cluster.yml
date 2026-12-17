@@ -209,6 +209,21 @@
       - "Master host: {{ base_master_fqdn }}"
       - "Worker hosts: {{ base_worker_fqdns }}"
 
+- name: Reject Runtime patch newer than the CM Service Monitor client bundle
+  ansible.builtin.assert:
+    that:
+      - >-
+        not (
+          cm_version == '7.13.4.0'
+          and cdh_version_normalized == '7.3.4.1'
+        )
+    fail_msg: >-
+      CM 7.13.4.0 ships Service Monitor CDH client libraries for Runtime
+      7.3.4.0-100. Runtime 7.3.4.1-1 causes the Hive Metastore canary HiveConf
+      classloader failure with this CM build. Use cdh_version=7.3.4.0 for a
+      clean deployment, or install a future CM maintenance build that ships a
+      matching 7.3.4.1 client bundle before selecting that Runtime patch.
+
 - name: Resolve Ranger directory truststore and LDAP transport
   ansible.builtin.import_tasks: resolve_ranger_directory_truststore.yml
   when:

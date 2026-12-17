@@ -32,7 +32,7 @@ assert values["cm_repo_username"] == "from-yaml"
 assert values["nested_override"] == {"retries": 7, "enabled": True}
 assert values["cm_version"] == "7.13.4.0"
 assert values["cm_repo_version_path"] == "7.13.4.0"
-assert values["cdh_version"] == "7.3.4.1"
+assert values["cdh_version"] == "7.3.4.0"
 PY
 
 # Explicit cumulative patch paths with a four-part build remain unchanged.

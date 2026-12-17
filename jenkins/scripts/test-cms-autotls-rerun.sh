@@ -150,6 +150,9 @@ assert base_tasks.index(
 ) < base_tasks.index(
     "- name: Reconcile CMS Auto-TLS client identity for service monitoring"
 )
+assert "Reject Runtime patch newer than the CM Service Monitor client bundle" in base_tasks
+assert "cdh_version_normalized == '7.3.4.1'" in base_tasks
+assert "7.3.4.0-100" in base_tasks
 
 print("OK: CMS Auto-TLS supports fresh installs and idempotent reruns")
 PY
