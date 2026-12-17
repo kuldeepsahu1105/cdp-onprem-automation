@@ -140,8 +140,6 @@ Visible duplicate managed `javax.net.ssl.*` options are drift: the helper remove
 
 **CM agent Java runtime:** `configure_cm_agent_java_home.yml` pins `/etc/default/cloudera-scm-agent` `JAVA_HOME` to the configured `java_version`. Selecting `/usr/bin/java` alone is not sufficient because the CM agent launches Service Monitor and other managed roles from its own environment. Play **24** applies this to every agent; play **31** reconciles the manager agent before CMS convergence, restarts that agent only when `JAVA_HOME` changes, and includes the change in the CMS restart gate so Service Monitor is relaunched on the supported JVM.
 
-**Service Monitor Hadoop auxiliary classpath:** CM 7.13.4's shaded Hive client requires `Configuration`, Kerberos `PlatformName`, and `JobConf` from package-owned jars under `/opt/cloudera/cm/lib/cdh7`. Do not link these jars into `/opt/cloudera/cm/lib/*`: that classpath is shared by every CMS role, and Reports Manager deliberately refuses to start when it contains Hadoop jars. `ensure_cm_servicemonitor_aux_classpath.yml` removes the known unsafe top-level links and creates stable links in `cm_cms_servicemonitor_aux_classpath_dir`; `configure_cm_servicemonitor_aux_classpath.yml` preserves unrelated Service Monitor environment safety-valve content and sets `MGMT_AUX_PATH=<directory>/*` only on the base `SERVICEMONITOR` role config group. Play **31** restarts CMS when cleanup, auxiliary links, or the role-scoped setting change.
-
 All canary polls evaluate their per-role templates through task-local variables,
 which are re-rendered from the registered response on every retry. Keep `until`
 entries as plain Boolean expressions, without Jinja delimiters or block statements.
