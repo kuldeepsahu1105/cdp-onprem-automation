@@ -1721,8 +1721,10 @@ ecs_cdw_vw_resource_template_name: "Reduced resources"
 # The signed v1 createVw endpoint accepts resourceTemplate but private CDW
 # ignores it. Hive therefore uses the exact DWX UI v2 creation contract.
 ecs_cdw_hive_dwx_v2_create: true
-ecs_cdw_dwx_login_username: "{{ ipaadmin_principal }}"
-ecs_cdw_dwx_login_password: "{{ common_password | default(ipaadmin_password, true) }}"
+# Authenticate through the ECS IAM-backed LDAP user, not the FreeIPA server
+# administrator, which is not automatically a control-plane login identity.
+ecs_cdw_dwx_login_username: "{{ ecs_ldap_admin_username }}"
+ecs_cdw_dwx_login_password: "{{ ecs_ldap_admin_password }}"
 ecs_cdw_hive_enable_sso: true
 ecs_cdw_hive_server_ha_mode: disabled
 ecs_cdw_hive_log_queries: false
@@ -1853,11 +1855,10 @@ ecs_cde_control_plane_namespace: cdp
 ecs_cde_diagnostics_log_since: 20m
 ecs_cde_diagnostics_log_tail: 300
 ecs_cde_virtual_cluster_name: "{{ ecs_cde_service_name }}-vc"
-# Runtime 7.3.1+ requires the Spark 3.5.4 catalog identifier. Private ECS
-# currently uses the Red Hat runtime image rather than the public-cloud
-# security-hardened default.
+# Runtime 7.3.1+ uses Spark 3.5.4. Supported 7.3.x combinations use the
+# security-hardened image; CDE 1.27.0 does not support Runtime 7.3.4+.
 ecs_cde_virtual_cluster_spark_version: SPARK3_5_4
-ecs_cde_virtual_cluster_spark_os_name: REDHAT
+ecs_cde_virtual_cluster_spark_os_name: SECURITYHARDENED
 # Try the stable base name first, then -1, -2, ... only when retained
 # completed-deletion history or another non-reusable record reserves a name.
 ecs_cde_virtual_cluster_name_attempts: 10

@@ -110,7 +110,7 @@ Module migration (optional future): `cm_service` could replace CMS REST where `c
 | `ecs_radar_prometheus_url` | `""` | Optional explicit Prometheus-compatible endpoint; empty uses the ops-host Prometheus when monitoring is enabled, otherwise Radar auto-discovery |
 | `ecs_radar_helm_version` | `3.19.4` | Checksum-pinned Helm client installed on the ECS master for Radar reconciliation |
 | `ecs_cde_creator_crn` | empty | Optional human `:user:` CRN for fresh CDE creation; defaults to the current-run LDAP admin CRN, then the existing IAM user matching `ecs_ldap_admin_email` |
-| `ecs_cde_virtual_cluster_spark_version` / `ecs_cde_virtual_cluster_spark_os_name` | `SPARK3_5_4` / `REDHAT` | Explicit private-ECS runtime catalog selection for CDE Virtual Cluster creation |
+| `ecs_cde_virtual_cluster_spark_version` / `ecs_cde_virtual_cluster_spark_os_name` | `SPARK3_5_4` / `SECURITYHARDENED` | Explicit CDE Virtual Cluster runtime catalog selection; CDE 1.27.0 is rejected with Runtime 7.3.4+ because Cloudera documents that combination as unsupported |
 | `ecs_model_registry_creator_crn` | empty | Optional human `:user:` CRN for Model Registry creation; uses the same LDAP-admin and IAM email fallback as CDE |
 | `deployment_portal_ecs_service_id` | Discovered | Numeric CM service ID for the current ECS cluster; used only when rendering CM-hosted ECS Workloads and Longhorn links |
 | `deployment_portal_ecs_cm_links` | `[]` before discovery | Stable ECS Management / Workloads and Longhorn UI links built from the current CM base URL and service ID |

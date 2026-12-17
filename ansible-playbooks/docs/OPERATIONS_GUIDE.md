@@ -1628,12 +1628,21 @@ creator is required. Model Registry uses the same resolver with
 **Private-console and CDE runtime compatibility:** Exact DWX requests first
 call `/authenticate/login` without following its redirect, retain the initial
 cookie, read the redirected local account ID, and only then post credentials
-to `/authenticate/callback/local`. Posting directly to the callback can return
-the JavaScript challenge page with HTTP 200 but no session token. CDE Virtual
-Cluster creation explicitly requests `SPARK3_5_4` with the `REDHAT` runtime
-image; Runtime 7.3.1+ requires the Spark 3.5.4 catalog, while private ECS does
-not use the public-cloud security-hardened image default. Both values remain
-configurable through `ecs_cde_virtual_cluster_spark_version` and
+to `/authenticate/callback/local`. The callback form contains only `username`
+and `password`, matching the private ECS login contract. The default identity
+is the IAM-backed LDAP administrator (`ecs_ldap_admin_username`), not the
+FreeIPA server administrator, which is not automatically a control-plane login
+identity. Posting directly to the callback or using the wrong identity can
+return the JavaScript challenge page with HTTP 200 but no session token.
+
+CDE Virtual Cluster creation defaults to `SPARK3_5_4` with the
+`SECURITYHARDENED` image. Cloudera's Data Engineering 1.5.5 compatibility
+matrix explicitly states that CDE 1.27.0 / Data Services 1.5.5 SP4 does not
+support Runtime 7.3.4 or newer. Automation therefore stops before `createVc`
+with that compatibility explanation instead of reporting a misleading missing
+runtime-catalog tuple. Use Runtime 7.3.2 or older, or upgrade Data Services/CDE
+to a release whose published matrix supports the configured Runtime. Catalog
+values remain configurable through `ecs_cde_virtual_cluster_spark_version` and
 `ecs_cde_virtual_cluster_spark_os_name`.
 
 **Bare metal / private network (no public IP):** Set `deployment_environment: baremetal` (or `deployment_portal_access_profile: private`). The portal index shows only private-network URLs — typically `http://<ops-fqdn>:81/` when `deployment_portal_prefer_fqdn_urls: true`, or `http://<management-ip>:81/` otherwise. pgAdmin stays on port `5050` on the same ops host; database is **cldr-mngr** PostgreSQL. Caddy lab hostnames use the ops management IP (often `caddy_vhost_dns_mode: flat` with IPA/AD DNS).

@@ -117,6 +117,23 @@ require(
     any(cookie.name == "bootstrap-cookie" for cookie in bootstrap_jar),
     "private-console bootstrap must retain cookies from the redirect response",
 )
+require(
+    dwx_runtime.build_login_body("cldradmin", "secret")
+    == b"username=cldradmin&password=secret",
+    "private-console callback body must contain only username and password",
+)
+require(
+    dwx_runtime.parse_login_failure(
+        b'<script src="/authenticate-ui/version/challenge-bundle.js"></script>'
+    )
+    == {
+        "message": (
+            "Private console returned the authentication challenge page "
+            "after the local-login callback."
+        )
+    },
+    "challenge-page login failures must be reported without returning HTML",
+)
 
 
 representative_config = {

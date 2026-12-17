@@ -155,6 +155,26 @@ def parse_json(body):
     return value if isinstance(value, dict) else {"value": value}
 
 
+def build_login_body(username, password):
+    return urlencode(
+        {
+            "username": username,
+            "password": password,
+        }
+    ).encode("utf-8")
+
+
+def parse_login_failure(body):
+    if b"challenge-bundle.js" in body and b"/authenticate-ui/" in body:
+        return {
+            "message": (
+                "Private console returned the authentication challenge page "
+                "after the local-login callback."
+            )
+        }
+    return parse_json(body)
+
+
 def ensure_session_cookie(cookie_jar, headers, base_url):
     session_cookie = next(
         (cookie for cookie in cookie_jar if cookie.name == "cdp-pvt-session-token"),
@@ -282,14 +302,10 @@ def main():
         f"accountId={quote(login_account_id, safe='')}&"
         f"loginRedirect={quote(login_redirect, safe='')}"
     )
-    login_body = urlencode(
-        {
-            "accountId": login_account_id,
-            "loginRedirect": login_redirect,
-            "username": module.params["username"],
-            "password": module.params["password"],
-        }
-    ).encode("utf-8")
+    login_body = build_login_body(
+        module.params["username"],
+        module.params["password"],
+    )
     login_request = Request(
         login_url,
         data=login_body,
@@ -312,9 +328,12 @@ def main():
         module.fail_json(msg=f"Private console login failed: {error}")
     if not ensure_session_cookie(cookie_jar, login_headers, base_url):
         module.fail_json(
-            msg="Private console login did not return a session cookie.",
+            msg=(
+                "Private console local login did not return a session cookie "
+                f"for user {module.params['username']}."
+            ),
             status=login_status,
-            response=parse_json(login_response),
+            response=parse_login_failure(login_response),
         )
 
     if operation == "activate_environment":

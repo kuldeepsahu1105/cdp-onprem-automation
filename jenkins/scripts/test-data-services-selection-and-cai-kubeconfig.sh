@@ -276,7 +276,9 @@ assert "ecs_coredns_kubeconfig_path" in combined
 assert group_vars["ecs_cde_virtual_cluster_name_max_length"] == 30
 assert group_vars["ecs_cde_virtual_cluster_prefix_max_length"] == 8
 assert group_vars["ecs_cde_virtual_cluster_spark_version"] == "SPARK3_5_4"
-assert group_vars["ecs_cde_virtual_cluster_spark_os_name"] == "REDHAT"
+assert group_vars["ecs_cde_virtual_cluster_spark_os_name"] == "SECURITYHARDENED"
+assert group_vars["ecs_cdw_dwx_login_username"] == "{{ ecs_ldap_admin_username }}"
+assert group_vars["ecs_cdw_dwx_login_password"] == "{{ ecs_ldap_admin_password }}"
 cde_vc_text = (
     root
     / "ansible-playbooks/roles/ecs/tasks/ecs_data_service_cde_virtual_cluster.yml"
@@ -286,6 +288,8 @@ assert "<= ecs_cde_virtual_cluster_name_max_length | int" in cde_vc_text
 assert "deployment_prefix[:prefix_length]" in cde_vc_text
 assert "stable_tail" in cde_vc_text
 assert "start and end with an" in cde_vc_text
+assert "CDE 1.27.0 / Data Services 1.5.5" in cde_vc_text
+assert "does not support Runtime 7.3.4 or newer" in cde_vc_text
 assert 'spark_version: "{{ ecs_cde_virtual_cluster_spark_version }}"' in cde_vc_text
 assert 'spark_os_name: "{{ ecs_cde_virtual_cluster_spark_os_name }}"' in cde_vc_text
 assert "CDE VC | Require successful Virtual Cluster creation" not in cde_vc_text
@@ -673,6 +677,7 @@ assert "/authenticate/callback/local" in cdw_dwx_module
 assert "/authenticate/login?" in cdw_dwx_module
 assert "NoRedirectHandler" in cdw_dwx_module
 assert "parse_qs" in cdw_dwx_module
+assert "build_login_body" in cdw_dwx_module
 assert "cdw_private_dwx:" in cdw_vw
 assert "resourceTemplate" in cdw_vw
 assert "cdp-pvt-session-token" in cdw_dwx_module
