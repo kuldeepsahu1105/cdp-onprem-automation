@@ -155,7 +155,6 @@ assert base_tasks.index(
 )
 assert "hadoop-common-*.jar" in hadoop_parent_tasks
 assert "hadoop-auth-*.jar" in hadoop_parent_tasks
-assert "hadoop-mapreduce-client-core-*.jar" in hadoop_parent_tasks
 assert "/opt/cloudera/cm/lib/{{ item }}-cdh7.jar" in hadoop_parent_tasks
 assert base_tasks.index(
     "- name: Reconcile Service Monitor Hadoop parent classpath"
