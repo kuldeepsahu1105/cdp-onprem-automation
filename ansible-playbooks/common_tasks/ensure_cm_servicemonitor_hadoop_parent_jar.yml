@@ -5,6 +5,7 @@
     patterns:
       - "hadoop-common-*.jar"
       - "hadoop-auth-*.jar"
+      - "hadoop-mapreduce-client-core-*.jar"
     file_type: link
     recurse: false
   register: cm_servicemonitor_hadoop_parent_dependencies
@@ -26,8 +27,20 @@
           | list
           | length
         ) == 1
+      - >-
+        (
+          cm_servicemonitor_hadoop_parent_dependencies.files
+          | selectattr(
+              'path',
+              'search',
+              '/hadoop-mapreduce-client-core-[^/]+[.]jar$'
+            )
+          | list
+          | length
+        ) == 1
     fail_msg: >-
-      Expected exactly one hadoop-common and one hadoop-auth jar link in
+      Expected exactly one hadoop-common, hadoop-auth, and
+      hadoop-mapreduce-client-core jar link in
       /opt/cloudera/cm/lib/cdh7. Found {{
       cm_servicemonitor_hadoop_parent_dependencies.files
       | map(attribute='path') | list }}.
@@ -48,5 +61,6 @@
   loop:
     - hadoop-common
     - hadoop-auth
+    - hadoop-mapreduce-client-core
   register: cm_servicemonitor_hadoop_parent_jars
 
