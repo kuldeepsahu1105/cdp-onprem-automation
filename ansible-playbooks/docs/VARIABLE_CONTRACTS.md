@@ -140,8 +140,6 @@ Visible duplicate managed `javax.net.ssl.*` options are drift: the helper remove
 
 **CM agent Java runtime:** `configure_cm_agent_java_home.yml` pins `/etc/default/cloudera-scm-agent` `JAVA_HOME` to the configured `java_version`. Selecting `/usr/bin/java` alone is not sufficient because the CM agent launches Service Monitor and other managed roles from its own environment. Play **24** applies this to every agent; play **31** reconciles the manager agent before CMS convergence, restarts that agent only when `JAVA_HOME` changes, and includes the change in the CMS restart gate so Service Monitor is relaunched on the supported JVM.
 
-**CM/Runtime 7.3.4 pairing:** CM `7.13.4.0` contains Service Monitor client libraries for Runtime `7.3.4.0-100`. Keep the default Runtime at `7.3.4.0`; play **31** rejects `7.3.4.1` with this CM build because its HMS canary fails while resolving the mixed `HiveConf`/Hadoop client classes. A future CM maintenance build may lift this guard only after its bundled `/opt/cloudera/cm/lib/cdh7` client version matches the selected Runtime patch.
-
 All canary polls evaluate their per-role templates through task-local variables,
 which are re-rendered from the registered response on every retry. Keep `until`
 entries as plain Boolean expressions, without Jinja delimiters or block statements.

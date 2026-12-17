@@ -47,8 +47,8 @@ Module migration (optional future): `cm_service` could replace CMS REST where `c
 | `postgres_amazon_linux_2023_native_client_version` | (computed) | Native Amazon Linux 2023 `psql` client package version (`min(postgresql_version, 17)`); CM DB tasks on `cldr-mngr` may use this while the server stays `postgresql_version` |
 | `cm_version` | `7.13.4.0` | Cloudera Manager version |
 | `cm_repo_version_path` | Derived from `cm_version` | Directory below `/p/cm7/`: three-part versions gain `.0`; four-part builds `1`–`99` use `patch/<version>`; `.0` and high builds such as `7.13.2.20000` use the direct directory |
-| `cdh_version` | `7.3.4.0` | CDH parcel version |
-| `cdh_version_normalized` / `cdh_release_patch` | Derived | Runtime/parcel release identifier; three-part releases gain `.0` |
+| `cdh_version` | `7.3.4.1` | CDH parcel version |
+| `cdh_version_normalized` / `cdh_release_patch` | Derived | Runtime/parcel release identifier; `7.3.4` resolves to published build `7.3.4.1`, while other three-part releases gain `.0` |
 | `cdh_repo_version_path` | Derived | Archive directory below `/p/cdh7/`; defaults to the normalized CDH version |
 
 **`python_version` scope:** On targets, this drives `os_vars` package names (`python{{ python_version }}`, pip/devel or venv/dev packages), RHEL 8 `dnf module enable python<version>`, and on RedHat the `python{{ python_version }}` / `pip{{ python_version }}` executables used in **06_prereq_setup.yml** for install and pip upgrade. It does **not** fully align every Python path in the repo:

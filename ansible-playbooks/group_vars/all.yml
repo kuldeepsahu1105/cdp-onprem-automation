@@ -297,12 +297,16 @@ cm_repo_version_path: >-
   {{ cm_normalized }}
   {%- endif -%}
 
-cdh_version: "7.3.4.0"
+cdh_version: "7.3.4.1"
 cdh_version_normalized: >-
   {{
-    cdh_version ~ '.0'
-    if cdh_version.split('.') | length == 3
-    else cdh_version
+    '7.3.4.1'
+    if cdh_version == '7.3.4'
+    else (
+      cdh_version ~ '.0'
+      if cdh_version.split('.') | length == 3
+      else cdh_version
+    )
   }}
 # Archive directory below /p/cdh7/.
 cdh_repo_version_path: "{{ cdh_version_normalized }}"

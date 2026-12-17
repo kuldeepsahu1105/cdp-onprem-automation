@@ -22,7 +22,7 @@ config_path, group_vars_path, mirror_path, base_cluster_path, mirror_facts_path 
 )
 expected = {
     "cm_version": "7.13.4.0",
-    "cdh_version": "7.3.4.0",
+    "cdh_version": "7.3.4.1",
     "ecs_pvc_ds_version": "1.5.5-h40000",
 }
 for path in (config_path, group_vars_path):
