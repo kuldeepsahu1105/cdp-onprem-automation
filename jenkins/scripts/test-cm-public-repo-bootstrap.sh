@@ -43,5 +43,23 @@ renderer = (
 assert "def _normalize_cm_release_overrides" in renderer
 assert 'overrides["cm_repo_version_path"] = normalized_version' in renderer
 
+group_vars = (root / "ansible-playbooks/group_vars/all.yml").read_text()
+mirror_facts = (
+    root / "ansible-playbooks/roles/cm_install/tasks/set_cm_mirror_facts.yml"
+).read_text()
+mirror_rhel = (
+    root / "ansible-playbooks/roles/cm_install/tasks/mirror_internal_cm_rhel.yml"
+).read_text()
+mirror_apt = (
+    root / "ansible-playbooks/roles/cm_install/tasks/mirror_internal_cm_apt.yml"
+).read_text()
+assert 'cdh_version: "7.3.4.1"' in group_vars
+assert "if cdh_version == '7.3.4'" in group_vars
+assert 'cdh_repo_version_path: "{{ cdh_version_normalized }}"' in group_vars
+assert "cdh_repo_version_path }}/parcels/" in group_vars
+assert "cdh_repo_version_path }}/parcels/manifest.json" in mirror_facts
+assert "cdh_repo_version_path }}/parcels/{{ cdh_parcel_filename }}" in mirror_rhel
+assert "cdh_repo_version_path }}/parcels/{{ cdh_parcel_filename }}" in mirror_apt
+
 print("CM public repository bootstrap checks passed")
 PY

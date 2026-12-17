@@ -8,8 +8,11 @@ CMS_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/configure_cm_cms
 POST_AUTOTLS_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/reconcile_cm_cms_after_autotls.yml"
 HEALTH_TASKS="$REPO_ROOT/ansible-playbooks/roles/cdh_base_cluster/tasks/verify_base_cluster_service_health.yml"
 CANARY_TASKS="$REPO_ROOT/ansible-playbooks/roles/cdh_base_cluster/tasks/repair_hive_servicemonitor_canary.yml"
+SET_API_URL_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/set_cm_api_url.yml"
+SELECT_API_HOST_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/select_cm_api_probe_host.yml"
+WAIT_API_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/wait_for_cm_api.yml"
 
-python3 - "$TASKS" "$BASE_TASKS" "$CMS_TASKS" "$POST_AUTOTLS_TASKS" "$HEALTH_TASKS" "$CANARY_TASKS" <<'PY'
+python3 - "$TASKS" "$BASE_TASKS" "$CMS_TASKS" "$POST_AUTOTLS_TASKS" "$HEALTH_TASKS" "$CANARY_TASKS" "$SET_API_URL_TASKS" "$SELECT_API_HOST_TASKS" "$WAIT_API_TASKS" <<'PY'
 from pathlib import Path
 import sys
 
@@ -19,6 +22,9 @@ cms_tasks = Path(sys.argv[3]).read_text()
 post_autotls_tasks = Path(sys.argv[4]).read_text()
 health_tasks = Path(sys.argv[5]).read_text()
 canary_tasks = Path(sys.argv[6]).read_text()
+set_api_url_tasks = Path(sys.argv[7]).read_text()
+select_api_host_tasks = Path(sys.argv[8]).read_text()
+wait_api_tasks = Path(sys.argv[9]).read_text()
 
 drift_start = tasks.index("- name: CMS — detect drift in MGMT TLS client truststore settings")
 drift_end = tasks.index("- name: CMS — detect obsolete service-level client keystore safety valve", drift_start)
@@ -100,6 +106,12 @@ assert "cloudera-manager-daemons" in canary_tasks
 assert '"${package_manager}" -y reinstall' in canary_tasks
 assert "restart_cm_management_service_api.yml" in canary_tasks
 assert "disable the canary" in canary_tasks
+assert "[200, 301, 303, 401, 403]" not in set_api_url_tasks
+assert "[301, 303]" not in set_api_url_tasks
+assert "[200, 301, 303, 401, 403]" not in select_api_host_tasks
+assert "[200, 301, 303, 401, 403]" not in wait_api_tasks
+assert "[200, 301, 302, 303, 401, 403]" in set_api_url_tasks
+assert "[301, 302, 303]" in set_api_url_tasks
 
 restart_start = base_tasks.index(
     "- name: Determine whether Cloudera Management Service restart is required"

@@ -20,7 +20,7 @@
       [
         'cloudera-manager',
         'cloudera-manager/cm' + cm_major_version + '/' + os_version + '/yum/RPMS/' + ansible_architecture + '/',
-        cdh7 + '/' + cdh_version
+        cdh7 + '/' + cdh_repo_version_path
       ]
       + (['spark3/' + spark_version] if download_spark else [])
     }}
@@ -131,8 +131,8 @@
 
 - name: Download CDH parcel from archive (RPM mirror host)
   ansible.builtin.get_url:
-    url: "https://{{ cm_repo_username }}:{{ cm_repo_password }}@archive.cloudera.com/p/{{ cdh7 }}/{{ cdh_version }}/parcels/{{ cdh_parcel_filename }}"
-    dest: "{{ cldr_repos_path }}/{{ cdh7 }}/{{ cdh_version }}/"
+    url: "https://{{ cm_repo_username }}:{{ cm_repo_password }}@archive.cloudera.com/p/{{ cdh7 }}/{{ cdh_repo_version_path }}/parcels/{{ cdh_parcel_filename }}"
+    dest: "{{ cldr_repos_path }}/{{ cdh7 }}/{{ cdh_repo_version_path }}/"
     url_username: "{{ cm_repo_username }}"
     url_password: "{{ cm_repo_password }}"
     force_basic_auth: true

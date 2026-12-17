@@ -45,9 +45,9 @@
     password: "{{ cm_admin_pass }}"
     force_basic_auth: yes
     validate_certs: no
-    status_code: [200, 301, 303, 401, 403]
+    status_code: [200, 301, 302, 303, 401, 403]
   register: cm_api_wait
-  until: cm_api_wait.status in [200, 301, 303, 401, 403]
+  until: cm_api_wait.status in [200, 301, 302, 303, 401, 403]
   retries: 30
   delay: 10
   timeout: 30
@@ -64,9 +64,9 @@
     password: "{{ cm_admin_pass }}"
     force_basic_auth: yes
     validate_certs: no
-    status_code: [200, 301, 303, 401, 403]
+    status_code: [200, 301, 302, 303, 401, 403]
   register: cm_api_wait
-  until: cm_api_wait.status in [200, 301, 303, 401, 403]
+  until: cm_api_wait.status in [200, 301, 302, 303, 401, 403]
   retries: 30
   delay: 10
   timeout: 30

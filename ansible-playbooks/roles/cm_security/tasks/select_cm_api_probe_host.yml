@@ -159,7 +159,7 @@
     follow_redirects: none
     return_content: no
     validate_certs: no
-    status_code: [200, 301, 303, 401, 403]
+    status_code: [200, 301, 302, 303, 401, 403]
     timeout: 15
   loop: "{{ cm_api_probe_host_candidates }}"
   register: cm_api_probe_host_discovery
@@ -178,7 +178,7 @@
         and (
           cm_api_probe_https_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length
         ) == 0
@@ -193,7 +193,7 @@
     force_basic_auth: yes
     return_content: no
     validate_certs: no
-    status_code: [200, 301, 303, 401, 403]
+    status_code: [200, 301, 302, 303, 401, 403]
     timeout: 15
   loop: "{{ cm_api_probe_host_candidates }}"
   register: cm_api_probe_https_discovery
@@ -211,7 +211,7 @@
         and (
           cm_api_probe_host_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length
         ) == 0
@@ -226,7 +226,7 @@
             cm_api_probe_host_discovery.results
             | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | map(attribute='item')
             | list
             | first
@@ -236,7 +236,7 @@
             cm_api_probe_https_discovery.results
             | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | map(attribute='item')
             | list
             | first
@@ -247,7 +247,7 @@
             cm_api_probe_https_discovery.results
             | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | map(attribute='item')
             | list
             | first
@@ -257,7 +257,7 @@
             cm_api_probe_host_discovery.results
             | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | map(attribute='item')
             | list
             | first
@@ -281,7 +281,7 @@
             cm_api_probe_host_discovery.results
             | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | map(attribute='item')
             | list
             | first
@@ -291,7 +291,7 @@
             cm_api_probe_https_discovery.results
             | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | map(attribute='item')
             | list
             | first
@@ -302,7 +302,7 @@
             cm_api_probe_https_discovery.results
             | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | map(attribute='item')
             | list
             | first
@@ -312,7 +312,7 @@
             cm_api_probe_host_discovery.results
             | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | map(attribute='item')
             | list
             | first
@@ -326,14 +326,14 @@
         (
           cm_api_probe_https_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length > 0
         )
         or (
           cm_api_probe_host_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length > 0
         )
@@ -343,14 +343,14 @@
         (
           cm_api_probe_https_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length > 0
         )
         or (
           cm_api_probe_host_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length > 0
         )
@@ -363,7 +363,7 @@
           and (
             cm_api_probe_host_discovery.results | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | list
             | length > 0
           )
@@ -373,7 +373,7 @@
           if (
             cm_api_probe_https_discovery.results | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | list
             | length > 0
           )
@@ -388,7 +388,7 @@
           and (
             cm_api_probe_host_discovery.results | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | list
             | length > 0
           )
@@ -398,7 +398,7 @@
           if (
             cm_api_probe_https_discovery.results | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | list
             | length > 0
           )
@@ -412,7 +412,7 @@
           and (
             cm_api_probe_https_discovery.results | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | list
             | length > 0
           )
@@ -422,14 +422,14 @@
           and not (
             cm_api_probe_host_discovery.results | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | list
             | length > 0
           )
           and (
             cm_api_probe_https_discovery.results | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | list
             | length > 0
           )
@@ -440,7 +440,7 @@
         (
           cm_api_probe_https_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length
         ) > 0
@@ -470,7 +470,7 @@
     follow_redirects: none
     return_content: no
     validate_certs: no
-    status_code: [200, 301, 303, 401, 403]
+    status_code: [200, 301, 302, 303, 401, 403]
     timeout: 15
   loop: "{{ cm_api_probe_host_candidates }}"
   register: cm_api_probe_host_discovery
@@ -489,7 +489,7 @@
         and (
           cm_api_probe_https_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length
         ) == 0
@@ -504,7 +504,7 @@
     force_basic_auth: yes
     return_content: no
     validate_certs: no
-    status_code: [200, 301, 303, 401, 403]
+    status_code: [200, 301, 302, 303, 401, 403]
     timeout: 15
   loop: "{{ cm_api_probe_host_candidates }}"
   register: cm_api_probe_https_discovery
@@ -523,7 +523,7 @@
         and (
           cm_api_probe_host_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length
         ) == 0
@@ -539,7 +539,7 @@
     follow_redirects: none
     return_content: no
     validate_certs: no
-    status_code: [200, 301, 303, 401, 403]
+    status_code: [200, 301, 302, 303, 401, 403]
     timeout: 15
   loop: "{{ cm_api_probe_host_candidates }}"
   register: cm_api_probe_host_discovery
@@ -556,7 +556,7 @@
         and (
           cm_api_probe_https_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length
         ) == 0
@@ -571,7 +571,7 @@
     force_basic_auth: yes
     return_content: no
     validate_certs: no
-    status_code: [200, 301, 303, 401, 403]
+    status_code: [200, 301, 302, 303, 401, 403]
     timeout: 15
   loop: "{{ cm_api_probe_host_candidates }}"
   register: cm_api_probe_https_discovery
@@ -588,7 +588,7 @@
         and (
           cm_api_probe_host_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length
         ) == 0
@@ -603,7 +603,7 @@
             cm_api_probe_host_discovery.results
             | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | map(attribute='item')
             | list
             | first
@@ -613,7 +613,7 @@
             cm_api_probe_https_discovery.results
             | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | map(attribute='item')
             | list
             | first
@@ -624,7 +624,7 @@
             cm_api_probe_https_discovery.results
             | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | map(attribute='item')
             | list
             | first
@@ -634,7 +634,7 @@
             cm_api_probe_host_discovery.results
             | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | map(attribute='item')
             | list
             | first
@@ -655,14 +655,14 @@
         (
           cm_api_probe_host_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length > 0
         )
         or (
           cm_api_probe_https_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length > 0
         )
@@ -672,14 +672,14 @@
         (
           cm_api_probe_host_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length > 0
         )
         or (
           cm_api_probe_https_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length > 0
         )
@@ -692,7 +692,7 @@
           and (
             cm_api_probe_host_discovery.results | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | list
             | length > 0
           )
@@ -702,7 +702,7 @@
           if (
             cm_api_probe_https_discovery.results | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | list
             | length > 0
           )
@@ -717,7 +717,7 @@
           and (
             cm_api_probe_host_discovery.results | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | list
             | length > 0
           )
@@ -727,7 +727,7 @@
           if (
             cm_api_probe_https_discovery.results | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | list
             | length > 0
           )
@@ -741,7 +741,7 @@
           and (
             cm_api_probe_https_discovery.results | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | list
             | length > 0
           )
@@ -751,14 +751,14 @@
           and not (
             cm_api_probe_host_discovery.results | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | list
             | length > 0
           )
           and (
             cm_api_probe_https_discovery.results | default([])
             | selectattr('status', 'defined')
-            | selectattr('status', 'in', [200, 301, 303, 401, 403])
+            | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
             | list
             | length > 0
           )
@@ -828,7 +828,7 @@
         (
           cm_api_probe_https_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length
         ) > 0
@@ -904,7 +904,7 @@
     force_basic_auth: yes
     return_content: no
     validate_certs: no
-    status_code: [200, 301, 303, 401, 403]
+    status_code: [200, 301, 302, 303, 401, 403]
     timeout: 15
   loop: "{{ cm_api_probe_host_candidates }}"
   register: cm_api_probe_https_discovery
@@ -923,7 +923,7 @@
           cm_api_probe_https_discovery.results
           | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | map(attribute='item')
           | list
           | first
@@ -935,7 +935,7 @@
         (
           cm_api_probe_https_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length
         ) > 0
@@ -945,7 +945,7 @@
         (
           cm_api_probe_https_discovery.results | default([])
           | selectattr('status', 'defined')
-          | selectattr('status', 'in', [200, 301, 303, 401, 403])
+          | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
           | list
           | length
         ) > 0

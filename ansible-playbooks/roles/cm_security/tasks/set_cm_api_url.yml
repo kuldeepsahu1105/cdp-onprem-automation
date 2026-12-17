@@ -88,7 +88,7 @@
         force_basic_auth: yes
         return_content: no
         validate_certs: no
-        status_code: [200, 301, 303, 401, 403]
+        status_code: [200, 301, 302, 303, 401, 403]
       register: cm_tls_probe_https
       until: cm_tls_probe_https is succeeded
       retries: 2
@@ -111,7 +111,7 @@
         force_basic_auth: yes
         return_content: no
         validate_certs: no
-        status_code: [200, 301, 303, 401, 403]
+        status_code: [200, 301, 302, 303, 401, 403]
       register: cm_tls_probe_https_controller
       until: cm_tls_probe_https_controller is succeeded
       retries: 2
@@ -143,7 +143,7 @@
         follow_redirects: none
         return_content: no
         validate_certs: no
-        status_code: [200, 301, 303, 401, 403]
+        status_code: [200, 301, 302, 303, 401, 403]
       register: cm_tls_probe_http
       until: cm_tls_probe_http is succeeded
       retries: 2
@@ -158,7 +158,7 @@
             (cm_api_probe_https_first | default(false) | bool)
             and (cm_tls_probe_https is defined)
             and (cm_tls_probe_https is succeeded)
-            and (cm_tls_probe_https.status | default(0) in [200, 301, 303, 401, 403])
+            and (cm_tls_probe_https.status | default(0) in [200, 301, 302, 303, 401, 403])
           )
         - not (cm_api_discovery_succeeded | default(false) | bool)
 
@@ -172,7 +172,7 @@
         follow_redirects: none
         return_content: no
         validate_certs: no
-        status_code: [200, 301, 303, 401, 403]
+        status_code: [200, 301, 302, 303, 401, 403]
       register: cm_tls_probe_http_controller
       until: cm_tls_probe_http_controller is succeeded
       retries: 2
@@ -187,7 +187,7 @@
             (cm_api_probe_https_first | default(false) | bool)
             and (cm_tls_probe_https is defined)
             and (cm_tls_probe_https is succeeded)
-            and (cm_tls_probe_https.status | default(0) in [200, 301, 303, 401, 403])
+            and (cm_tls_probe_https.status | default(0) in [200, 301, 302, 303, 401, 403])
           )
         - not (cm_api_discovery_succeeded | default(false) | bool)
 
@@ -207,7 +207,7 @@
         force_basic_auth: yes
         return_content: no
         validate_certs: no
-        status_code: [200, 301, 303, 401, 403]
+        status_code: [200, 301, 302, 303, 401, 403]
       register: cm_tls_probe_https
       until: cm_tls_probe_https is succeeded
       retries: 2
@@ -217,7 +217,7 @@
       when:
         - not (cm_api_probe_https_first | default(false) | bool)
         - not (cm_api_probe_use_caddy_vhost | default(false) | bool)
-        - cm_tls_probe_http is failed or (cm_tls_probe_http.status | default(0) not in [200, 301, 303, 401, 403])
+        - cm_tls_probe_http is failed or (cm_tls_probe_http.status | default(0) not in [200, 301, 302, 303, 401, 403])
         - cm_api_probe_delegate_to | default('') | length > 0
         - not (cm_api_discovery_succeeded | default(false) | bool)
       delegate_to: "{{ cm_api_probe_delegate_to }}"
@@ -231,7 +231,7 @@
         force_basic_auth: yes
         return_content: no
         validate_certs: no
-        status_code: [200, 301, 303, 401, 403]
+        status_code: [200, 301, 302, 303, 401, 403]
       register: cm_tls_probe_https_controller
       until: cm_tls_probe_https_controller is succeeded
       retries: 2
@@ -241,7 +241,7 @@
       when:
         - not (cm_api_probe_https_first | default(false) | bool)
         - not (cm_api_probe_use_caddy_vhost | default(false) | bool)
-        - cm_tls_probe_http is failed or (cm_tls_probe_http.status | default(0) not in [200, 301, 303, 401, 403])
+        - cm_tls_probe_http is failed or (cm_tls_probe_http.status | default(0) not in [200, 301, 302, 303, 401, 403])
         - cm_api_probe_delegate_to | default('') | length == 0
         - not (cm_api_probe_on_manager_local | default(false) | bool)
         - not (cm_api_probe_skip_controller_http | default(false) | bool)
@@ -261,14 +261,14 @@
             (
               cm_api_probe_https_discovery.results | default([])
               | selectattr('status', 'defined')
-              | selectattr('status', 'in', [200, 301, 303, 401, 403])
+              | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
               | list
               | length > 0
             )
             or (
               cm_api_probe_host_discovery.results | default([])
               | selectattr('status', 'defined')
-              | selectattr('status', 'in', [301, 303])
+              | selectattr('status', 'in', [301, 302, 303])
               | list
               | length > 0
             )
@@ -280,14 +280,14 @@
               (
                 cm_api_probe_https_discovery.results | default([])
                 | selectattr('status', 'defined')
-                | selectattr('status', 'in', [200, 301, 303, 401, 403])
+                | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
                 | list
                 | length > 0
               )
               or (
                 cm_api_probe_host_discovery.results | default([])
                 | selectattr('status', 'defined')
-                | selectattr('status', 'in', [301, 303])
+                | selectattr('status', 'in', [301, 302, 303])
                 | list
                 | length > 0
               )
@@ -301,14 +301,14 @@
               (
                 cm_api_probe_https_discovery.results | default([])
                 | selectattr('status', 'defined')
-                | selectattr('status', 'in', [200, 301, 303, 401, 403])
+                | selectattr('status', 'in', [200, 301, 302, 303, 401, 403])
                 | list
                 | length > 0
               )
               or (
                 cm_api_probe_host_discovery.results | default([])
                 | selectattr('status', 'defined')
-                | selectattr('status', 'in', [301, 303])
+                | selectattr('status', 'in', [301, 302, 303])
                 | list
                 | length > 0
               )
@@ -339,11 +339,11 @@
       ansible.builtin.set_fact:
         autotls_enabled: >-
           {{
-            (cm_tls_probe_http.status | default(0) in [301, 303])
+            (cm_tls_probe_http.status | default(0) in [301, 302, 303])
             or (
               cm_tls_probe_https is defined
               and cm_tls_probe_https is succeeded
-              and cm_tls_probe_https.status | default(0) in [200, 301, 303, 401, 403]
+              and cm_tls_probe_https.status | default(0) in [200, 301, 302, 303, 401, 403]
             )
           }}
         cm_protocol: >-
@@ -352,11 +352,11 @@
             if (cm_api_probe_use_caddy_vhost | default(false) | bool)
             else (
               'https' if (
-                (cm_tls_probe_http.status | default(0) in [301, 303])
+                (cm_tls_probe_http.status | default(0) in [301, 302, 303])
                 or (
                   cm_tls_probe_https is defined
                   and cm_tls_probe_https is succeeded
-                  and cm_tls_probe_https.status | default(0) in [200, 301, 303, 401, 403]
+                  and cm_tls_probe_https.status | default(0) in [200, 301, 302, 303, 401, 403]
                 )
               ) else 'http'
             )
@@ -367,11 +367,11 @@
             if (cm_api_probe_use_caddy_vhost | default(false) | bool)
             else (
               cm_https_port if (
-                (cm_tls_probe_http.status | default(0) in [301, 303])
+                (cm_tls_probe_http.status | default(0) in [301, 302, 303])
                 or (
                   cm_tls_probe_https is defined
                   and cm_tls_probe_https is succeeded
-                  and cm_tls_probe_https.status | default(0) in [200, 301, 303, 401, 403]
+                  and cm_tls_probe_https.status | default(0) in [200, 301, 302, 303, 401, 403]
                 )
               ) else cm_http_port
             )
@@ -422,14 +422,14 @@
             (cm_api_probe_https_first | default(false) | bool)
             and (cm_tls_probe_https is defined)
             and (cm_tls_probe_https is succeeded)
-            and (cm_tls_probe_https.status | default(0) in [200, 301, 303, 401, 403])
+            and (cm_tls_probe_https.status | default(0) in [200, 301, 302, 303, 401, 403])
           )
-        - cm_tls_probe_http is not defined or cm_tls_probe_http is failed or (cm_tls_probe_http.status | default(0) not in [200, 301, 303, 401, 403])
+        - cm_tls_probe_http is not defined or cm_tls_probe_http is failed or (cm_tls_probe_http.status | default(0) not in [200, 301, 302, 303, 401, 403])
         - >-
           {{
             cm_tls_probe_https is not defined
             or cm_tls_probe_https is failed
-            or (cm_tls_probe_https.status | default(0) not in [200, 301, 303, 401, 403])
+            or (cm_tls_probe_https.status | default(0) not in [200, 301, 302, 303, 401, 403])
           }}
 
 - name: CM API — assemble URL from probe/discovery facts

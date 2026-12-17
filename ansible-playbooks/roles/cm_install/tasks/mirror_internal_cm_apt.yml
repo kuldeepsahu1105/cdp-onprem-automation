@@ -64,8 +64,8 @@
 
 - name: Download CDH parcel for internal mirror (apt path)
   ansible.builtin.get_url:
-    url: "https://{{ cm_repo_username }}:{{ cm_repo_password }}@archive.cloudera.com/p/{{ cdh_repo_product }}/{{ cdh_version }}/parcels/{{ cdh_parcel_filename }}"
-    dest: "{{ cldr_repos_path }}/{{ cdh_repo_product }}/{{ cdh_version }}/"
+    url: "https://{{ cm_repo_username }}:{{ cm_repo_password }}@archive.cloudera.com/p/{{ cdh_repo_product }}/{{ cdh_repo_version_path }}/parcels/{{ cdh_parcel_filename }}"
+    dest: "{{ cldr_repos_path }}/{{ cdh_repo_product }}/{{ cdh_repo_version_path }}/"
     url_username: "{{ cm_repo_username }}"
     url_password: "{{ cm_repo_password }}"
     force_basic_auth: true

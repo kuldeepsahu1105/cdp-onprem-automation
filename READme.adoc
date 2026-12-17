@@ -356,7 +356,7 @@ All Ansible automation lives under `ansible-playbooks/`.
 Default versions (configured in `group_vars/all.yml`):
 
 * Cloudera Manager `7.13.4.0`
-* CDH Runtime `7.3.4.0` (`cdh_parcel_os_suffix`: `auto` — selects `jammy`/`noble` on Ubuntu workers, `el8`/`el9` on RHEL)
+* CDH Runtime `7.3.4.1` (`cdh_parcel_os_suffix`: `auto` — selects `jammy`/`noble` on Ubuntu workers, `el8`/`el9` on RHEL)
 * Java 17, Python 3.11, PostgreSQL 18
 
 === OS support (Ansible)

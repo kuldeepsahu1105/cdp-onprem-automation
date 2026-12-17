@@ -77,7 +77,7 @@
   ansible.builtin.uri:
     url: >-
       {{ cm_repo_public_base_url }}/{{ cdh_repo_product }}/{{
-      cdh_version_normalized }}/parcels/manifest.json
+      cdh_repo_version_path }}/parcels/manifest.json
     method: GET
     user: "{{ cm_repo_username }}"
     password: "{{ cm_repo_password }}"
