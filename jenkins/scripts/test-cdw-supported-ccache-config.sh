@@ -345,6 +345,10 @@ vw_merged = subprocess.run(
 )
 vw_merged_config = json.loads(vw_merged.stdout)
 require(
+    set(vw_merged_config["applicationConfigs"]) == set(required_hive_apps),
+    "VW updates must exclude unrelated or immutable application configuration",
+)
+require(
     vw_merged_config["applicationConfigs"]["hiveserver2"]["configBlocks"][0][
         "content"
     ]["keyValues"]["SERVICE_OPTS"]
@@ -685,6 +689,11 @@ require(
     "Wait for new {{ ecs_cdw_vw.type }} creation to settle" in vw_tasks
     and "Require successful new {{ ecs_cdw_vw.type }} creation" in vw_tasks,
     "new Impala and Trino warehouses must settle before update-vw reconciliation",
+)
+require(
+    "No config changes detected" in vw_tasks
+    and "ecs_cdw_vw.type == 'impala'" in vw_tasks,
+    "Impala reconciliation must accept the private API's idempotent no-change response",
 )
 
 require(

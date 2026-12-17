@@ -406,7 +406,7 @@
             "applicationConfigs": {},
         }
         applications = config.get("applicationConfigs", {})
-        for name in sorted(set(applications) | set(required_apps)):
+        for name in sorted(set(required_apps)):
             patch["applicationConfigs"][name] = {
                 "configBlocks": [
                     env_block(applications.get(name, {})),
@@ -504,7 +504,13 @@
   register: ecs_cdw_vw_ccache_update
   changed_when: ecs_cdw_vw_ccache_update.rc | default(1) == 0
   failed_when: false
-  until: ecs_cdw_vw_ccache_update.rc | default(1) == 0
+  until: >-
+    ecs_cdw_vw_ccache_update.rc | default(1) == 0
+    or (
+      ecs_cdw_vw.type == 'impala'
+      and 'No config changes detected'
+          in (ecs_cdw_vw_ccache_update.stderr | default(''))
+    )
   retries: "{{ ecs_cdw_workload_refresh_retries | int }}"
   delay: "{{ ecs_cdw_workload_refresh_delay | int }}"
   become: false
@@ -520,6 +526,11 @@
       - >-
         ecs_cdw_vw_ccache_check.rc | default(3) == 0
         or ecs_cdw_vw_ccache_update.rc | default(1) == 0
+        or (
+          ecs_cdw_vw.type == 'impala'
+          and 'No config changes detected'
+              in (ecs_cdw_vw_ccache_update.stderr | default(''))
+        )
     fail_msg: >-
       CDW did not accept the FILE credential-cache configuration for
       {{ ecs_cdw_vw.type }} Virtual Warehouse {{ ecs_cdw_vw.name }}.
