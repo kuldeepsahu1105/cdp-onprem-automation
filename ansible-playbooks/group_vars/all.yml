@@ -1859,10 +1859,13 @@ ecs_cde_control_plane_namespace: cdp
 ecs_cde_diagnostics_log_since: 20m
 ecs_cde_diagnostics_log_tail: 300
 ecs_cde_virtual_cluster_name: "{{ ecs_cde_service_name }}-vc"
-# This private CDE build exposes only Spark 3.5.4 in the UI but its createVc
-# schema rejects the newer enum. Empty lets the server select its sole catalog.
-ecs_cde_virtual_cluster_spark_version: ""
-ecs_cde_virtual_cluster_spark_os_name: SECURITYHARDENED
+# Private CDE Virtual Clusters use the DEX UI runtime-catalog contract rather
+# than the legacy createVc sparkVersion enum contract.
+ecs_cde_virtual_cluster_spark_version: "3.5.4"
+ecs_cde_virtual_cluster_runtime_catalog_id: ""
+# CDE 1.27 catalogs currently stop at Runtime 7.3.3 while Runtime 7.3.4 is
+# wire-compatible. Permit only that exact one-patch, same-major/minor fallback.
+ecs_cde_virtual_cluster_allow_next_patch_catalog: true
 # Try the stable base name first, then -1, -2, ... only when retained
 # completed-deletion history or another non-reusable record reserves a name.
 ecs_cde_virtual_cluster_name_attempts: 10
@@ -1899,7 +1902,11 @@ ecs_cde_virtual_cluster_deleted_statuses:
   - AppDeleted
   - AppNotDeletedFromDB
 ecs_cde_virtual_cluster_cpu_requests: "20"
-ecs_cde_virtual_cluster_memory_requests: 30Gi
+ecs_cde_virtual_cluster_memory_requests: 32Gi
+ecs_cde_virtual_cluster_gpu_requests: "0"
+ecs_cde_virtual_cluster_guaranteed_cpu_requests: "12"
+ecs_cde_virtual_cluster_guaranteed_memory_requests: 32Gi
+ecs_cde_virtual_cluster_guaranteed_gpu_requests: "0"
 ecs_cde_virtual_cluster_tier: CORE
 # CAI / CML workspace
 ecs_cai_workspace_name: cai-wb-1

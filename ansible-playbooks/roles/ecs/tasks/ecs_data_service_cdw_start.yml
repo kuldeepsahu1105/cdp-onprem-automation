@@ -132,7 +132,9 @@
   ansible.builtin.assert:
     that:
       - not (ecs_cdw_cluster_start.failed | default(false) | bool)
-      - ecs_cdw_cluster_start.status | default(0) | int == 202
+      - >-
+        ecs_cdw_cluster_start.status | default(0) | int == 202
+        or ecs_cdw_cluster_start.adopted | default(false) | bool
     fail_msg: >-
       Private DWX activation failed: {{
       ecs_cdw_cluster_start.msg | default('request was not accepted') }};
@@ -143,6 +145,18 @@
     - "'cdw' in (ecs_data_services_install_names | default([]))"
     - ecs_cdw_low_resource_mode | default(false) | bool
     - ecs_cdw_dwx_v2_activate | default(true) | bool
+
+- name: CDW | Report adopted existing private activation
+  ansible.builtin.debug:
+    msg: >-
+      Private DWX environment is already activated; adopting existing
+      clusterId={{ ecs_cdw_cluster_start.cluster_id }} and continuing with
+      structured cluster discovery and warehouse convergence.
+  when:
+    - "'cdw' in (ecs_data_services_install_names | default([]))"
+    - ecs_cdw_low_resource_mode | default(false) | bool
+    - ecs_cdw_dwx_v2_activate | default(true) | bool
+    - ecs_cdw_cluster_start.adopted | default(false) | bool
 
 - name: CDW | Start low-resource cluster through signed CLI fallback
   ansible.builtin.command:

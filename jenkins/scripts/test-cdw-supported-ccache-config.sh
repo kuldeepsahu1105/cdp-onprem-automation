@@ -68,6 +68,27 @@ require(
     == "https://console.example/dwx/api/v2/environments/cluster%2Fid/llaps?start",
     "Hive DWX operation URL must use the URL-encoded CDW cluster ID",
 )
+require(
+    dwx_runtime.parse_existing_cluster_id(
+        500,
+        {
+            "message": (
+                "environment is already activated "
+                "(existing clusterId: env-cldr)"
+            )
+        },
+    )
+    == "env-cldr",
+    "exact already-activated responses must expose the existing cluster ID",
+)
+require(
+    dwx_runtime.parse_existing_cluster_id(
+        500,
+        {"message": "unrelated internal server error"},
+    )
+    == "",
+    "arbitrary HTTP 500 responses must not be adopted",
+)
 
 
 def decode_serialized_stdout(value):

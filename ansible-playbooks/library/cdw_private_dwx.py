@@ -103,6 +103,10 @@ response:
   description: Parsed non-sensitive DWX response.
   type: dict
   returned: when available
+adopted:
+  description: Whether an exact already-activated response was adopted.
+  type: bool
+  returned: always
 """
 
 import json
@@ -195,6 +199,19 @@ def parse_login_failure(body):
             )
         }
     return parse_json(body)
+
+
+def parse_existing_cluster_id(status, response):
+    if status != 500 or not isinstance(response, dict):
+        return ""
+    message = str(response.get("message", "")).strip()
+    match = re.fullmatch(
+        r"environment is already activated "
+        r"\(existing clusterId:\s*([A-Za-z0-9._:-]+)\)",
+        message,
+        flags=re.IGNORECASE,
+    )
+    return match.group(1) if match else ""
 
 
 def ensure_session_cookie(cookie_jar, headers, base_url):
@@ -405,13 +422,31 @@ def main():
     except RuntimeError as error:
         module.fail_json(msg=f"Private DWX request failed: {error}")
     response = parse_json(response_body)
+    existing_cluster_id = (
+        parse_existing_cluster_id(status, response)
+        if operation == "activate_environment"
+        else ""
+    )
+    if existing_cluster_id:
+        module.exit_json(
+            changed=False,
+            status=status,
+            response=response,
+            adopted=True,
+            cluster_id=existing_cluster_id,
+        )
     if status != 202:
         module.fail_json(
             msg=f"Private DWX request returned HTTP {status}.",
             status=status,
             response=response,
         )
-    module.exit_json(changed=True, status=status, response=response)
+    module.exit_json(
+        changed=True,
+        status=status,
+        response=response,
+        adopted=False,
+    )
 
 
 if __name__ == "__main__":

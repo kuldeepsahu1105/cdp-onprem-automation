@@ -1637,14 +1637,20 @@ console identity. Posting directly to the callback or using another IAM/LDAP
 identity can redirect back to the JavaScript challenge page with no session
 token.
 
-CDE 1.27 displays only Spark 3.5.4, but this private `createVc` schema accepts
-only enums through `SPARK3_3`; sending `SPARK3_5_4` is rejected before catalog
-selection, while legacy `SPARK3` is unavailable. Virtual Cluster creation
-therefore omits `sparkVersion`, allowing the server to select its sole Spark
-3.5.4 catalog, and explicitly sends the `SECURITYHARDENED` image selector.
-Both values remain configurable through
-`ecs_cde_virtual_cluster_spark_version` and
-`ecs_cde_virtual_cluster_spark_os_name`.
+CDE 1.27 displays Spark 3.5.4, but its legacy private `createVc` schema accepts
+only enums through `SPARK3_3` and cannot infer the 3.5.4 runtime catalog.
+Virtual Cluster creation therefore follows the private `/dex` console
+contract: it lists `/dex/api/v1/runtime-catalog`, selects the applicable
+security-hardened catalog, and posts `runtimeCatalogID` with the private-cloud
+resource fields to `/dex/api/v1/cluster/<clusterId>/instance`. Configure the
+requested Spark version with `ecs_cde_virtual_cluster_spark_version`, or pin an
+exact catalog through `ecs_cde_virtual_cluster_runtime_catalog_id`.
+
+The CDE 1.27 catalog bundled with this release declares support through Runtime
+7.3.3 while the deployment default is Runtime 7.3.4. The
+`ecs_cde_virtual_cluster_allow_next_patch_catalog` compatibility switch permits
+only this exact one-patch, same-major/minor fallback. It does not permit larger
+or cross-line Runtime mismatches.
 
 **Bare metal / private network (no public IP):** Set `deployment_environment: baremetal` (or `deployment_portal_access_profile: private`). The portal index shows only private-network URLs — typically `http://<ops-fqdn>:81/` when `deployment_portal_prefer_fqdn_urls: true`, or `http://<management-ip>:81/` otherwise. pgAdmin stays on port `5050` on the same ops host; database is **cldr-mngr** PostgreSQL. Caddy lab hostnames use the ops management IP (often `caddy_vhost_dns_mode: flat` with IPA/AD DNS).
 

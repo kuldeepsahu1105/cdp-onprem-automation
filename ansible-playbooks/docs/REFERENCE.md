@@ -110,7 +110,10 @@ Module migration (optional future): `cm_service` could replace CMS REST where `c
 | `ecs_radar_prometheus_url` | `""` | Optional explicit Prometheus-compatible endpoint; empty uses the ops-host Prometheus when monitoring is enabled, otherwise Radar auto-discovery |
 | `ecs_radar_helm_version` | `3.19.4` | Checksum-pinned Helm client installed on the ECS master for Radar reconciliation |
 | `ecs_cde_creator_crn` | empty | Optional human `:user:` CRN for fresh CDE creation; defaults to the current-run LDAP admin CRN, then the existing IAM user matching `ecs_ldap_admin_email` |
-| `ecs_cde_virtual_cluster_spark_version` / `ecs_cde_virtual_cluster_spark_os_name` | empty / `SECURITYHARDENED` | Empty omits `sparkVersion` so the private CDE API auto-selects its sole Spark 3.5.4 catalog; the hardened OS selector remains explicit |
+| `ecs_cde_virtual_cluster_spark_version` | `3.5.4` | Spark version used to select a security-hardened private `/dex` runtime catalog |
+| `ecs_cde_virtual_cluster_runtime_catalog_id` | empty | Optional exact private CDE runtime catalog ID; empty resolves from CDE version, Runtime version, Spark version, platform, and architecture |
+| `ecs_cde_virtual_cluster_allow_next_patch_catalog` | `true` | Allows only a same-major/minor catalog whose declared maximum Runtime patch is exactly one behind the deployed Runtime; larger mismatches fail |
+| `ecs_cde_virtual_cluster_guaranteed_cpu_requests` / `ecs_cde_virtual_cluster_guaranteed_memory_requests` | `12` / `32Gi` | Private CDE UI minimum guaranteed resource pool included with the maximum VC requests |
 | `ecs_model_registry_creator_crn` | empty | Optional human `:user:` CRN for Model Registry creation; uses the same LDAP-admin and IAM email fallback as CDE |
 | `deployment_portal_ecs_service_id` | Discovered | Numeric CM service ID for the current ECS cluster; used only when rendering CM-hosted ECS Workloads and Longhorn links |
 | `deployment_portal_ecs_cm_links` | `[]` before discovery | Stable ECS Management / Workloads and Longhorn UI links built from the current CM base URL and service ID |

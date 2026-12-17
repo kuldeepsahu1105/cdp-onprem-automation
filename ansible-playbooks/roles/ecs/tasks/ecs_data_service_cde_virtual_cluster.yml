@@ -303,28 +303,53 @@
   when: ecs_cde_virtual_cluster_existing | bool
 
 - name: CDE VC | Create unused Virtual Cluster
-  cloudera.cloud.de_virtual_cluster:
+  cde_private_dex:
+    base_url: "{{ ecs_cdp_console_api_url_effective }}"
+    username: "{{ ecs_cdw_dwx_login_username }}"
+    password: "{{ ecs_cdw_dwx_login_password }}"
+    cluster_id: "{{ ecs_cde_service.service.clusterId }}"
     name: "{{ ecs_cde_virtual_cluster_name_effective }}"
-    environment: "{{ ecs_cdp_environment_name }}"
-    service_name: "{{ ecs_cde_service_name_effective }}"
-    cpu_requests: "{{ ecs_cde_virtual_cluster_cpu_requests }}"
-    memory_requests: "{{ ecs_cde_virtual_cluster_memory_requests }}"
-    tier: "{{ ecs_cde_virtual_cluster_tier }}"
-    spark_version: >-
-      {{
-        ecs_cde_virtual_cluster_spark_version
-        if ecs_cde_virtual_cluster_spark_version | default('') | length > 0
-        else omit
-      }}
-    spark_os_name: "{{ ecs_cde_virtual_cluster_spark_os_name }}"
-    endpoint_tls: "{{ ecs_data_services_verify_tls | default(false) | bool }}"
-    wait: false
-    state: present
-  environment: "{{ ecs_cdp_cli_environment }}"
+    datalake_version: "{{ cdh_version }}"
+    spark_version: "{{ ecs_cde_virtual_cluster_spark_version }}"
+    runtime_catalog_id: "{{ ecs_cde_virtual_cluster_runtime_catalog_id }}"
+    allow_next_patch_catalog: >-
+      {{ ecs_cde_virtual_cluster_allow_next_patch_catalog | bool }}
+    validate_certs: "{{ ecs_control_plane_validate_certs | default(false) | bool }}"
+    ca_path: "{{ ecs_control_plane_ca_bundle | default(omit, true) }}"
+    timeout: 60
+    payload:
+      config:
+        properties:
+          livy.ingress.enabled: "true"
+          dexapp.appTier: "{{ ecs_cde_virtual_cluster_tier }}"
+        resources:
+          cpu_requests: "{{ ecs_cde_virtual_cluster_cpu_requests | string }}"
+          mem_requests: "{{ ecs_cde_virtual_cluster_memory_requests }}"
+          gpu_requests: "{{ ecs_cde_virtual_cluster_gpu_requests | string }}"
+          gcpu_requests: >-
+            {{ ecs_cde_virtual_cluster_guaranteed_cpu_requests | string }}
+          gmem_requests: "{{ ecs_cde_virtual_cluster_guaranteed_memory_requests }}"
+          ggpu_requests: >-
+            {{ ecs_cde_virtual_cluster_guaranteed_gpu_requests | string }}
+        chartValueOverrides:
+          dex-app:
+            pipelines.enabled: "true"
   register: ecs_cde_vc_create
   become: false
   delegate_to: "{{ ecs_data_services_delegate_host }}"
   connection: ssh
+  when: not (ecs_cde_virtual_cluster_existing | bool)
+
+- name: CDE VC | Report selected private runtime catalog
+  ansible.builtin.debug:
+    msg: >-
+      CDE Virtual Cluster runtime catalog={{
+      ecs_cde_vc_create.runtime_catalog.id }};
+      CDE={{ ecs_cde_vc_create.runtime_catalog.cde_version }};
+      Runtime={{ ecs_cde_vc_create.runtime_catalog.datalake_version }};
+      Spark={{ ecs_cde_vc_create.runtime_catalog.spark_version }};
+      fallback={{
+      ecs_cde_vc_create.catalog_fallback | default(false) | bool }}.
   when: not (ecs_cde_virtual_cluster_existing | bool)
 
 - name: CDE VC | Wait for effective Virtual Cluster

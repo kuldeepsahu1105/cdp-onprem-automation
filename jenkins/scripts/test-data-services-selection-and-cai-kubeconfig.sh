@@ -5,11 +5,13 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 python3 - "$repo_root" <<'PY'
 from pathlib import Path
+from importlib.util import module_from_spec, spec_from_file_location
 import json
 import re
 import subprocess
 import sys
 import tempfile
+import types
 import yaml
 
 root = Path(sys.argv[1])
@@ -279,8 +281,12 @@ assert group_vars["ecs_cdp_cli_version"] == "0.9.166"
 assert group_vars["ecs_reconcile_stale_cli_job"] is True
 assert group_vars["ecs_control_plane_cli_job_namespace"] == "cdp"
 assert group_vars["ecs_control_plane_cli_job_name"] == "cli"
-assert group_vars["ecs_cde_virtual_cluster_spark_version"] == ""
-assert group_vars["ecs_cde_virtual_cluster_spark_os_name"] == "SECURITYHARDENED"
+assert group_vars["ecs_cde_virtual_cluster_spark_version"] == "3.5.4"
+assert group_vars["ecs_cde_virtual_cluster_runtime_catalog_id"] == ""
+assert group_vars["ecs_cde_virtual_cluster_allow_next_patch_catalog"] is True
+assert group_vars["ecs_cde_virtual_cluster_memory_requests"] == "32Gi"
+assert group_vars["ecs_cde_virtual_cluster_guaranteed_cpu_requests"] == "12"
+assert group_vars["ecs_cde_virtual_cluster_guaranteed_memory_requests"] == "32Gi"
 assert group_vars["ecs_cdw_dwx_login_username"] == "{{ ipaadmin_principal }}"
 assert group_vars["ecs_cdw_dwx_login_password"] == "{{ ipaadmin_password }}"
 cde_vc_text = (
@@ -292,13 +298,88 @@ assert "<= ecs_cde_virtual_cluster_name_max_length | int" in cde_vc_text
 assert "deployment_prefix[:prefix_length]" in cde_vc_text
 assert "stable_tail" in cde_vc_text
 assert "start and end with an" in cde_vc_text
-assert "else omit" in cde_vc_text
-assert "ecs_cde_virtual_cluster_spark_version" in cde_vc_text
-assert 'spark_os_name: "{{ ecs_cde_virtual_cluster_spark_os_name }}"' in cde_vc_text
+assert "cde_private_dex:" in cde_vc_text
+assert "runtime_catalog_id:" in cde_vc_text
+assert "allow_next_patch_catalog:" in cde_vc_text
+assert "gcpu_requests:" in cde_vc_text
+assert "gmem_requests:" in cde_vc_text
+assert "runtimeCatalogID" not in cde_vc_text
+assert "spark_os_name:" not in cde_vc_text
 assert "SPARK3_5_4" not in cde_vc_text
 assert "SPARK3\"" not in cde_vc_text
 assert "CDE VC | Require successful Virtual Cluster creation" not in cde_vc_text
 assert "failed_when: false" not in cde_vc_text
+
+cde_module_path = root / "ansible-playbooks/library/cde_private_dex.py"
+cde_module_text = cde_module_path.read_text()
+assert "/dex/api/v1/runtime-catalog" in cde_module_text
+assert "/instance" in cde_module_text
+assert 'payload["runtimeCatalogID"] = selected["id"]' in cde_module_text
+assert "spark.version" not in cde_module_text
+
+ansible_module = types.ModuleType("ansible")
+ansible_module_utils = types.ModuleType("ansible.module_utils")
+ansible_basic = types.ModuleType("ansible.module_utils.basic")
+ansible_basic.AnsibleModule = object
+sys.modules["ansible"] = ansible_module
+sys.modules["ansible.module_utils"] = ansible_module_utils
+sys.modules["ansible.module_utils.basic"] = ansible_basic
+cde_spec = spec_from_file_location("cde_private_dex", cde_module_path)
+cde_runtime = module_from_spec(cde_spec)
+cde_spec.loader.exec_module(cde_runtime)
+
+catalogs = [
+    {
+        "id": "runtime-732",
+        "defaultRuntime": False,
+        "attr": {
+            "cdeVersion": "1.27.0",
+            "datalakeVersion": "7.3.2.0",
+            "dlMinVersion": "7.3.2",
+            "dlMaxVersion": "7.3.3",
+            "sparkVersion": "3.5.4",
+            "platformPVC": True,
+            "runtimeArch": ["amd64", "arm64"],
+            "osName": "chainguard",
+        },
+    },
+    {
+        "id": "runtime-redhat",
+        "attr": {
+            "cdeVersion": "1.27.0",
+            "datalakeVersion": "7.3.4",
+            "dlMinVersion": "7.3.4",
+            "dlMaxVersion": "7.3.4",
+            "sparkVersion": "3.5.4",
+            "platformPVC": True,
+            "runtimeArch": ["amd64"],
+            "osName": "redhat",
+        },
+    },
+]
+selected, fallback = cde_runtime.select_runtime_catalog(
+    catalogs,
+    "1.27.0-b693",
+    "7.3.4.1",
+    "3.5.4",
+    "amd64",
+    allow_next_patch_catalog=True,
+)
+assert selected["id"] == "runtime-732"
+assert fallback is True
+try:
+    cde_runtime.select_runtime_catalog(
+        catalogs,
+        "1.27.0-b693",
+        "7.3.5",
+        "3.5.4",
+        "amd64",
+        allow_next_patch_catalog=True,
+    )
+except ValueError:
+    pass
+else:
+    raise AssertionError("catalog fallback must not cross more than one patch")
 configured_vc_name = "autodeploytest-ecs-cluster-de-vc"
 deployment_prefix = "autodeploytest"
 stable_tail = configured_vc_name[len(deployment_prefix) :]
