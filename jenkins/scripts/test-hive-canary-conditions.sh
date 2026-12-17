@@ -113,5 +113,5 @@ finally:
     thread.join()
     server.server_close()
 
-print("OK: both Hive canary polls enforce health without conditional warnings")
+print("OK: all Hive canary polls enforce health without conditional warnings")
 PY

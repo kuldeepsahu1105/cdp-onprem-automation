@@ -137,7 +137,9 @@
   delay: "{{ base_cluster_hive_canary_wait_delay | default(20) }}"
   until:
     - base_cluster_hive_canary_cms_restart_poll.status | default(0) | int == 200
-    - >-
+    - _base_cluster_hive_canary_cms_restart_poll_roles_good | bool
+  vars:
+    _base_cluster_hive_canary_cms_restart_poll_roles_good: >-
       {%- set failed = [] -%}
       {%- for role in
         base_cluster_hive_canary_cms_restart_poll.json['items'] | default([])
