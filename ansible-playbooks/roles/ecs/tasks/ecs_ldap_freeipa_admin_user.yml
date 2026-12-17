@@ -25,3 +25,15 @@
   delegate_to: "{{ groups['ipaserver'] | first }}"
   connection: ssh
   become: true
+
+- name: ECS LDAP admin | Ensure Data Services administrator group exists
+  freeipa.ansible_freeipa.ipagroup:
+    ipaadmin_password: "{{ ipaadmin_password }}"
+    name: "{{ ecs_ldap_admin_group }}"
+    description: ECS Data Services administrators
+    user:
+      - "{{ ecs_ldap_admin_username }}"
+    state: present
+  delegate_to: "{{ groups['ipaserver'] | first }}"
+  connection: ssh
+  become: true

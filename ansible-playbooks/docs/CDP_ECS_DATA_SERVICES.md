@@ -298,6 +298,7 @@ the public `iamapi.us-west-1.altus.cloudera.com` endpoint.
 | `ecs_ldap_admin_user_prefix` | (group_vars) | Prefix before `admin` in the username |
 | `ecs_ldap_admin_email` | (group_vars) | IAM display/lookup email for the LDAP admin; defaults to `<username>@<cluster domain>` |
 | `ecs_ldap_admin_password` | (group_vars) | FreeIPA password (default `common_password`) |
+| `ecs_ldap_admin_group` | (group_vars) | LDAP group used for Data Services administration; defaults to `{{ ecs_ldap_admin_user_prefix }}admins`. FreeIPA deployments create it and add the LDAP admin user |
 | `ecs_ldap_external_*_attribute` | (group_vars) | External LDAP email/first-name/last-name mappings; defaults `mail`, `givenName`, `sn` |
 
 LDAP admin IAM ensures the LDAP provider is the default identity provider,
@@ -310,9 +311,10 @@ tenant roles. Set `ecs_ldap_admin_assign_all_tenant_roles` or
 `ecs_ldap_admin_assign_all_resource_roles_on_env` only when the target control
 plane explicitly supports every returned role for human users.
 
-FreeIPA deployments create `cldradmin` idempotently. AD and external LDAP
-deployments do not mutate the external directory: create the configured
-`ecs_ldap_admin_username` / `ecs_ldap_admin_email` there first, or explicitly
+FreeIPA deployments create `cldradmin` and its `cldradmins` Data Services
+administrator group idempotently. AD and external LDAP deployments do not
+mutate the external directory: create the configured `ecs_ldap_admin_username`,
+`ecs_ldap_admin_email`, and `ecs_ldap_admin_group` there first, or explicitly
 disable `ECS_LDAP_ADMIN_USER_ENABLED`.
 
 The private control plane requires `identityProviderCrn` when creating an LDAP

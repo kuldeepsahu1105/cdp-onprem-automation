@@ -114,6 +114,8 @@ Module migration (optional future): `cm_service` could replace CMS REST where `c
 | `ecs_cde_virtual_cluster_runtime_catalog_id` | empty | Optional exact private CDE runtime catalog ID; empty resolves from CDE version, Runtime version, Spark version, platform, and architecture |
 | `ecs_cde_virtual_cluster_allow_next_patch_catalog` | `true` | Allows only a same-major/minor catalog whose declared maximum Runtime patch is exactly one behind the deployed Runtime; larger mismatches fail |
 | `ecs_cde_virtual_cluster_guaranteed_cpu_requests` / `ecs_cde_virtual_cluster_guaranteed_memory_requests` | `12` / `32Gi` | Private CDE UI minimum guaranteed resource pool included with the maximum VC requests |
+| `ecs_ldap_admin_group` | `{{ ecs_ldap_admin_user_prefix }}admins` | Dedicated LDAP group for Data Services administrators; FreeIPA automation creates it and adds the ECS LDAP admin user |
+| `ecs_cdw_dataviz_admin_groups` | `[ecs_ldap_admin_group]` | Required LDAP administrator groups sent when creating Data Visualization |
 | `ecs_model_registry_creator_crn` | empty | Optional human `:user:` CRN for Model Registry creation; uses the same LDAP-admin and IAM email fallback as CDE |
 | `deployment_portal_ecs_service_id` | Discovered | Numeric CM service ID for the current ECS cluster; used only when rendering CM-hosted ECS Workloads and Longhorn links |
 | `deployment_portal_ecs_cm_links` | `[]` before discovery | Stable ECS Management / Workloads and Longhorn UI links built from the current CM base URL and service ID |

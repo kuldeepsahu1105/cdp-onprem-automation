@@ -56,6 +56,22 @@
   ansible.builtin.set_fact:
     ecs_cdw_dataviz_name_effective: "{{ ecs_cdw_dataviz_selection.name }}"
 
+- name: DataViz | Require LDAP administrator groups
+  ansible.builtin.assert:
+    that:
+      - ecs_cdw_dataviz_admin_groups | default([]) | length > 0
+      - >-
+        ecs_cdw_dataviz_admin_groups
+        | reject('equalto', '')
+        | list
+        | length == ecs_cdw_dataviz_admin_groups | length
+    fail_msg: >-
+      Data Visualization requires at least one LDAP administrator group.
+      Configure ecs_cdw_dataviz_admin_groups with groups visible through the
+      ECS LDAP provider. FreeIPA deployments create and use
+      {{ ecs_ldap_admin_group }} by default.
+  when: not (ecs_cdw_dataviz_selection.existing | bool)
+
 - name: DataViz | Create unused resource
   ansible.builtin.command:
     argv: >-

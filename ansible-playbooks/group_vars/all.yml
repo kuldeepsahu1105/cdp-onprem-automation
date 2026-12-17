@@ -1667,6 +1667,7 @@ ecs_ldap_admin_user_prefix: cldr
 ecs_ldap_admin_username: "{{ ecs_ldap_admin_user_prefix }}admin"
 ecs_ldap_admin_email: "{{ ecs_ldap_admin_username }}@{{ cluster_domain }}"
 ecs_ldap_admin_password: "{{ common_password | default(ipaadmin_password, true) }}"
+ecs_ldap_admin_group: "{{ ecs_ldap_admin_user_prefix }}admins"
 ecs_ldap_external_email_attribute: mail
 ecs_ldap_external_first_name_attribute: givenName
 ecs_ldap_external_last_name_attribute: sn
@@ -1803,7 +1804,8 @@ ecs_cdw_dataviz_name: "{{ ecs_cluster_name | regex_replace('[^a-zA-Z0-9]+', '-')
 ecs_cdw_dataviz_name_attempts: 10
 ecs_cdw_dataviz_name_max_length: 40
 ecs_cdw_dataviz_user_groups: []
-ecs_cdw_dataviz_admin_groups: []
+ecs_cdw_dataviz_admin_groups:
+  - "{{ ecs_ldap_admin_group }}"
 ecs_cdw_dataviz_resource_template: ""
 ecs_cdw_dataviz_resource_pool: ""
 ecs_cdw_dataviz_wait_retries: 120

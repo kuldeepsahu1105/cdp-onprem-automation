@@ -434,7 +434,11 @@ assert group_vars["ecs_cdp_environment_adopt_single_existing"] is False
 assert group_vars["ecs_cdw_ensure_freeipa_principal_objects"] is True
 assert group_vars["ecs_ldap_enabled"] is True
 assert group_vars["ecs_ldap_admin_user_enabled"] is True
+assert group_vars["ecs_ldap_admin_group"] == "{{ ecs_ldap_admin_user_prefix }}admins"
 assert group_vars["ecs_ldap_provider"] == "auto"
+assert group_vars["ecs_cdw_dataviz_admin_groups"] == [
+    "{{ ecs_ldap_admin_group }}"
+]
 
 ldap_phase = (
     root
@@ -458,6 +462,9 @@ assert "ecs_ldap_provider_effective != 'none'" in ldap_phase
 assert "ecs_ldap_resolve_environment_flags | default(true) | bool" in ldap_phase
 assert "ecs_ldap_provider_effective == 'freeipa'" in ldap_control
 assert "freeipa.ansible_freeipa.ipauser" in ldap_freeipa_user
+assert "freeipa.ansible_freeipa.ipagroup" in ldap_freeipa_user
+assert 'name: "{{ ecs_ldap_admin_group }}"' in ldap_freeipa_user
+assert '"{{ ecs_ldap_admin_username }}"' in ldap_freeipa_user
 assert "LDAP | Set provider argv for external LDAP" in ldap_provider
 assert "base_cluster_ranger_usersync_bind_dn" in ldap_provider
 assert "base_cluster_ranger_usersync_bind_password" in ldap_provider
@@ -473,6 +480,14 @@ assert "ecs_remote_cdp_missing_command_options" in remote_runtime
 assert 'loop: "{{ ecs_remote_cdp_command_help.results }}"' not in remote_runtime
 assert "quiet: true" in remote_runtime
 assert "ecs_validate_or_refresh_api_credentials.yml" in ldap_control
+
+dataviz_tasks = (
+    root
+    / "ansible-playbooks/roles/ecs/tasks/ecs_data_service_cdw_dataviz.yml"
+).read_text()
+assert "DataViz | Require LDAP administrator groups" in dataviz_tasks
+assert "ecs_cdw_dataviz_admin_groups | default([]) | length > 0" in dataviz_tasks
+assert "'adminGroups': ecs_cdw_dataviz_admin_groups" in dataviz_tasks
 
 base_cluster_role = (
     root / "ansible-playbooks/roles/cdh_base_cluster/tasks/setup_base_cluster.yml"
