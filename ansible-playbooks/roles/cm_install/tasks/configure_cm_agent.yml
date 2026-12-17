@@ -4,6 +4,9 @@
   vars:
     required_inventory_group: cldr-mngr
 
+- name: Pin configured Java runtime for CM-managed roles
+  ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/configure_cm_agent_java_home.yml"
+
 - name: Set Cloudera Manager server FQDN for agent config
   ansible.builtin.set_fact:
     cm_server_fqdn: "{{ hostvars[cm_manager_inventory_host].cldr_hostname }}.{{ cluster_domain }}"

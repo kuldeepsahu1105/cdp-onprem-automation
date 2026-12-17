@@ -3469,6 +3469,29 @@
       configureAutoTlsServices. Do not record the cluster initialization marker.
   when: base_cluster_enable_autotls | default(true) | bool
 
+- name: Pin configured Java runtime for Service Monitor
+  ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/configure_cm_agent_java_home.yml"
+  delegate_to: "{{ cm_manager_inventory_host }}"
+
+- name: Restart manager CM agent after Java runtime correction
+  ansible.builtin.systemd:
+    name: cloudera-scm-agent
+    enabled: true
+    state: restarted
+  delegate_to: "{{ cm_manager_inventory_host }}"
+  when: cm_agent_java_home_config.changed | default(false) | bool
+
+- name: Wait for manager CM agent after Java runtime correction
+  ansible.builtin.command: systemctl is-active cloudera-scm-agent
+  register: base_cluster_manager_agent_java_restart
+  changed_when: false
+  failed_when: base_cluster_manager_agent_java_restart.rc | int != 0
+  retries: "{{ cm_agent_active_wait_retries | default(12) }}"
+  delay: "{{ cm_agent_active_wait_delay | default(5) }}"
+  until: base_cluster_manager_agent_java_restart.rc | int == 0
+  delegate_to: "{{ cm_manager_inventory_host }}"
+  when: cm_agent_java_home_config.changed | default(false) | bool
+
 - name: Reconcile CMS Auto-TLS client identity for service monitoring
   ansible.builtin.include_tasks: "{{ playbook_dir }}/common_tasks/configure_cm_cms_autotls_trust.yml"
   vars:
@@ -3504,6 +3527,10 @@
           or (
             cms_servicemonitor_tls_put is defined
             and cms_servicemonitor_tls_put is changed
+          )
+          or (
+            cm_agent_java_home_config is defined
+            and cm_agent_java_home_config is changed
           )
           or (
             base_cluster_pre_start_kerberos_configure_command is defined

@@ -1,0 +1,52 @@
+---
+- name: CM agent Java — find installed Java executables
+  ansible.builtin.find:
+    paths: /usr/lib/jvm
+    patterns: java
+    file_type: file
+    recurse: true
+  register: cm_agent_installed_java_executables
+
+- name: CM agent Java — select configured Java executable
+  ansible.builtin.set_fact:
+    cm_agent_configured_java_executable: >-
+      {{
+        cm_agent_installed_java_executables.files
+        | map(attribute='path')
+        | select('search', '/java-' + java_version + '-openjdk[^/]*/bin/java$')
+        | sort
+        | first
+        | default('')
+      }}
+
+- name: CM agent Java — require configured runtime
+  ansible.builtin.assert:
+    that:
+      - cm_agent_configured_java_executable | length > 0
+    fail_msg: >-
+      Java {{ java_version }} is required for Cloudera Manager roles, but no
+      matching executable was found under /usr/lib/jvm.
+
+- name: CM agent Java — check environment file
+  ansible.builtin.stat:
+    path: /etc/default/cloudera-scm-agent
+  register: cm_agent_java_environment_file
+
+- name: CM agent Java — require environment file
+  ansible.builtin.assert:
+    that:
+      - cm_agent_java_environment_file.stat.exists | default(false) | bool
+    fail_msg: >-
+      /etc/default/cloudera-scm-agent is missing. Install the
+      cloudera-manager-agent package before configuring its Java runtime.
+
+- name: CM agent Java — pin JAVA_HOME for managed roles
+  ansible.builtin.lineinfile:
+    path: /etc/default/cloudera-scm-agent
+    regexp: '^\s*(?:export\s+)?JAVA_HOME='
+    line: >-
+      export JAVA_HOME={{
+        cm_agent_configured_java_executable | dirname | dirname
+      }}
+  register: cm_agent_java_home_config
+

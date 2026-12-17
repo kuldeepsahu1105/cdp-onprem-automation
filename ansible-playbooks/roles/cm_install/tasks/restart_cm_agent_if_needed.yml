@@ -28,6 +28,10 @@
           not (cm_agent_config_use_tls_disable.skipped | default(false))
           and (cm_agent_config_use_tls_disable.changed | default(false))
         )
+        or (
+          cm_agent_java_home_config is defined
+          and (cm_agent_java_home_config.changed | default(false))
+        )
       }}
   changed_when: false
 
