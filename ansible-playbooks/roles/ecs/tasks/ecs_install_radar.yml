@@ -59,17 +59,26 @@
         )
       }}
 
-- name: Radar | Require authenticated portal proxy configuration
-  ansible.builtin.assert:
-    that:
-      - deployment_portal_enabled | default(true) | bool
-      - caddy_vhost_enabled | default(true) | bool
-      - deployment_portal_basic_auth_enabled | default(false) | bool
-    fail_msg: >-
-      ecs_radar_portal_proxy_enabled requires the deployment portal, Caddy
-      vhosts, and portal authentication. Disable ecs_radar_portal_proxy_enabled
-      to install Radar for kubectl port-forward access only.
-  when: ecs_radar_portal_proxy_enabled | default(true) | bool
+- name: Radar | Resolve authenticated portal proxy availability
+  ansible.builtin.set_fact:
+    ecs_radar_portal_proxy_effective: >-
+      {{
+        ecs_radar_portal_proxy_enabled | default(true) | bool
+        and deployment_portal_enabled | default(true) | bool
+        and caddy_vhost_enabled | default(false) | bool
+        and deployment_portal_basic_auth_enabled | default(false) | bool
+      }}
+
+- name: Radar | Report port-forward fallback when portal proxy is unavailable
+  ansible.builtin.debug:
+    msg: >-
+      Authenticated Radar portal proxy is unavailable because the deployment
+      portal, Caddy vhosts, and portal authentication are not all enabled.
+      Radar installation will continue with restricted ingress and kubectl
+      port-forward access.
+  when:
+    - ecs_radar_portal_proxy_enabled | default(true) | bool
+    - not (ecs_radar_portal_proxy_effective | bool)
 
 - name: Radar | Check installed Helm version
   ansible.builtin.command:
@@ -224,7 +233,7 @@
       Radar {{ ecs_radar_version }} is healthy in namespace
       {{ ecs_radar_namespace }}. Direct ingress is restricted to
       {{ ecs_radar_ops_private_ip }}/32 and {{ ecs_radar_master_private_ip }}/32.
-      {% if ecs_radar_portal_proxy_enabled | default(true) | bool %}
+      {% if ecs_radar_portal_proxy_effective | default(false) | bool %}
       Re-run 35_refresh_deployment_portal.yml (or the wrapper's portal refresh)
       to publish the authenticated Caddy link.
       {% else %}

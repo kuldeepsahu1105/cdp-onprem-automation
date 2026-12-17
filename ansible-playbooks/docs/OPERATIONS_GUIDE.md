@@ -1601,8 +1601,11 @@ On **ipaserver**, remove or fix a stale **`zz-ipa-caddy-proxy.conf`** (SUBSTITUT
 **Radar Kubernetes dashboard:** Playbook **33** installs Radar after ECS and
 playbook **38** reconciles it independently. The direct
 `http://radar.<ecs_app_domain>` ingress is restricted to the ops host and ECS
-master. The normal operator URL is the authenticated Caddy HTTPS vhost shown by
-the portal after playbook **35**. Radar defaults to read-only RBAC: no Secret
+master. When the deployment portal, Caddy vhosts, and portal authentication are
+all enabled, the normal operator URL is the authenticated Caddy HTTPS vhost
+shown by the portal after playbook **35**. Otherwise Radar installation
+continues without failing ECS completion and reports the restricted
+`kubectl port-forward` access method. Radar defaults to read-only RBAC: no Secret
 reads, Helm writes, pod exec, port-forward, self-upgrade, usage reporting, or
 MCP. A blank `ecs_radar_prometheus_url` uses the ops-host Prometheus when the
 monitoring stack is enabled, then falls back to Radar discovery when it is not.
