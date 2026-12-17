@@ -191,7 +191,9 @@ ansible-playbook -i inventory.ini 31_setup_base_cluster.yml \
 | **Alertmanager** | host **`9093`**; also Caddy path or vhost |
 | **cAdvisor** | `8089` |
 
-`monitoring_stack_enabled` defaults to **`true`** (Grafana included). Disable with `monitoring_stack_enabled: false` or run only `29` later. Extend the index via `deployment_portal_extra_links` and `deployment_portal_data_service_links`.
+Current explicit stable pins (audited **2026-12-17**) are Caddy **2.11.9**, pgAdmin **9.20.0**, Prometheus **3.17.0**, Grafana **13.4.0**, Alertmanager **0.35.1**, cAdvisor **0.61.1**, blackbox exporter **0.30.0**, node exporter **1.13.1**, and process exporter **0.8.7**. FreeIPA server and client packages use the newest versions available from the configured supported OS repositories.
+
+`monitoring_stack_enabled` defaults to **`true`** (Grafana included). Disable with `monitoring_stack_enabled: false` or run playbook **32** later. Extend the index via `deployment_portal_extra_links` and `deployment_portal_data_service_links`.
 
 ### Direct-IP portal and optional Caddy vhosts
 
@@ -213,8 +215,10 @@ Playbooks **28** / **31** verify portal URLs after sync: direct `http://<ops-ip>
 
 ```bash
 ansible-playbook -i inventory.ini 10_setup_deployment_portal.yml
-MONITORING_STACK_ENABLED=true DEPLOY_PHASE=6 ./pvc_setup.sh
+ansible-playbook -i inventory.ini 32_setup_monitoring_stack.yml
 ```
+
+In Jenkins, select **`PORTAL,MONITORING`** to refresh both stacks. Saved ECS Data Services checkboxes are ignored unless **`ECS_DATA_SERVICES`** is selected, so they do not block a portal/monitoring-only rerun.
 
 ## ECS (Data Services) deployment
 

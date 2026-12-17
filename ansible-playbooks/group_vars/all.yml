@@ -158,6 +158,8 @@ ipa_server_deep_recovery: false
 ipa_server_install_force: false
 # Keep FreeIPA packages current from the configured supported OS repositories.
 ipa_server_packages_state: latest
+# Keep FreeIPA client packages current on every enrolled host.
+ipa_client_packages_state: latest
 # Optional native package-manager specifications for exact version pins.
 # Empty keeps the OS-specific package list above on repository-latest versions.
 ipa_server_packages_override: []
@@ -2061,20 +2063,20 @@ ipa_httpd_disable_browser_krb_negotiate: true
 deployment_portal_pgadmin_host_port: 5050
 deployment_portal_config_dir: /opt/cldr-deployment-portal
 deployment_portal_www_dir: /opt/cldr-deployment-portal/www
-deployment_portal_caddy_image: caddy:2-alpine
+deployment_portal_caddy_image: caddy:2.11.9-alpine
 deployment_portal_caddy_container: cldr-portal-caddy
-deployment_portal_auth_image: python:3.12-alpine
+deployment_portal_auth_image: python:3.15-alpine
 deployment_portal_auth_container: cldr-portal-auth
 deployment_portal_session_ttl_seconds: 28800
 # RHEL 'docker' RPM is a Podman shim (no docker.service); install Docker CE for the portal stack.
 portal_docker_use_ce: true
 # When compose plugin is missing, install Compose v2 binary then pip v1
-portal_docker_compose_version: "2.29.2"
+portal_docker_compose_version: "5.8.1"
 portal_compose_pip_fallback: true
 # Command argv prefix for compose up/restart (set on host by install_portal_container_runtime)
 deployment_portal_compose_argv: ['docker', 'compose']
-# Pin the tested release; a floating :latest pull can change Python/libpq behavior during a rerun.
-deployment_portal_pgadmin_image: dpage/pgadmin4:9.17
+# Latest stable releases audited 2026-12-17; keep explicit tags for reproducible reruns.
+deployment_portal_pgadmin_image: dpage/pgadmin4:9.20.0
 deployment_portal_pgadmin_pull_on_sync: true
 deployment_portal_pgadmin_container: cldr-portal-pgadmin
 # Preserve the PostgreSQL FQDN and TLS-preferred behavior while Docker maps it to the DB private IP.
@@ -2161,16 +2163,16 @@ caddy_vhost_service_names:
 
 monitoring_stack_enabled: true
 monitoring_config_dir: /opt/cldr-monitoring
-monitoring_prometheus_image: prom/prometheus:v3.14.0
+monitoring_prometheus_image: prom/prometheus:v3.17.0
 monitoring_prometheus_container: cldr-mon-prometheus
-monitoring_grafana_image: grafana/grafana:13.2.2
+monitoring_grafana_image: grafana/grafana:13.4.0
 monitoring_grafana_container: cldr-mon-grafana
 monitoring_grafana_docker_service: grafana
 monitoring_prometheus_docker_service: prometheus
 monitoring_alertmanager_docker_service: alertmanager
-monitoring_alertmanager_image: prom/alertmanager:v0.34.1
+monitoring_alertmanager_image: prom/alertmanager:v0.35.1
 monitoring_alertmanager_container: cldr-mon-alertmanager
-monitoring_cadvisor_image: ghcr.io/google/cadvisor:v0.60.6
+monitoring_cadvisor_image: ghcr.io/google/cadvisor:v0.61.1
 monitoring_cadvisor_container: cldr-mon-cadvisor
 monitoring_cadvisor_docker_service: cadvisor
 monitoring_cadvisor_host_port: 8089
@@ -2193,7 +2195,7 @@ monitoring_cadvisor_host_groups:
   - ecs-workers
 # blackbox_exporter runs in Docker on the ops host (Prometheus scrapes cldr-mon-blackbox:9115).
 monitoring_blackbox_exporter_enabled: true
-monitoring_blackbox_exporter_image: prom/blackbox-exporter:v0.28.0
+monitoring_blackbox_exporter_image: prom/blackbox-exporter:v0.30.0
 monitoring_blackbox_exporter_container: cldr-mon-blackbox
 monitoring_blackbox_exporter_host_port: 19115
 monitoring_blackbox_modules_extra: {}
@@ -2215,7 +2217,7 @@ monitoring_prometheus_extra_targets: []
 # Prometheus container on the ops host (32_setup_monitoring_stack.yml / install_node_exporter.yml).
 # Runs as a systemd service outside Docker so it reports the real host, not the container namespace.
 monitoring_node_exporter_enabled: true
-monitoring_node_exporter_version: "1.12.1"
+monitoring_node_exporter_version: "1.13.1"
 # Avoid 9100: Kubernetes applications commonly reserve it as a hostPort for their own DaemonSets.
 monitoring_node_exporter_port: 19100
 monitoring_node_exporter_bin_dir: /usr/local/bin

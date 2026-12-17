@@ -2,7 +2,7 @@
 - name: Download FreeIPA client packages and required packages
   ansible.builtin.package:
     name: "{{ os_vars[ansible_os_family].freeipa_client_packages }}"
-    state: present
+    state: "{{ ipa_client_packages_state | default('latest') }}"
   register: freeipa_client_package_install
   retries: 3
   delay: 10

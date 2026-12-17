@@ -32,8 +32,10 @@ assert "'ALLOWED_CIDRS must contain at least one source CIDR when '" in jenkinsf
 assert "'VPC_AZS must contain at least one availability zone when VPC_MODE=CREATE_NEW.'" in jenkinsfile
 assert "'VPC_PUBLIC_SUBNETS_CIDR must contain at least one subnet when VPC_MODE=CREATE_NEW.'" in jenkinsfile
 assert "'VPC_PRIVATE_SUBNETS_CIDR must contain at least one subnet when '" in jenkinsfile
+assert "if (stages.contains('ECS_DATA_SERVICES')) {" in jenkinsfile
 assert "'ECS_DATA_SERVICES_DEPLOY_ENABLED=true requires at least one of '" in jenkinsfile
-assert "'ECS_DATA_SERVICES_DEPLOY_ENABLED=true requires the ECS_DATA_SERVICES pipeline stage.'" in jenkinsfile
+assert "'INFO: Ignoring ECS Data Services deployment parameters because ECS_DATA_SERVICES is not selected.'" in jenkinsfile
+assert "'ECS_DATA_SERVICES_DEPLOY_ENABLED=true requires the ECS_DATA_SERVICES pipeline stage.'" not in jenkinsfile
 assert "persist_terraform_state_from_workspace terraform-code/cloudera-pvc-terraform" in jenkinsfile
 PY
 

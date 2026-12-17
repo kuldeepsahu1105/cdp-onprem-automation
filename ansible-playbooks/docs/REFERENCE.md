@@ -459,7 +459,7 @@ CAI TLS variables:
 | `monitoring_cadvisor_host_groups` | `[ecs-masters, ecs-workers]` | Inventory groups for standalone host cAdvisor; the ops host is covered separately by the monitoring Compose cAdvisor |
 | `monitoring_cadvisor_host_docker_privileged` | `true` | Pass `--privileged` to host cAdvisor `docker run` (helps containerd/K8s visibility on ECS) |
 | `monitoring_blackbox_exporter_enabled` | `true` | Run blackbox_exporter in monitoring Compose and add `blackbox_*` Prometheus scrape jobs |
-| `monitoring_blackbox_exporter_image` | `prom/blackbox-exporter:v0.28.0` | blackbox_exporter container image |
+| `monitoring_blackbox_exporter_image` | `prom/blackbox-exporter:v0.30.0` | blackbox_exporter container image |
 | `monitoring_blackbox_exporter_container` | `cldr-mon-blackbox` | Docker container name (Prometheus probe relabel target `…:9115`) |
 | `monitoring_blackbox_exporter_host_port` | `19115` | Host publish for blackbox UI/probes (container listens on **9115**) |
 | `monitoring_blackbox_extra_probes` | `[]` | Extra `{module, target, labels}` entries appended to auto-generated probes |
@@ -481,13 +481,13 @@ CAI TLS variables:
 | `deployment_portal_basic_auth_enabled` | `true` | Enable portal login and revocable server-side sessions for `/downloads/*` (index and Tier A verify stay unauthenticated); variable name retained for compatibility |
 | `deployment_portal_basic_auth_user` | `portal` | Portal session-login username |
 | `deployment_portal_basic_auth_password` | `postgres_password` | Portal session-login password |
-| `deployment_portal_auth_image` | `python:3.12-alpine` | Private, unexposed session-service container image |
+| `deployment_portal_auth_image` | `python:3.15-alpine` | Private, unexposed session-service container image |
 | `deployment_portal_auth_container` | `cldr-portal-auth` | Session-service container name |
 | `deployment_portal_session_ttl_seconds` | `28800` | Server-side portal session lifetime (8 hours); logout revokes the current token immediately |
 | `deployment_portal_jenkins_url` | `""` | Optional Jenkins UI URL on the operator panel (passwords belong in Jenkins, not git) |
 | `monitoring_prometheus_extra_targets` | `[]` | Extra Prometheus scrape jobs |
 | `monitoring_node_exporter_enabled` | `true` | Install node_exporter (systemd) on `monitoring_node_exporter_host_groups` and add a `node_exporter` Prometheus job (playbook **32**) |
-| `monitoring_node_exporter_version` | `1.12.1` | Pinned node_exporter release (linux amd64/arm64 tarball from GitHub releases) |
+| `monitoring_node_exporter_version` | `1.13.1` | Pinned node_exporter release (linux amd64/arm64 tarball from GitHub releases) |
 | `monitoring_node_exporter_port` | `19100` | node_exporter `--web.listen-address` port; opened in firewalld on each target host when active. The nonstandard default intentionally leaves common Kubernetes DaemonSet host port `9100` available. |
 | `monitoring_node_exporter_bin_dir` | `/usr/local/bin` | Install path for the `node_exporter` binary |
 | `monitoring_node_exporter_user` / `monitoring_node_exporter_group` | `node_exporter` | Dedicated system user/group running the systemd service (no login shell) |
@@ -717,6 +717,7 @@ Playbook **`12_setup_freeipa_server.yml`** refreshes package metadata and reconc
 | `dns_forwarders` | `no` | Playbook **12**: AWS EC2 → VPC `--forwarder`; else `--no-forwarders`. See **`ipa_server_install_use_vpc_dns_forwarder`**. |
 | `ipa_server_install_use_vpc_dns_forwarder` | `true` | When **`dns_forwarders: no`**, use VPC resolver on AWS at install (and **`dnsconfig-mod`** when install skipped). |
 | `ipa_server_packages_state` | `latest` | Keep FreeIPA server packages current from configured supported OS repositories on every IDENTITY run. |
+| `ipa_client_packages_state` | `latest` | Keep FreeIPA client packages current from configured supported OS repositories on every client enrollment run. |
 | `ipa_server_packages_override` | `[]` | Optional complete native package specifications for exact version pinning. When populated, set `ipa_server_packages_state: present`; empty uses the OS package map and repository-latest versions. |
 | `ipa_server_disabled_repositories` | `[docker-ce-stable]` | Repositories excluded only from FreeIPA metadata/package operations so an unrelated third-party mirror cannot block IDENTITY. |
 | `ipa_server_require_modern_ui` | `false` | Optional strict gate for the packaged React UI at `/usr/share/ipa/modern-ui/index.html`; the portal otherwise uses supported `/ipa/ui/`. |

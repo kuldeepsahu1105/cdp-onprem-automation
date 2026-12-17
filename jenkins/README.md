@@ -178,6 +178,8 @@ Selection is normalized case-insensitively, trims whitespace, accepts existing a
 
 **Copy-paste (matches Jenkinsfile checkbox names):** `VALIDATE,TERRAFORM,PREREQS,PORTAL,IDENTITY,CM_INSTALL,CM_TLS_KRB_LDAP,CDH_INSTALL,MONITORING,ECS_INSTALL,ECS_POST_INSTALL_TASKS` — also at the top of **Build with Parameters** → `PIPELINE_STAGES` description and `PIPELINE_STAGES_REFERENCE` default text. Append `ECS_DATA_SERVICES`, `STARTSTOP_AUTOMATION`, or `DESTROY_STACK` when needed.
 
+**Portal/monitoring-only refresh:** select `PORTAL,MONITORING`. `ECS_DATA_SERVICES_DEPLOY_ENABLED` and the individual `ECS_DEPLOY_*` values are validated only when `ECS_DATA_SERVICES` is selected; stale saved values are ignored for unrelated reruns.
+
 | Checkbox | What runs |
 |---|---|
 | `VALIDATE` | `validate-prereqs.sh` — standard tool, AWS, tfvars, Ansible syntax, and inventory checks (no deploy) |

@@ -5,7 +5,7 @@
 - name: Install FreeIPA client packages (RHEL family)
   ansible.builtin.dnf:
     name: "{{ os_vars[ansible_os_family].freeipa_client_packages }}"
-    state: present
+    state: "{{ ipa_client_packages_state | default('latest') }}"
     disablerepo: "{{ os.prereq_disabled_repositories | default([]) }}"
   register: freeipa_client_package_install
   retries: 3
@@ -18,7 +18,7 @@
 - name: Install FreeIPA client packages (Debian family)
   ansible.builtin.apt:
     name: "{{ os_vars[ansible_os_family].freeipa_client_packages }}"
-    state: present
+    state: "{{ ipa_client_packages_state | default('latest') }}"
   register: freeipa_client_package_install_debian
   retries: 3
   delay: 10

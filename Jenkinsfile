@@ -1366,22 +1366,21 @@ def validatePipelineInputs() {
     CAI_REGISTRY: isParamEnabled(params.ECS_DEPLOY_CAI_REGISTRY),
   ].findAll { name, selected -> selected }.keySet().toList()
   def dataServicesEnabled = isParamEnabled(params.ECS_DATA_SERVICES_DEPLOY_ENABLED)
-  if (dataServicesEnabled && selectedDataServices.isEmpty()) {
-    validationFail(
-      'ECS_DATA_SERVICES_DEPLOY_ENABLED=true requires at least one of ' +
-      'ECS_DEPLOY_CDW, ECS_DEPLOY_CDE, ECS_DEPLOY_CAI, or ECS_DEPLOY_CAI_REGISTRY.'
-    )
-  }
-  if (!dataServicesEnabled && !selectedDataServices.isEmpty()) {
-    validationFail(
-      'Selected ECS Data Services require ECS_DATA_SERVICES_DEPLOY_ENABLED=true: ' +
-      selectedDataServices.join(', ') + '.'
-    )
-  }
-  if (dataServicesEnabled && !stages.contains('ECS_DATA_SERVICES')) {
-    validationFail(
-      'ECS_DATA_SERVICES_DEPLOY_ENABLED=true requires the ECS_DATA_SERVICES pipeline stage.'
-    )
+  if (stages.contains('ECS_DATA_SERVICES')) {
+    if (dataServicesEnabled && selectedDataServices.isEmpty()) {
+      validationFail(
+        'ECS_DATA_SERVICES_DEPLOY_ENABLED=true requires at least one of ' +
+        'ECS_DEPLOY_CDW, ECS_DEPLOY_CDE, ECS_DEPLOY_CAI, or ECS_DEPLOY_CAI_REGISTRY.'
+      )
+    }
+    if (!dataServicesEnabled && !selectedDataServices.isEmpty()) {
+      validationFail(
+        'Selected ECS Data Services require ECS_DATA_SERVICES_DEPLOY_ENABLED=true: ' +
+        selectedDataServices.join(', ') + '.'
+      )
+    }
+  } else if (dataServicesEnabled || !selectedDataServices.isEmpty()) {
+    echo 'INFO: Ignoring ECS Data Services deployment parameters because ECS_DATA_SERVICES is not selected.'
   }
 
   if (
