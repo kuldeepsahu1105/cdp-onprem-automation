@@ -275,10 +275,11 @@ assert "ecs_coredns_kubeconfig_path" in combined
 
 assert group_vars["ecs_cde_virtual_cluster_name_max_length"] == 30
 assert group_vars["ecs_cde_virtual_cluster_prefix_max_length"] == 8
-assert group_vars["ecs_cde_virtual_cluster_spark_version"] == "SPARK3"
+assert group_vars["ecs_cdp_cli_version"] == "0.9.166"
+assert group_vars["ecs_cde_virtual_cluster_spark_version"] == "SPARK3_5_4"
 assert group_vars["ecs_cde_virtual_cluster_spark_os_name"] == "SECURITYHARDENED"
-assert group_vars["ecs_cdw_dwx_login_username"] == "{{ ecs_ldap_admin_username }}"
-assert group_vars["ecs_cdw_dwx_login_password"] == "{{ ecs_ldap_admin_password }}"
+assert group_vars["ecs_cdw_dwx_login_username"] == "{{ ipaadmin_principal }}"
+assert group_vars["ecs_cdw_dwx_login_password"] == "{{ ipaadmin_password }}"
 cde_vc_text = (
     root
     / "ansible-playbooks/roles/ecs/tasks/ecs_data_service_cde_virtual_cluster.yml"

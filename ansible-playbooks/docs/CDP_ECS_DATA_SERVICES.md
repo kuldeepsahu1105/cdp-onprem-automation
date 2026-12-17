@@ -2,9 +2,10 @@
 
 Playbook `34_setup_ecs_data_services.yml` enables Cloudera Data Services on an existing ECS private-cloud environment using **`cloudera.cloud`** (see `requirements.yml`, pinned commit reporting collection `3.3.0`) and the **CDP CLI** (`cdpcli` / `cdpy`).
 
-The controller prerequisite task pins `cdpcli==0.9.164` from the configured
+The controller prerequisite task pins `cdpcli==0.9.166` from the configured
 Python package index because that release exposes the private-cloud LDAP IAM
-operations used by post-install automation. It installs the CLI in the dedicated
+operations used by post-install automation and the CDE `SPARK3_5_4` Virtual
+Cluster selector required with Runtime 7.3.1+. It installs the CLI in the dedicated
 versioned virtual environment `ecs_cdp_cli_venv_path`, which defaults beneath
 `ecs_persistent_state_dir` (`CDP_STATE_DIR` in Jenkins). This keeps the CLI in
 the same writable `holautosa` state location as the credential cache instead of
@@ -238,7 +239,7 @@ key while valid cached credentials are available.
 
 Before LDAP/IAM mutations, automation validates the cached credential with a
 signed, read-only private IAM `list-users` request. (`get-access-key` remains
-in pinned CLI `0.9.164` but is removed by the private IAM server.) If IAM
+in the pinned CLI but is removed by the private IAM server.) If IAM
 explicitly reports that the key is missing,
 unauthenticated, or invalid, automation removes only that stale cache, creates
 a replacement key through the configured installer/bootstrap credential, and
@@ -315,9 +316,8 @@ deployments do not mutate the external directory: create the configured
 disable `ECS_LDAP_ADMIN_USER_ENABLED`.
 
 The private control plane requires `identityProviderCrn` when creating an LDAP
-user record, while `cdpcli==0.9.164` omits that newer field from its bundled
-`CreateUserRequest` model. Automation creates a temporary per-run IAM model
-override that adds only this field, invokes `create-user` with
+user record. Automation creates a temporary per-run IAM model override that
+idempotently ensures this field is present, invokes `create-user` with
 `--identity-provider-crn`, and removes the override with the temporary profile.
 It also preflights every CDP CLI operation used by LDAP/IAM post-install before
 performing mutations.
@@ -526,7 +526,7 @@ Their defaults match the minimum private-cloud UI selection: HA disabled,
 coordinator shutdown disabled, autosuspend after 300 seconds, executor groups
 1–5, scale-out delay 20 seconds, scale-in delay 300 seconds, and zero
 additional quota. Query logging is left to the private control plane because
-CDP CLI 0.9.164 marks both `--impala-query-log` and `--no-impala-query-log` as
+The pinned CDP CLI marks both `--impala-query-log` and `--no-impala-query-log` as
 public-form-factor-only arguments. The CLI also does not expose the UI's named
 resource-template selector on `create-vw`; `ecs_cdw_vw_tshirt_size: xsmall`
 is the supported minimum-size input. For reduced-resource Hive creation,

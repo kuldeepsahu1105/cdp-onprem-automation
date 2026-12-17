@@ -7,7 +7,7 @@
 
 - name: Install isolated CDP CLI for cloudera.cloud modules
   ansible.builtin.pip:
-    name: cdpcli==0.9.164
+    name: "cdpcli=={{ ecs_cdp_cli_version }}"
     state: present
     virtualenv: "{{ ecs_cdp_cli_venv_path }}"
     virtualenv_command: "{{ ansible_playbook_python }} -m venv"
@@ -31,7 +31,7 @@
       - ecs_cdp_cli_executable is defined
       - ecs_cdp_cli_executable | length > 0
     fail_msg: >-
-      cdpcli 0.9.164 was installed into {{ ecs_cdp_cli_venv_path }}, but its
+      cdpcli {{ ecs_cdp_cli_version }} was installed into {{ ecs_cdp_cli_venv_path }}, but its
       dedicated cdp executable is missing or not executable.
 
 - name: Verify private-cloud LDAP commands are available

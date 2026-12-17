@@ -28,9 +28,9 @@
 - name: ECS remote CLI | Set isolated runtime paths
   ansible.builtin.set_fact:
     ecs_remote_cdp_venv_path: >-
-      {{ ecs_remote_cdp_home.stdout | trim }}/.local/state/cdp-onprem-automation/cdpcli-0.9.164
+      {{ ecs_remote_cdp_home.stdout | trim }}/.local/state/cdp-onprem-automation/cdpcli-{{ ecs_cdp_cli_version }}
     ecs_remote_cdp_executable: >-
-      {{ ecs_remote_cdp_home.stdout | trim }}/.local/state/cdp-onprem-automation/cdpcli-0.9.164/bin/cdp
+      {{ ecs_remote_cdp_home.stdout | trim }}/.local/state/cdp-onprem-automation/cdpcli-{{ ecs_cdp_cli_version }}/bin/cdp
 
 - name: ECS remote CLI | Create persistent state directory
   ansible.builtin.file:
@@ -43,7 +43,7 @@
 
 - name: ECS remote CLI | Install isolated CDP CLI
   ansible.builtin.pip:
-    name: cdpcli==0.9.164
+    name: "cdpcli=={{ ecs_cdp_cli_version }}"
     state: present
     virtualenv: "{{ ecs_remote_cdp_venv_path }}"
     virtualenv_command: python3 -m venv

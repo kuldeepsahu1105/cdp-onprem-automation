@@ -1630,16 +1630,16 @@ call `/authenticate/login` without following its redirect, retain the initial
 cookie, read the redirected local account ID, and only then post credentials
 to `/authenticate/callback/local`. The callback form contains only `username`
 and `password`, matching the private ECS login contract. The default identity
-is the IAM-backed LDAP administrator (`ecs_ldap_admin_username`), not the
-FreeIPA server administrator, which is not automatically a control-plane login
-identity. Posting directly to the callback or using the wrong identity can
-return the JavaScript challenge page with HTTP 200 but no session token.
+is the FreeIPA administrator (`ipaadmin_principal`), which is the local private
+console identity. Posting directly to the callback or using another IAM/LDAP
+identity can redirect back to the JavaScript challenge page with no session
+token.
 
-CDE 1.27's UI displays Spark 3.5.4, but its private `createVc` API schema uses
-the legacy `SPARK3` request enum to select that catalog and rejects the newer
-`SPARK3_5_4` enum with HTTP 400. Virtual Cluster creation therefore defaults
-to `SPARK3` with the `SECURITYHARDENED` image, matching the catalog exposed by
-the live UI. Both values remain configurable through
+CDE 1.25+ exposes the Spark 3.5.4 catalog as `SPARK3_5_4`, and Runtime 7.3.1+
+requires that selector. Virtual Cluster creation therefore defaults to
+`SPARK3_5_4` with the `SECURITYHARDENED` image. The isolated CDP CLI is pinned
+to 0.9.166 because that release adds `SPARK3_5_4` to the `createVc` API model.
+Both values remain configurable through
 `ecs_cde_virtual_cluster_spark_version` and
 `ecs_cde_virtual_cluster_spark_os_name`.
 

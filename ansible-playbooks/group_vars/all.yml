@@ -1564,7 +1564,8 @@ ecs_persistent_state_dir: >-
     lookup('env', 'CDP_STATE_DIR')
     | default(ecs_local_state_dir, true)
   }}
-ecs_cdp_cli_venv_path: "{{ ecs_persistent_state_dir }}/cdpcli-0.9.164"
+ecs_cdp_cli_version: "0.9.166"
+ecs_cdp_cli_venv_path: "{{ ecs_persistent_state_dir }}/cdpcli-{{ ecs_cdp_cli_version }}"
 ecs_api_credentials_cache_path: "{{ ecs_persistent_state_dir }}/ecs-automation-api-credentials.yml"
 ecs_data_services_catalog_cache_path: >-
   {{
@@ -1721,10 +1722,10 @@ ecs_cdw_vw_resource_template_name: "Reduced resources"
 # The signed v1 createVw endpoint accepts resourceTemplate but private CDW
 # ignores it. Hive therefore uses the exact DWX UI v2 creation contract.
 ecs_cdw_hive_dwx_v2_create: true
-# Authenticate through the ECS IAM-backed LDAP user, not the FreeIPA server
-# administrator, which is not automatically a control-plane login identity.
-ecs_cdw_dwx_login_username: "{{ ecs_ldap_admin_username }}"
-ecs_cdw_dwx_login_password: "{{ ecs_ldap_admin_password }}"
+# The local private-console callback authenticates the FreeIPA administrator.
+# Override these values only when another local-console identity is configured.
+ecs_cdw_dwx_login_username: "{{ ipaadmin_principal }}"
+ecs_cdw_dwx_login_password: "{{ ipaadmin_password }}"
 ecs_cdw_hive_enable_sso: true
 ecs_cdw_hive_server_ha_mode: disabled
 ecs_cdw_hive_log_queries: false
@@ -1855,9 +1856,8 @@ ecs_cde_control_plane_namespace: cdp
 ecs_cde_diagnostics_log_since: 20m
 ecs_cde_diagnostics_log_tail: 300
 ecs_cde_virtual_cluster_name: "{{ ecs_cde_service_name }}-vc"
-# CDE 1.27 UI displays Spark 3.5.4, while its private createVc API accepts the
-# legacy SPARK3 selector and maps it to that catalog.
-ecs_cde_virtual_cluster_spark_version: SPARK3
+# Runtime 7.3.1+ requires the Spark 3.5.4 catalog selector exposed by CDE 1.25+.
+ecs_cde_virtual_cluster_spark_version: SPARK3_5_4
 ecs_cde_virtual_cluster_spark_os_name: SECURITYHARDENED
 # Try the stable base name first, then -1, -2, ... only when retained
 # completed-deletion history or another non-reusable record reserves a name.

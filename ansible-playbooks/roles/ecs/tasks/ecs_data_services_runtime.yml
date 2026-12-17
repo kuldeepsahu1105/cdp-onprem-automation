@@ -41,7 +41,7 @@
 - name: Set remote Data Services runtime paths
   ansible.builtin.set_fact:
     ecs_data_services_remote_venv_path: >-
-      {{ ecs_data_services_remote_home.stdout | trim }}/.local/state/cdp-onprem-automation/cdpcli-0.9.164
+      {{ ecs_data_services_remote_home.stdout | trim }}/.local/state/cdp-onprem-automation/cdpcli-{{ ecs_cdp_cli_version }}
     ecs_data_services_remote_async_dir: >-
       {{ ecs_data_services_remote_home.stdout | trim }}/.local/state/cdp-onprem-automation/ansible_async
 
@@ -59,7 +59,7 @@
 
 - name: Install isolated CDP CLI on ECS master
   ansible.builtin.pip:
-    name: cdpcli==0.9.164
+    name: "cdpcli=={{ ecs_cdp_cli_version }}"
     state: present
     virtualenv: "{{ ecs_data_services_remote_venv_path }}"
     virtualenv_command: python3 -m venv
