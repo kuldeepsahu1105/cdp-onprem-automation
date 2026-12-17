@@ -87,9 +87,13 @@ assert '"{{ _monitoring_local_base }}/grafana/login"' in verify
 assert "/api/datasources/uid/prometheus/health" in verify
 assert "up%7Bjob%3D%22prometheus%22%7D" in verify
 assert "_monitoring_grafana_prometheus_url_expected" in sync
+assert "_monitoring_prometheus_api_prefix_sync" in sync
+assert "Check active Prometheus route prefix" in sync
+assert "Recreate Prometheus when active route prefix is stale" in sync
 assert "/api/datasources/uid/prometheus" in sync
 assert "'--force-recreate'," in sync
 assert "'grafana'" in sync
+assert "'prometheus'" in sync
 assert (
     "_monitoring_grafana_prometheus_datasource.json.url | default('')"
     in sync
