@@ -1623,8 +1623,8 @@ ecs_data_services_catalog:
       effective_name: ""
       status: ""
   cai:
-    name: Cloudera AI
-    description: Cloudera AI workspaces
+    name: Cloudera AI Workbench
+    description: Cloudera AI workspaces and workbenches
     url: ""
   model_registry:
     name: Model Registry
@@ -2164,6 +2164,9 @@ caddy_vhost_service_names:
   ipa: ipa
 
 monitoring_stack_enabled: true
+# Keep monitoring navigation visible during PORTAL-only reruns even when runtime Docker detection
+# cannot promote host facts back into the localhost template context.
+deployment_portal_show_monitoring_links: true
 monitoring_config_dir: /opt/cldr-monitoring
 monitoring_prometheus_image: prom/prometheus:v3.17.0
 monitoring_prometheus_container: cldr-mon-prometheus
@@ -2200,6 +2203,12 @@ monitoring_blackbox_exporter_enabled: true
 monitoring_blackbox_exporter_image: prom/blackbox-exporter:v0.30.0
 monitoring_blackbox_exporter_container: cldr-mon-blackbox
 monitoring_blackbox_exporter_host_port: 19115
+# PostgreSQL exporter runs only inside the monitoring network and reads the CM scm database.
+# A database outage marks the Prometheus target down but does not fail or stop the portal stack.
+monitoring_postgres_exporter_enabled: true
+monitoring_postgres_exporter_image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+monitoring_postgres_exporter_container: cldr-mon-postgres-exporter
+monitoring_postgres_exporter_sslmode: require
 monitoring_blackbox_modules_extra: {}
 # Optional extra probes: list of {module, target, labels} appended to auto-generated targets.
 monitoring_blackbox_extra_probes: []
@@ -2342,6 +2351,7 @@ monitoring_grafana_dashboard_files:
   - docker_containers.json
   - kubernetes_workloads.json
   - longhorn_storage.json
+  - postgres_cm_database.json
 # Alertmanager: default route → `default` receiver (UI-only when all integrations empty).
 monitoring_alertmanager_group_by:
   - alertname

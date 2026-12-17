@@ -47,6 +47,190 @@
         }
       }}
 
+- name: Resolve controller-reachable CM host for optional portal live stats
+  ansible.builtin.set_fact:
+    deployment_portal_live_cm_host: >-
+      {{
+        deployment_portal_cm_public_ip
+        if (
+          deployment_portal_access_profile_effective | default('') == 'cloud'
+          and deployment_portal_cm_public_ip | default('') | length > 0
+        )
+        else (
+          deployment_portal_cm_private_ip
+          if deployment_portal_cm_private_ip | default('') | length > 0
+          else deployment_portal_cm_fqdn | default('')
+        )
+      }}
+
+- name: Probe CM API version for optional portal live stats
+  ansible.builtin.uri:
+    url: "{{ item }}/api/version"
+    method: GET
+    user: "{{ cm_admin_user | default('admin', true) }}"
+    password: "{{ cm_admin_pass | default('admin', true) }}"
+    force_basic_auth: true
+    return_content: true
+    follow_redirects: none
+    validate_certs: false
+    status_code: [200, 401, 403]
+    timeout: 5
+  loop:
+    - "https://{{ deployment_portal_live_cm_host }}:{{ cm_https_port | default(7183) }}"
+    - "http://{{ deployment_portal_live_cm_host }}:{{ cm_http_port | default(7180) }}"
+  register: deployment_portal_live_cm_api_version_probes
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+    - deployment_portal_live_cm_host | default('') | length > 0
+    - cm_admin_user | default('admin', true) | length > 0
+    - cm_admin_pass | default('admin', true) | length > 0
+
+- name: Select working CM API response for portal live stats
+  ansible.builtin.set_fact:
+    deployment_portal_live_cm_api_probe: >-
+      {{
+        (
+          deployment_portal_live_cm_api_version_probes.results
+          | default([])
+          | selectattr('status', 'defined')
+          | selectattr('status', 'equalto', 200)
+          | list
+          | first
+        )
+        | default({})
+      }}
+
+- name: Resolve CM API base and version for portal live stats
+  ansible.builtin.set_fact:
+    deployment_portal_live_cm_api_base_url: >-
+      {{
+        deployment_portal_live_cm_api_probe.item
+        | default('')
+        | regex_replace('/+$', '')
+      }}
+    deployment_portal_live_cm_api_version: >-
+      {{
+        deployment_portal_live_cm_api_probe.content
+        | default('')
+        | trim
+        | regex_search('v[0-9]+')
+        | default('', true)
+      }}
+
+- name: Query CM hosts for optional portal live stats
+  ansible.builtin.uri:
+    url: >-
+      {{ deployment_portal_live_cm_api_base_url }}/api/{{
+      deployment_portal_live_cm_api_version }}/hosts?view=full
+    method: GET
+    user: "{{ cm_admin_user | default('admin', true) }}"
+    password: "{{ cm_admin_pass | default('admin', true) }}"
+    force_basic_auth: true
+    return_content: true
+    validate_certs: false
+    status_code: [200]
+    timeout: 10
+  register: _portal_cm_hosts
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+    - deployment_portal_live_cm_api_base_url | length > 0
+    - deployment_portal_live_cm_api_version | length > 0
+
+- name: Query CM management service for optional portal live stats
+  ansible.builtin.uri:
+    url: >-
+      {{ deployment_portal_live_cm_api_base_url }}/api/{{
+      deployment_portal_live_cm_api_version }}/cm/service?view=summary
+    method: GET
+    user: "{{ cm_admin_user | default('admin', true) }}"
+    password: "{{ cm_admin_pass | default('admin', true) }}"
+    force_basic_auth: true
+    return_content: true
+    validate_certs: false
+    status_code: [200, 404]
+    timeout: 10
+  register: _portal_cm_mgmt
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+    - deployment_portal_live_cm_api_base_url | length > 0
+    - deployment_portal_live_cm_api_version | length > 0
+
+- name: Query deployed cluster services for optional portal live stats
+  ansible.builtin.uri:
+    url: >-
+      {{ deployment_portal_live_cm_api_base_url }}/api/{{
+      deployment_portal_live_cm_api_version }}/clusters/{{
+      item | urlencode }}/services?view=summary
+    method: GET
+    user: "{{ cm_admin_user | default('admin', true) }}"
+    password: "{{ cm_admin_pass | default('admin', true) }}"
+    force_basic_auth: true
+    return_content: true
+    validate_certs: false
+    status_code: [200, 404]
+    timeout: 10
+  loop: >-
+    {{
+      [cdh_basecluster_name | default(''), ecs_cluster_name | default('')]
+      | reject('equalto', '')
+      | unique
+      | list
+    }}
+  register: _portal_cm_cluster_services
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+    - deployment_portal_live_cm_api_base_url | length > 0
+    - deployment_portal_live_cm_api_version | length > 0
+
+- name: Query activated parcels for optional portal live stats
+  ansible.builtin.uri:
+    url: >-
+      {{ deployment_portal_live_cm_api_base_url }}/api/{{
+      deployment_portal_live_cm_api_version }}/clusters/{{
+      item | urlencode }}/parcels?view=summary
+    method: GET
+    user: "{{ cm_admin_user | default('admin', true) }}"
+    password: "{{ cm_admin_pass | default('admin', true) }}"
+    force_basic_auth: true
+    return_content: true
+    validate_certs: false
+    status_code: [200, 404]
+    timeout: 10
+  loop: >-
+    {{
+      [cdh_basecluster_name | default(''), ecs_cluster_name | default('')]
+      | reject('equalto', '')
+      | unique
+      | list
+    }}
+  register: _portal_cm_cluster_parcels
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+    - deployment_portal_live_cm_api_base_url | length > 0
+    - deployment_portal_live_cm_api_version | length > 0
+
+- name: Build portal live stats from CM API when available
+  ansible.builtin.set_fact:
+    deployment_portal_live_stats: >-
+      {{
+        lookup('template', 'deployment_portal_live_stats_payload.j2')
+        | from_yaml
+      }}
+  vars:
+    cm_api_version: "{{ deployment_portal_live_cm_api_version }}"
+  when:
+    - _portal_cm_hosts.status | default(0) == 200
+
 - name: Merge live stats into deployment portal context
   ansible.builtin.set_fact:
     deployment_portal_context: >-

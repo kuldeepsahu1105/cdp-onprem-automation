@@ -1,0 +1,146 @@
+---
+# Portal rendering must describe deployed CM services, not services merely selected for a future phase.
+# The CM database query is optional so a fresh or partially built environment still renders the portal.
+
+- name: Initialize deployed CM service inventory facts
+  ansible.builtin.set_fact:
+    deployment_portal_cm_service_inventory_query_succeeded: false
+    deployment_portal_base_cluster_deployed: false
+    deployment_portal_ecs_service_deployed: false
+    deployment_portal_ecs_service_id_db: ""
+    deployment_portal_radar_deployed: false
+
+- name: Query CM database for deployed base and ECS services
+  ansible.builtin.command:
+    argv:
+      - psql
+      - --no-psqlrc
+      - --tuples-only
+      - --no-align
+      - --set
+      - ON_ERROR_STOP=1
+      - --set
+      - "base_cluster_name={{ cdh_basecluster_name | default('') }}"
+      - --host
+      - "{{ deployment_portal_postgres_connect_host }}"
+      - --port
+      - "{{ postgres_port | default(5432) | string }}"
+      - --username
+      - "{{ scm_db_user | default('scm') }}"
+      - --dbname
+      - "{{ scm_db_name | default('scm') }}"
+      - --command
+      - >-
+        SELECT
+          (
+            EXISTS (
+              SELECT 1
+              FROM clusters c
+              JOIN services s ON s.cluster_id = c.cluster_id
+              WHERE c.name = :'base_cluster_name'
+            )
+          )::int
+          || '|'
+          || COALESCE(
+            (
+              SELECT service_id::text
+              FROM services
+              WHERE name = 'ecs' AND service_type = 'ECS'
+              ORDER BY service_id DESC
+              LIMIT 1
+            ),
+            ''
+          );
+  environment:
+    PGPASSWORD: "{{ scm_db_password | default('') }}"
+  register: deployment_portal_cm_service_inventory_query
+  changed_when: false
+  failed_when: false
+  become: true
+  connection: ssh
+  delegate_to: "{{ deployment_portal_postgres_inv }}"
+  no_log: true
+  when:
+    - deployment_portal_postgres_inv | default('') | length > 0
+    - deployment_portal_postgres_connect_host | default('') | length > 0
+    - scm_db_password | default('') | length > 0
+
+- name: Normalize deployed CM service inventory query
+  ansible.builtin.set_fact:
+    deployment_portal_cm_service_inventory_query_succeeded: true
+    deployment_portal_base_cluster_deployed: >-
+      {{
+        (
+          deployment_portal_cm_service_inventory_query.stdout
+          | default('')
+          | trim
+          | split('|')
+          | first
+        ) == '1'
+      }}
+    deployment_portal_ecs_service_deployed: >-
+      {{
+        (
+          deployment_portal_cm_service_inventory_query.stdout
+          | default('')
+          | trim
+          | split('|')
+          | last
+        ) is match('^[0-9]+$')
+      }}
+    deployment_portal_ecs_service_id_db: >-
+      {{
+        deployment_portal_cm_service_inventory_query.stdout
+        | default('')
+        | trim
+        | split('|')
+        | last
+      }}
+  when:
+    - deployment_portal_cm_service_inventory_query.rc | default(1) == 0
+    - >-
+      deployment_portal_cm_service_inventory_query.stdout
+      | default('')
+      | trim
+      is match('^[01]\|[0-9]*$')
+
+- name: Check whether Radar is deployed on ECS
+  ansible.builtin.command:
+    argv:
+      - "{{ ecs_coredns_kubectl_path | default('/var/lib/rancher/rke2/bin/kubectl') }}"
+      - --kubeconfig
+      - "{{ ecs_coredns_kubeconfig_path | default('/etc/rancher/rke2/rke2.yaml') }}"
+      - --namespace
+      - "{{ ecs_radar_namespace | default('radar') }}"
+      - get
+      - "deployment/{{ ecs_radar_release_name | default('radar') }}"
+      - --output
+      - name
+  register: deployment_portal_radar_deployment
+  changed_when: false
+  failed_when: false
+  become: true
+  connection: ssh
+  delegate_to: >-
+    {{
+      (
+        groups[ecs_cluster_master_group | default('ecs-masters')] | default([]) | first
+      )
+      | default('localhost', true)
+    }}
+  when:
+    - deployment_portal_ecs_service_deployed | default(false) | bool
+    - ecs_radar_enabled | default(false) | bool
+    - (ecs_cluster_master_group | default('ecs-masters')) in groups
+    - groups[ecs_cluster_master_group | default('ecs-masters')] | default([]) | length > 0
+
+- name: Mark Radar deployed only after Kubernetes confirms its deployment
+  ansible.builtin.set_fact:
+    deployment_portal_radar_deployed: >-
+      {{
+        deployment_portal_radar_deployment.rc | default(1) == 0
+        and (
+          'deployment.apps/' + (ecs_radar_release_name | default('radar'))
+          in (deployment_portal_radar_deployment.stdout | default(''))
+        )
+      }}

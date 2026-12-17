@@ -5,6 +5,7 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 python3 - "${repo_root}" <<'PY'
 from pathlib import Path
+import json
 import sys
 
 root = Path(sys.argv[1])
@@ -70,6 +71,29 @@ compose = (
 operator_access = (
     portal_templates / "deployment_portal_operator_access.html.j2"
 ).read_text()
+monitoring_compose = (
+    portal_templates / "monitoring_docker-compose.yml.j2"
+).read_text()
+monitoring_env = (
+    portal_templates / "monitoring_docker-compose.env.j2"
+).read_text()
+monitoring_prometheus = (
+    portal_templates / "monitoring_prometheus.yml.j2"
+).read_text()
+live_stats = (
+    root
+    / "ansible-playbooks/roles/deployment_portal/tasks/collect_deployment_portal_live_stats.yml"
+).read_text()
+live_stats_payload = (
+    portal_templates / "deployment_portal_live_stats_payload.j2"
+).read_text()
+legacy_live_stats_payload = (
+    root / "ansible-playbooks/templates/deployment_portal_live_stats_payload.j2"
+).read_text()
+postgres_dashboard_path = (
+    root / "ansible-playbooks/files/grafana_dashboards/postgres_cm_database.json"
+)
+postgres_dashboard = json.loads(postgres_dashboard_path.read_text())
 
 for component in (
     "Cloudera Manager",
@@ -141,6 +165,24 @@ assert portal_sync.count("when: deployment_portal_ipa_https_effective | bool") >
 assert "Remove stale exported Caddy root CA when IPA HTTPS is inactive" in portal_sync
 assert compose.count("deployment_portal_ipa_https_effective | default(false) | bool") == 3
 assert "deployment_portal_ipa_https_effective | default(false) | bool" in operator_access
+assert "postgres_exporter:" in monitoring_compose
+assert "DATA_SOURCE_NAME: ${POSTGRES_EXPORTER_DATA_SOURCE_NAME}" in monitoring_compose
+assert "POSTGRES_EXPORTER_DATA_SOURCE_NAME=" in monitoring_env
+assert "job_name: postgres_cm" in monitoring_prometheus
+assert "postgres_cm_database.json" in group_vars
+assert "postgres-exporter:v0.21.1" in group_vars
+assert postgres_dashboard["uid"] == "cldr-postgres-cm"
+assert any(
+    "pg_database_size_bytes" in target.get("expr", "")
+    for panel in postgres_dashboard["panels"]
+    for target in panel.get("targets", [])
+)
+assert "/hosts?view=full" in live_stats
+assert "/services?view=summary" in live_stats
+assert "/parcels?view=summary" in live_stats
+assert "failed_when: false" in live_stats
+assert live_stats_payload == legacy_live_stats_payload
+assert "cm_api_available: true" in live_stats_payload
 
 retired_domain = "pvc" + ".cloudera-labs.com"
 for path in root.rglob("*"):

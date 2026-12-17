@@ -12,7 +12,8 @@
 {% set _caddy_vhosts_on = ctx.caddy_vhosts.enabled | default(false) | bool %}
 {% from 'deployment_portal_url_fqdn_pubip.inc.j2' import portal_jdbc_for_context, portal_url_bundle, portal_url_for_context, portal_url_fqdn_pubip_cm with context %}
 {% set mon_on = (
-  (ctx.monitoring.enabled | default(false) | bool)
+  (deployment_portal_show_monitoring_links | default(true) | bool)
+  or (ctx.monitoring.enabled | default(false) | bool)
   or (ctx.monitoring.routes_enabled | default(false) | bool)
   or (deployment_portal_monitoring_routes_enabled | default(false) | bool)
   or (deployment_portal_monitoring_deployed | default(false) | bool)
@@ -269,6 +270,35 @@
       color: var(--muted);
       font-size: 0.8rem;
       margin: 0.65rem 0 0;
+    }
+    .quick-group {
+      margin-top: 0.9rem;
+      padding-top: 0.9rem;
+      border-top: 1px solid var(--border);
+    }
+    .quick-group:first-of-type {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+    .quick-group-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.55rem;
+    }
+    .quick-actions .quick-group-title {
+      margin: 0;
+      color: var(--text);
+      font-size: 0.8rem;
+      letter-spacing: 0.025em;
+      text-transform: none;
+    }
+    .quick-group-note {
+      color: var(--muted);
+      font-size: 0.7rem;
+      text-align: right;
     }
     .version-strip {
       display: flex;
@@ -950,7 +980,12 @@
         <h2>Quick open</h2>
         <input class="service-filter" id="service-filter" type="search" placeholder="Filter services..." aria-label="Filter quick-open services" autocomplete="off"/>
       </div>
-      <div class="tile-grid">
+      <section class="quick-group" data-service-group>
+        <div class="quick-group-head">
+          <h3 class="quick-group-title">Platform administration</h3>
+          <span class="quick-group-note">Core administration and identity</span>
+        </div>
+        <div class="tile-grid">
         {% if cm_tile_url | length > 0 %}
         <a class="tile tile-accent tile-orange" href="{{ cm_tile_url }}" target="_blank" rel="noopener noreferrer">
           <span class="tile-label">Cloudera Manager</span>
@@ -963,7 +998,33 @@
           <span class="tile-hint">CM PostgreSQL{% if ctx.portal.pgadmin_caddy_url | default('') | length > 0 %} (Caddy){% endif %}</span>
         </a>
         {% endif %}
-        {% if mon_on %}
+        {% if ipa_tile_url | length > 0 %}
+        <a class="tile tile-rose" href="{{ ipa_tile_url }}" target="_blank" rel="noopener noreferrer">
+          <span class="tile-label">{{ ctx.identity.ipa_ui_modern_label | default(ctx.identity.ipa_ui_label) }}</span>
+          <span class="tile-hint">Identity management (default)</span>
+        </a>
+        {% endif %}
+        {% if ipa_legacy_url | length > 0 and ipa_legacy_url != ipa_tile_url %}
+        <a class="tile tile-rose" href="{{ ipa_legacy_url }}" target="_blank" rel="noopener noreferrer">
+          <span class="tile-label">{{ ctx.identity.ipa_ui_legacy_label | default('FreeIPA (legacy UI)') }}</span>
+          <span class="tile-hint">Classic Web UI</span>
+        </a>
+        {% endif %}
+        {% if portal_tile_url | length > 0 %}
+        <a class="tile tile-accent tile-cyan" target="_blank" rel="noopener noreferrer" href="{{ portal_tile_url }}">
+          <span class="tile-label">Deployment portal</span>
+          <span class="tile-hint">{{ portal_tile_hint }}</span>
+        </a>
+        {% endif %}
+        </div>
+      </section>
+      {% if mon_on %}
+      <section class="quick-group" data-service-group>
+        <div class="quick-group-head">
+          <h3 class="quick-group-title">Monitoring</h3>
+          <span class="quick-group-note">Metrics, alerts, and container visibility</span>
+        </div>
+        <div class="tile-grid">
         <a class="tile tile-purple" href="{{ grafana_tile_url }}" target="_blank" rel="noopener noreferrer">
           <span class="tile-label">Grafana</span>
           <span class="tile-hint">{% if ctx.monitoring.grafana_caddy_url | default('') | length > 0 %}Caddy vhost{% else %}Host :{{ monitoring_grafana_host_port | default(3000) }}{% endif %}</span>
@@ -980,19 +1041,34 @@
           <span class="tile-label">cAdvisor</span>
           <span class="tile-hint">Container metrics (host :{{ monitoring_cadvisor_host_port | default(8089) }})</span>
         </a>
-        {% endif %}
-        {% if ipa_tile_url | length > 0 %}
-        <a class="tile tile-rose" href="{{ ipa_tile_url }}" target="_blank" rel="noopener noreferrer">
-          <span class="tile-label">{{ ctx.identity.ipa_ui_modern_label | default(ctx.identity.ipa_ui_label) }}</span>
-          <span class="tile-hint">Identity management (default)</span>
+        </div>
+      </section>
+      {% endif %}
+      {% if ctx.base_cluster.links | default([]) | length > 0 %}
+      <section class="quick-group" data-service-group>
+        <div class="quick-group-head">
+          <h3 class="quick-group-title">Runtime base cluster</h3>
+          <span class="quick-group-note">Data, compute, governance, and user services</span>
+        </div>
+        <div class="tile-grid">
+        {% for link in ctx.base_cluster.links | default([]) %}
+        {% if link.url | default('') | length > 0 %}
+        <a class="tile tile-gold" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">
+          <span class="tile-label">{{ link.name }}</span>
+          <span class="tile-hint">{{ link.description | default('CDP Runtime service') }}</span>
         </a>
         {% endif %}
-        {% if ipa_legacy_url | length > 0 and ipa_legacy_url != ipa_tile_url %}
-        <a class="tile tile-rose" href="{{ ipa_legacy_url }}" target="_blank" rel="noopener noreferrer">
-          <span class="tile-label">{{ ctx.identity.ipa_ui_legacy_label | default('FreeIPA (legacy UI)') }}</span>
-          <span class="tile-hint">Classic Web UI</span>
-        </a>
-        {% endif %}
+        {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+      {% if ctx.ecs.deployed or ecs_tile_url | length > 0 or radar_tile_url | length > 0 or ctx.ecs.links | default([]) | length > 0 %}
+      <section class="quick-group" data-service-group>
+        <div class="quick-group-head">
+          <h3 class="quick-group-title">ECS platform</h3>
+          <span class="quick-group-note">Control plane, Kubernetes, and storage</span>
+        </div>
+        <div class="tile-grid">
         {% if ecs_tile_url | length > 0 %}
         <a class="tile tile-purple" href="{{ ecs_tile_url }}" target="_blank" rel="noopener noreferrer">
           <span class="tile-label">ECS</span>
@@ -1005,20 +1081,22 @@
           <span class="tile-hint">Authenticated Kubernetes operations</span>
         </a>
         {% endif %}
-        {% for link in ctx.base_cluster.links | default([]) %}
-        {% if link.url | default('') | length > 0 %}
-        <a class="tile tile-gold" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">
-          <span class="tile-label">{{ link.name }}</span>
-          <span class="tile-hint">{{ link.description | default('CDP Runtime service') }}</span>
-        </a>
-        {% endif %}
-        {% endfor %}
         {% for link in ctx.ecs.links | default([]) %}
         <a class="tile tile-purple" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">
           <span class="tile-label">{{ link.name }}</span>
           <span class="tile-hint">{{ link.description }}</span>
         </a>
         {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+      {% if ctx.data_services.links | default([]) | length > 0 %}
+      <section class="quick-group" data-service-group>
+        <div class="quick-group-head">
+          <h3 class="quick-group-title">ECS Data Services</h3>
+          <span class="quick-group-note">Warehouse, engineering, AI, and registries</span>
+        </div>
+        <div class="tile-grid">
         {% for link in ctx.data_services.links | default([]) %}
         {% if link.url | default('') | length > 0 %}
         <a class="tile tile-cyan" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">
@@ -1027,13 +1105,9 @@
         </a>
         {% endif %}
         {% endfor %}
-        {% if portal_tile_url | length > 0 %}
-        <a class="tile tile-accent tile-cyan" target="_blank" rel="noopener noreferrer" href="{{ portal_tile_url }}">
-          <span class="tile-label">Deployment portal</span>
-          <span class="tile-hint">{{ portal_tile_hint }}</span>
-        </a>
-        {% endif %}
-      </div>
+        </div>
+      </section>
+      {% endif %}
       <p class="filter-empty" id="service-filter-empty" role="status" hidden>No matching services.</p>
     </nav>
     <section class="live-stats" id="live-stats" aria-label="Cluster health snapshot">
@@ -1353,74 +1427,161 @@
     {% endif %}
 
     <details class="panel">
-      <summary><span class="summary-main"><h2 class="section-title">Ops host &amp; platform details</h2></span>{{ panel_chevron | safe }}</summary>
+      <summary><span class="summary-main"><h2 class="section-title">Platform administration</h2></span>{{ panel_chevron | safe }}</summary>
       <div class="panel-body">
-        <p class="sub">Reverse proxy and containerized UIs on <code>{{ ctx.ops_host.fqdn }}</code> <span class="badge">{{ ctx.ops_host.inventory_group }}</span>. {{ ctx.ops_host.services }}</p>
-        <ul class="clean">
-          <li><strong>Cloudera Manager (direct HTTP)</strong> — {{ portal_url_fqdn_pubip_cm(ctx, ctx.cloudera_manager.ui_url_http, cm_http_port, 'http') }} <span class="badge">VPC / admin</span></li>
-          <li><strong>Cloudera Manager (direct HTTPS)</strong> — {{ portal_url_fqdn_pubip_cm(ctx, ctx.cloudera_manager.ui_url_https, cm_https_port, 'https') }} <span class="badge">:7183 when Auto-TLS on</span></li>
-          {% if ctx.identity.ipa_caddy_modern_url | default('') | length > 0 %}
-          <li><strong>{{ ctx.identity.ipa_ui_modern_label | default('FreeIPA (modern UI)') }}</strong> — {{ portal_url_for_context(ctx.identity.ipa_caddy_modern_url, ctx) }}</li>
-          {% endif %}
-          {% if ctx.identity.ipa_caddy_legacy_url | default('') | length > 0 %}
-          <li><strong>{{ ctx.identity.ipa_ui_legacy_label | default('FreeIPA (legacy UI)') }}</strong> — {{ portal_url_for_context(ctx.identity.ipa_caddy_legacy_url, ctx) }}</li>
-          {% endif %}
-          {% if ctx.identity.ipa_ui_url %}
-          <li><strong>{{ ctx.identity.ipa_ui_label }} (HTTPS on ipaserver)</strong> — {{ portal_url_for_context(ctx.identity.ipa_ui_url, ctx) }}</li>
-          {% endif %}
-        </ul>
-        <h2 class="section-title" style="margin-top:1rem">PostgreSQL</h2>
-        <ul class="clean">
-          <li>Host: <code>{{ ctx.postgresql.host_fqdn }}</code></li>
-          <li>Port: <code>{{ ctx.postgresql.port }}</code></li>
-          <li>CM JDBC — {{ portal_jdbc_for_context('jdbc:postgresql://' ~ ctx.postgresql.host_fqdn ~ ':' ~ (ctx.postgresql.port | string) ~ '/scm', ctx) }}</li>
-          <li>{{ ctx.postgresql.database_host_note }}</li>
-        </ul>
-        <h2 class="section-title" style="margin-top:1rem">Clusters</h2>
-        <ul class="clean">
-          <li>CDP Runtime base cluster: <code>{{ ctx.cloudera_manager.cluster_name }}</code></li>
-          {% if ctx.ecs.deployed %}
-          <li>ECS cluster: <code>{{ ctx.ecs.cluster_name }}</code></li>
-          <li>ECS app domain: <code>{{ ctx.ecs.app_domain }}</code></li>
-          <li>ECS console — {{ portal_url_for_context(ctx.ecs.console_hint, ctx) }}</li>
-          <li>ECS direct HTTPS — {{ portal_url_for_context(ctx.ecs.console_url_direct | default('https://' ~ (ecs_console_host_prefix | default('console-cdp')) ~ '.' ~ ctx.ecs.app_domain), ctx) }}</li>
-          {% if ctx.ecs.radar_enabled | default(false) | bool and ctx.ecs.radar_url_portal | default('') | length > 0 %}
-          <li>Radar Kubernetes dashboard — {{ portal_url_for_context(ctx.ecs.radar_url_portal, ctx) }}</li>
-          {% endif %}
-          {% for link in ctx.ecs.links | default([]) %}
-          <li><strong>{{ link.name }}</strong> — {{ link.description }} — {{ portal_url_for_context(link.url, ctx) }}</li>
-          {% endfor %}
-          <li>Data Services hostnames: <code>{{ ctx.ecs.apps_wildcard }}</code></li>
-          {% else %}
-          <li>ECS: <span class="badge">not in inventory</span></li>
-          {% endif %}
-        </ul>
-        {% if ctx.base_cluster.links | default([]) | length > 0 %}
-        <h2 class="section-title" style="margin-top:1rem">CDP Runtime services</h2>
-        <ul class="clean">
-          {% for link in ctx.base_cluster.links %}
-          <li><strong>{{ link.name }}</strong>{% if link.description %} — {{ link.description }}{% endif %} — {{ portal_url_for_context(link.url, ctx) }}</li>
-          {% endfor %}
-        </ul>
-        {% endif %}
-        {% if ctx.data_services.links | length > 0 %}
-        <h2 class="section-title" style="margin-top:1rem">Data services &amp; related URLs</h2>
-        <ul class="clean">
-          {% for link in ctx.data_services.links %}
-          <li><strong>{{ link.name }}</strong>{% if link.description %} — {{ link.description }}{% endif %} — {{ portal_url_for_context(link.url, ctx) }}</li>
-          {% endfor %}
-        </ul>
-        {% endif %}
-        {% if ctx.extra_links | length > 0 %}
-        <h2 class="section-title" style="margin-top:1rem">Additional links</h2>
-        <ul class="clean">
-          {% for link in ctx.extra_links %}
-          <li><strong>{{ link.name }}</strong> — {{ portal_url_for_context(link.url, ctx) }}</li>
-          {% endfor %}
-        </ul>
-        {% endif %}
+        <p class="sub">Core administration and identity endpoints. Ops-host services run on <code>{{ ctx.ops_host.fqdn }}</code> <span class="badge">{{ ctx.ops_host.inventory_group }}</span>.</p>
+        <div class="table-scroll">
+          <table class="portal-table">
+            <thead><tr><th>Service</th><th>Purpose</th><th>Access URLs / details</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>Cloudera Manager</strong></td>
+                <td>Cluster administration</td>
+                <td class="monitoring-url">{{ portal_url_fqdn_pubip_cm(ctx, ctx.cloudera_manager.ui_url_https, cm_https_port, 'https') }}</td>
+              </tr>
+              <tr>
+                <td><strong>Cloudera Manager HTTP</strong></td>
+                <td>Bootstrap and redirect endpoint</td>
+                <td class="monitoring-url">{{ portal_url_fqdn_pubip_cm(ctx, ctx.cloudera_manager.ui_url_http, cm_http_port, 'http') }}</td>
+              </tr>
+              {% if ctx.identity.ipa_ui_url %}
+              <tr>
+                <td><strong>{{ ctx.identity.ipa_ui_label }}</strong></td>
+                <td>Identity and host enrollment</td>
+                <td class="monitoring-url">{{ portal_url_for_context(ctx.identity.ipa_caddy_modern_url | default(ctx.identity.ipa_ui_url, true), ctx) }}</td>
+              </tr>
+              {% endif %}
+              <tr>
+                <td><strong>Deployment portal</strong></td>
+                <td>Unified deployment navigation</td>
+                <td class="monitoring-url">{{ portal_url_for_context(portal_tile_url, ctx) }}</td>
+              </tr>
+              <tr>
+                <td><strong>pgAdmin / PostgreSQL</strong></td>
+                <td>CM database administration</td>
+                <td class="monitoring-url">
+                  {{ portal_url_for_context(ctx.portal.pgadmin_url | default(pgadmin_tile_url), ctx) }}<br/>
+                  <code>{{ ctx.postgresql.host_fqdn }}:{{ ctx.postgresql.port }}</code><br/>
+                  {{ portal_jdbc_for_context('jdbc:postgresql://' ~ ctx.postgresql.host_fqdn ~ ':' ~ (ctx.postgresql.port | string) ~ '/scm', ctx) }}
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Cluster identifiers</strong></td>
+                <td>Names used by CM and automation</td>
+                <td>
+                  Runtime: <code>{{ ctx.cloudera_manager.cluster_name }}</code>
+                  {% if ctx.ecs.deployed %}<br/>ECS: <code>{{ ctx.ecs.cluster_name }}</code>{% endif %}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </details>
+
+    {% if ctx.base_cluster.links | default([]) | length > 0 %}
+    <details class="panel">
+      <summary><span class="summary-main"><h2 class="section-title">CDP Runtime base cluster services</h2></span>{{ panel_chevron | safe }}</summary>
+      <div class="panel-body">
+        <p class="sub">Data, compute, governance, and user-facing Runtime services, including Hue and enabled optional services.</p>
+        <div class="table-scroll">
+          <table class="portal-table">
+            <thead><tr><th>Service</th><th>Purpose</th><th>Access URL</th></tr></thead>
+            <tbody>
+              {% for link in ctx.base_cluster.links %}
+              <tr>
+                <td><strong>{{ link.name }}</strong></td>
+                <td>{{ link.description | default('CDP Runtime service') }}</td>
+                <td class="monitoring-url">{{ portal_url_for_context(link.url, ctx) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+    {% endif %}
+
+    {% if ctx.ecs.deployed %}
+    <details class="panel">
+      <summary><span class="summary-main"><h2 class="section-title">ECS platform</h2></span>{{ panel_chevron | safe }}</summary>
+      <div class="panel-body">
+        <p class="sub">Control plane, Kubernetes operations, persistent storage, and application routing for <code>{{ ctx.ecs.cluster_name }}</code>.</p>
+        <div class="table-scroll">
+          <table class="portal-table">
+            <thead><tr><th>Service</th><th>Purpose</th><th>Access URL / details</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>ECS console</strong></td>
+                <td>Data Services control plane</td>
+                <td class="monitoring-url">{{ portal_url_for_context(ctx.ecs.console_hint, ctx) }}</td>
+              </tr>
+              {% if ctx.ecs.radar_enabled | default(false) | bool and ctx.ecs.radar_url_portal | default('') | length > 0 %}
+              <tr>
+                <td><strong>Kubernetes UI (Radar)</strong></td>
+                <td>Authenticated Kubernetes operations</td>
+                <td class="monitoring-url">{{ portal_url_for_context(ctx.ecs.radar_url_portal, ctx) }}</td>
+              </tr>
+              {% endif %}
+              {% for link in ctx.ecs.links | default([]) %}
+              <tr>
+                <td><strong>{{ link.name }}</strong></td>
+                <td>{{ link.description }}</td>
+                <td class="monitoring-url">{{ portal_url_for_context(link.url, ctx) }}</td>
+              </tr>
+              {% endfor %}
+              <tr>
+                <td><strong>Application domain</strong></td>
+                <td>Wildcard route for ECS applications</td>
+                <td><code>{{ ctx.ecs.apps_wildcard }}</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+    {% endif %}
+
+    {% if ctx.data_services.links | default([]) | length > 0 %}
+    <details class="panel">
+      <summary><span class="summary-main"><h2 class="section-title">ECS Data Services</h2></span>{{ panel_chevron | safe }}</summary>
+      <div class="panel-body">
+        <p class="sub">Warehouse, engineering, AI Workbench, Model Registry, and other deployed Data Service entry points.</p>
+        <div class="table-scroll">
+          <table class="portal-table">
+            <thead><tr><th>Service</th><th>Purpose</th><th>Access URL</th></tr></thead>
+            <tbody>
+              {% for link in ctx.data_services.links %}
+              <tr>
+                <td><strong>{{ link.name }}</strong></td>
+                <td>{{ link.description | default('ECS Data Service') }}</td>
+                <td class="monitoring-url">{{ portal_url_for_context(link.url, ctx) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+    {% endif %}
+
+    {% if ctx.extra_links | default([]) | length > 0 %}
+    <details class="panel">
+      <summary><span class="summary-main"><h2 class="section-title">Additional deployment links</h2></span>{{ panel_chevron | safe }}</summary>
+      <div class="panel-body">
+        <div class="table-scroll">
+          <table class="portal-table">
+            <thead><tr><th>Service</th><th>Access URL</th></tr></thead>
+            <tbody>
+              {% for link in ctx.extra_links %}
+              <tr><td><strong>{{ link.name }}</strong></td><td class="monitoring-url">{{ portal_url_for_context(link.url, ctx) }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+    {% endif %}
 
     {% if mon_on %}
     <details class="panel">
@@ -1810,6 +1971,7 @@
     var filterEmpty = document.getElementById('service-filter-empty');
     if (serviceFilter) {
       var serviceTiles = Array.prototype.slice.call(document.querySelectorAll('.quick-actions .tile'));
+      var serviceGroups = Array.prototype.slice.call(document.querySelectorAll('[data-service-group]'));
       serviceFilter.addEventListener('input', function () {
         var query = serviceFilter.value.trim().toLowerCase();
         var visible = 0;
@@ -1817,6 +1979,10 @@
           var matches = !query || tile.textContent.toLowerCase().indexOf(query) !== -1;
           tile.hidden = !matches;
           if (matches) visible += 1;
+        });
+        serviceGroups.forEach(function (group) {
+          var groupTiles = Array.prototype.slice.call(group.querySelectorAll('.tile'));
+          group.hidden = !groupTiles.some(function (tile) { return !tile.hidden; });
         });
         if (filterEmpty) filterEmpty.hidden = visible !== 0;
       });

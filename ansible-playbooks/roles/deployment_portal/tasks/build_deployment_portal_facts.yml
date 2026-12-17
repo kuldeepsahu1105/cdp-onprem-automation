@@ -207,6 +207,9 @@
         else ''
       }}
 
+- name: Discover CM services already deployed before rendering optional links
+  ansible.builtin.import_tasks: discover_deployment_portal_cm_deployed_services.yml
+
 - name: Render CDP Runtime base cluster portal URLs (direct UI + Knox cdp-proxy)
   ansible.builtin.set_fact:
     deployment_portal_base_cluster_portal_urls: >-
@@ -217,7 +220,11 @@
 - name: Preserve generated CDP Runtime service URLs for portal quicklinks
   ansible.builtin.set_fact:
     deployment_portal_dynamic_links: >-
-      {{ deployment_portal_base_cluster_portal_urls.links | default([]) }}
+      {{
+        deployment_portal_base_cluster_portal_urls.links | default([])
+        if deployment_portal_base_cluster_deployed | default(false) | bool
+        else []
+      }}
 
 - name: Build direct access URL map (public vs VPC private IP)
   ansible.builtin.set_fact:
@@ -459,6 +466,8 @@
         }[item.key]
         if (
           deployment_portal_ecs_present | default(false) | bool
+          and deployment_portal_ecs_service_deployed | default(false) | bool
+          and deployment_portal_ecs_ds_catalog_cache_effective | default('') | length > 0
           and (
             item.key in ['cdw', 'cde', 'cai']
             or item.key in _selected_services
@@ -510,7 +519,14 @@
       name: "{{ _cat.name | default(item.key | upper) }}"
       url: "{{ _url }}"
       description: "{{ _cat.description | default('ECS data service') }}"
-  when: _url | default('') | string | length > 0
+  when:
+    - _url | default('') | string | length > 0
+    - >-
+      deployment_portal_ecs_service_deployed | default(false) | bool
+      or (
+        not (deployment_portal_cm_service_inventory_query_succeeded | default(false) | bool)
+        and deployment_portal_ecs_ds_catalog_cache_effective | default('') | length > 0
+      )
 
 - name: Resolve Caddy pgAdmin public URL facts
   ansible.builtin.import_tasks: resolve_caddy_service_public_urls.yml
@@ -534,7 +550,11 @@
         (
           lookup('template', 'deployment_portal_endpoints.j2') | from_yaml | default([], true)
         )
-        + (deployment_portal_base_cluster_portal_urls.endpoints | default([]))
+        + (
+          deployment_portal_base_cluster_portal_urls.endpoints | default([])
+          if deployment_portal_base_cluster_deployed | default(false) | bool
+          else []
+        )
       }}
 
 - name: Prefer Caddy vhost URLs for monitoring in external access map
@@ -805,18 +825,26 @@
         inventory_group: "{{ deployment_portal_anchor_group }}"
         services: "Caddy index, pgAdmin, Prometheus, Grafana, Alertmanager, cAdvisor, blackbox_exporter"
       ecs:
-        deployed: "{{ deployment_portal_ecs_present | bool }}"
+        deployed: >-
+          {{
+            deployment_portal_ecs_service_deployed | default(false) | bool
+            or (
+              deployment_portal_ecs_service_id
+              | default('')
+              is match('^[0-9]+$')
+            )
+          }}
         cluster_name: "{{ ecs_cluster_name }}"
         app_domain: "{{ ecs_app_domain }}"
         console_hint: "https://{{ ecs_console_host_prefix }}.{{ ecs_app_domain }}"
         console_url_direct: "https://{{ ecs_console_host_prefix }}.{{ ecs_app_domain }}"
-        radar_enabled: "{{ ecs_radar_enabled | default(false) | bool }}"
+        radar_enabled: "{{ deployment_portal_radar_deployed | default(false) | bool }}"
         radar_url_direct: "http://{{ ecs_radar_ingress_hostname }}"
         radar_url_portal: >-
           {{
             caddy_vhost_urls_external.radar.url
             if (
-              ecs_radar_enabled | default(false) | bool
+              deployment_portal_radar_deployed | default(false) | bool
               and ecs_radar_portal_proxy_enabled | default(true) | bool
               and caddy_vhost_enabled | default(false) | bool
               and deployment_portal_basic_auth_enabled | default(false) | bool

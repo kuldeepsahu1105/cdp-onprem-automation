@@ -36,6 +36,7 @@
         | trim
       }}
   when:
+    - not (deployment_portal_cm_service_inventory_query_succeeded | default(false) | bool)
     - deployment_portal_ecs_service_id_cache_content.content | default('') | length > 0
     - >-
       (
@@ -43,6 +44,14 @@
         | b64decode
         | trim
       ) is match('^[0-9]+$')
+
+- name: Prefer current ECS service ID from CM database inventory
+  ansible.builtin.set_fact:
+    deployment_portal_ecs_service_id: >-
+      {{ deployment_portal_ecs_service_id_db | default('', true) | trim }}
+  when:
+    - deployment_portal_ecs_service_id_override | default('') | string | trim | length == 0
+    - deployment_portal_ecs_service_id_db | default('') is match('^[0-9]+$')
 
 - name: Select browser-facing Cloudera Manager base URL for ECS links
   ansible.builtin.set_fact:
@@ -104,6 +113,7 @@
   failed_when: false
   no_log: true
   when:
+    - not (deployment_portal_cm_service_inventory_query_succeeded | default(false) | bool)
     - deployment_portal_ecs_present | default(false) | bool
     - deployment_portal_cm_api_discovery_host | default('') | length > 0
 
@@ -276,41 +286,18 @@
         )
       }}
   when:
+    - deployment_portal_ecs_service_id | default('') is not match('^[0-9]+$')
     - deployment_portal_ecs_service_id_field is defined
       or deployment_portal_ecs_service_id_url is defined
       or deployment_portal_ecs_service_id_redirect is defined
 
-- name: Resolve stable ECS service browser path
+- name: Resolve numeric ECS service browser path
   ansible.builtin.set_fact:
     deployment_portal_ecs_service_base_path: >-
       {{
-        '/cmf/services/' + (deployment_portal_ecs_service_id_override | string | trim)
-        if (
-          deployment_portal_ecs_service_id_override
-          | default('')
-          | string
-          | trim
-          is match('^[0-9]+$')
-        )
-        else (
-          (
-            deployment_portal_ecs_service_url
-            | default('')
-            | regex_replace('^https?://[^/]+', '')
-            | regex_replace('/+$', '')
-          )
-          if (
-            deployment_portal_ecs_service_url
-            | default('')
-            | regex_replace('^https?://[^/]+', '')
-            | regex_replace('/+$', '')
-          ) is match('^/cmf/serviceRedirect/[^/]+$')
-          else (
-            '/cmf/services/' + deployment_portal_ecs_service_id
-            if deployment_portal_ecs_service_id | default('') is match('^[0-9]+$')
-            else ''
-          )
-        )
+        '/cmf/services/' + deployment_portal_ecs_service_id
+        if deployment_portal_ecs_service_id | default('') is match('^[0-9]+$')
+        else ''
       }}
 
 - name: Ensure ECS service ID cache directory exists
@@ -341,7 +328,4 @@
       }}
   when:
     - deployment_portal_cm_ui_base_url | default('') | length > 0
-    - >-
-      deployment_portal_ecs_service_base_path
-      | default('')
-      is match('^/cmf/(services/[0-9]+|serviceRedirect/[^/]+)$')
+    - deployment_portal_ecs_service_base_path | default('') is match('^/cmf/services/[0-9]+$')

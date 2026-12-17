@@ -103,6 +103,15 @@ scrape_configs:
 {% endfor %}
 {% endif %}
 
+{% if monitoring_postgres_exporter_enabled | default(true) | bool %}
+  - job_name: postgres_cm
+    static_configs:
+      - targets:
+          - {{ monitoring_postgres_exporter_container }}:9187
+        labels:
+          database_role: cm_scm
+{% endif %}
+
 {% for target in monitoring_prometheus_extra_targets | default([]) %}
   - job_name: {{ target.job_name }}
     static_configs:

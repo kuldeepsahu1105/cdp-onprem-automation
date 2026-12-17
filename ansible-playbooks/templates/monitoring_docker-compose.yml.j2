@@ -89,6 +89,17 @@ services:
       - monitoring_internal
 {% endif %}
 
+{% if monitoring_postgres_exporter_enabled | default(true) | bool %}
+  postgres_exporter:
+    image: ${MONITORING_POSTGRES_EXPORTER_IMAGE}
+    container_name: ${MONITORING_POSTGRES_EXPORTER_CONTAINER}
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_NAME: ${POSTGRES_EXPORTER_DATA_SOURCE_NAME}
+    networks:
+      - monitoring_internal
+{% endif %}
+
 networks:
   deployment_portal:
     external: true
