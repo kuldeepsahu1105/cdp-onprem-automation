@@ -205,18 +205,25 @@
         )
       }}
 
-- name: Hive canary — inspect Service Monitor logs for HiveConf classloader failure
+- name: Hive canary — inspect the active Service Monitor log for Hive classloader failure
   ansible.builtin.shell: |
     set -o pipefail
-    find \
-      /var/log/cloudera-scm-firehose \
-      /var/run/cloudera-scm-agent/process \
-      -maxdepth 4 -type f \
-      \( -name '*.log' -o -name '*.log.out' -o -name 'stderr.log' \) \
-      -print0 2>/dev/null \
-    | xargs -0r grep -hE \
-        'HiveMetastoreCanary|NoClassDefFoundError: Could not initialize class org\.apache\.hadoop\.hive\.conf\.HiveConf|IllegalAccessError:.*HiveConf' \
-    | tail -n 160
+    servicemonitor_log="$(
+      find /var/log/cloudera-scm-firehose -maxdepth 1 -type f \
+        -name '*SERVICEMONITOR*.log.out' -printf '%T@ %p\n' 2>/dev/null \
+      | sort -nr \
+      | head -n 1 \
+      | cut -d' ' -f2-
+    )"
+    if test -z "${servicemonitor_log}" || test ! -f "${servicemonitor_log}"; then
+      echo "active_service_monitor_log=not_found"
+      exit 0
+    fi
+    echo "active_service_monitor_log=${servicemonitor_log}"
+    tail -n 12000 "${servicemonitor_log}" \
+    | grep -E \
+        'HiveMetastoreCanary|HiveMetaStoreClient|HiveConf|NoClassDefFoundError|ClassNotFoundException|IllegalAccessError|org/apache/hadoop/conf/Configuration' \
+    | tail -n 240
   args:
     executable: /bin/bash
   register: base_cluster_hive_canary_servicemonitor_log
@@ -226,7 +233,7 @@
   delegate_to: "{{ cm_manager_inventory_host }}"
   when: not (base_cluster_hive_canary_healthy_after_cms_restart | bool)
 
-- name: Hive canary — classify Service Monitor HiveConf classloader failure
+- name: Hive canary — classify Service Monitor Hive parent-classloader failure
   ansible.builtin.set_fact:
     base_cluster_hive_canary_classloader_failure: >-
       {{
@@ -241,33 +248,54 @@
           base_cluster_hive_canary_servicemonitor_log.stdout | default('')
           is search('IllegalAccessError:.*HiveConf')
         )
+        or (
+          (
+            base_cluster_hive_canary_servicemonitor_log.stdout | default('')
+            is search('HiveMetaStoreClient')
+          )
+          and (
+            base_cluster_hive_canary_servicemonitor_log.stdout | default('')
+            is search(
+              'NoClassDefFoundError: org/apache/hadoop/conf/Configuration'
+            )
+          )
+        )
       }}
   when: not (base_cluster_hive_canary_healthy_after_cms_restart | bool)
 
-- name: Hive canary — inspect CM daemons package and CDH client class providers
+- name: Hive canary — inspect installed versions and Hive class providers
   ansible.builtin.shell: |
     set -o pipefail
     package_nevra="$(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' cloudera-manager-daemons)"
     echo "package=${package_nevra}"
+    if test -e /opt/cloudera/parcels/CDH; then
+      echo "runtime_parcel=$(basename "$(readlink -f /opt/cloudera/parcels/CDH)")"
+    else
+      echo "runtime_parcel=not_found"
+    fi
     echo "package_verification_begin"
     rpm -V cloudera-manager-daemons || true
     echo "package_verification_end"
     for wanted in \
       org/apache/hadoop/hive/conf/HiveConf.class \
+      org/apache/hadoop/hive/metastore/HiveMetaStoreClient.class \
       org/apache/hadoop/conf/Configuration.class
     do
-      echo "providers=${wanted}"
+      echo "top_level_providers=${wanted}"
+      find /opt/cloudera/cm/lib -maxdepth 1 -type l -name '*.jar' -print0 \
+      | while IFS= read -r -d '' jar_file; do
+          if unzip -Z1 "${jar_file}" 2>/dev/null | grep -Fx "${wanted}" >/dev/null; then
+            echo "${jar_file} -> $(readlink -f "${jar_file}")"
+          fi
+        done
+      echo "cdh7_providers=${wanted}"
       find /opt/cloudera/cm/lib/cdh7 -maxdepth 1 -type f -name '*.jar' -print0 \
       | while IFS= read -r -d '' jar_file; do
-          if unzip -l "${jar_file}" "${wanted}" 2>/dev/null | grep -q "${wanted}"; then
+          if unzip -Z1 "${jar_file}" 2>/dev/null | grep -Fx "${wanted}" >/dev/null; then
             echo "${jar_file}"
           fi
         done
     done
-    if test -f "{{ base_cluster_hive_canary_repair_marker_path }}"; then
-      printf 'repair_marker='
-      cat "{{ base_cluster_hive_canary_repair_marker_path }}"
-    fi
   args:
     executable: /bin/bash
   register: base_cluster_hive_canary_package_diagnostics
@@ -278,7 +306,7 @@
     - not (base_cluster_hive_canary_healthy_after_cms_restart | bool)
     - base_cluster_hive_canary_classloader_failure | default(false) | bool
 
-- name: Hive canary — resolve pinned CM daemons package repair state
+- name: Hive canary — resolve installed CM and Runtime versions
   ansible.builtin.set_fact:
     base_cluster_hive_canary_cm_daemons_nevra: >-
       {{
@@ -288,68 +316,144 @@
         | first
         | default('')
       }}
-    base_cluster_hive_canary_package_already_repaired: >-
+    base_cluster_hive_canary_runtime_parcel: >-
       {{
-        (
-          base_cluster_hive_canary_package_diagnostics.stdout_lines
-          | select('match', '^repair_marker=')
-          | map('regex_replace', '^repair_marker=', '')
-          | first
-          | default('')
-        )
-        == (
-          base_cluster_hive_canary_package_diagnostics.stdout_lines
-          | select('match', '^package=')
-          | map('regex_replace', '^package=', '')
-          | first
-          | default('missing-package')
-        )
+        base_cluster_hive_canary_package_diagnostics.stdout_lines
+        | select('match', '^runtime_parcel=')
+        | map('regex_replace', '^runtime_parcel=', '')
+        | first
+        | default('not_found')
       }}
   when:
     - not (base_cluster_hive_canary_healthy_after_cms_restart | bool)
     - base_cluster_hive_canary_classloader_failure | default(false) | bool
 
-- name: Hive canary — reinstall pinned CM daemons package
+- name: Hive canary — exclude conflicting top-level Hive jars from the parent classloader
   ansible.builtin.shell: |
     set -euo pipefail
-    package_manager="$(command -v dnf || command -v yum)"
-    "${package_manager}" -y reinstall "{{ base_cluster_hive_canary_cm_daemons_nevra }}"
+    suffix="{{ base_cluster_hive_canary_parent_jar_disabled_suffix }}"
+    changed=0
+
+    disable_provider() {
+      local wanted="$1"
+      local provider_found=0
+      local jar_file target disabled disabled_target matching_disabled
+
+      while IFS= read -r -d '' disabled; do
+        unzip -Z1 "${disabled}" 2>/dev/null \
+          | grep -Fx "${wanted}" >/dev/null || continue
+        disabled_target="$(readlink -f "${disabled}")"
+        case "${disabled_target}" in
+          /opt/cloudera/cm/common_jars/*) ;;
+          *)
+            echo "Refusing non-package disabled provider ${disabled} -> ${disabled_target}" >&2
+            exit 1
+            ;;
+        esac
+        provider_found=1
+        echo "existing_disabled_provider=${disabled} -> ${disabled_target}"
+      done < <(
+        find /opt/cloudera/cm/lib -maxdepth 1 -type l \
+          \( -name "*.jar${suffix}" -o -name '*.jar.disabled-*parent' \) \
+          -print0
+      )
+
+      while IFS= read -r -d '' jar_file; do
+        unzip -Z1 "${jar_file}" 2>/dev/null \
+          | grep -Fx "${wanted}" >/dev/null || continue
+        provider_found=1
+        target="$(readlink -f "${jar_file}")"
+        case "${target}" in
+          /opt/cloudera/cm/common_jars/*) ;;
+          *)
+            echo "Refusing non-package Hive provider ${jar_file} -> ${target}" >&2
+            exit 1
+            ;;
+        esac
+
+        matching_disabled=""
+        while IFS= read -r -d '' disabled; do
+          test "$(readlink -f "${disabled}")" = "${target}" || continue
+          matching_disabled="${disabled}"
+          break
+        done < <(
+          find /opt/cloudera/cm/lib -maxdepth 1 -type l \
+            \( -name "*.jar${suffix}" -o -name '*.jar.disabled-*parent' \) \
+            -print0
+        )
+        if test -n "${matching_disabled}"; then
+          rm "${jar_file}"
+          echo "removed_restored_provider=${jar_file} duplicate_of=${matching_disabled}"
+          changed=1
+          continue
+        fi
+
+        disabled="${jar_file}${suffix}"
+        if test -e "${disabled}" || test -L "${disabled}"; then
+          echo "Refusing to overwrite existing disabled provider ${disabled}" >&2
+          exit 1
+        fi
+
+        mv "${jar_file}" "${disabled}"
+        echo "disabled_provider=${jar_file} -> ${target}"
+        changed=1
+      done < <(
+        find /opt/cloudera/cm/lib -maxdepth 1 -type l -name '*.jar' -print0
+      )
+
+      if test "${provider_found}" -eq 0; then
+        echo "Required top-level provider not found for ${wanted}" >&2
+        exit 1
+      fi
+    }
+
+    disable_provider org/apache/hadoop/hive/conf/HiveConf.class
+    disable_provider org/apache/hadoop/hive/metastore/HiveMetaStoreClient.class
+
+    if test "${changed}" -eq 1; then
+      echo "repair_changed=true"
+    else
+      echo "repair_changed=false"
+    fi
   args:
     executable: /bin/bash
-  register: base_cluster_hive_canary_package_reinstall
+  register: base_cluster_hive_canary_parent_jar_repair
   become: true
   delegate_to: "{{ cm_manager_inventory_host }}"
   when:
     - base_cluster_repair_hive_servicemonitor_classpath | default(true) | bool
     - not (base_cluster_hive_canary_healthy_after_cms_restart | bool)
     - base_cluster_hive_canary_classloader_failure | default(false) | bool
-    - not (base_cluster_hive_canary_package_already_repaired | default(false) | bool)
     - base_cluster_hive_canary_cm_daemons_nevra | default('') | length > 0
-  changed_when: true
+  changed_when: "'repair_changed=true' in base_cluster_hive_canary_parent_jar_repair.stdout"
 
-- name: Hive canary — record CM daemons package repair
+- name: Hive canary — record version-aware parent-classloader repair
   ansible.builtin.copy:
     dest: "{{ base_cluster_hive_canary_repair_marker_path }}"
     owner: root
     group: root
     mode: "0600"
-    content: "{{ base_cluster_hive_canary_cm_daemons_nevra }}\n"
+    content: |-
+      cm_daemons={{ base_cluster_hive_canary_cm_daemons_nevra }}
+      runtime_parcel={{ base_cluster_hive_canary_runtime_parcel }}
+      disabled_suffix={{ base_cluster_hive_canary_parent_jar_disabled_suffix }}
+      {{ base_cluster_hive_canary_parent_jar_repair.stdout | default('') }}
   become: true
   delegate_to: "{{ cm_manager_inventory_host }}"
   when:
-    - base_cluster_hive_canary_package_reinstall is defined
-    - base_cluster_hive_canary_package_reinstall is changed
+    - base_cluster_hive_canary_parent_jar_repair is defined
+    - base_cluster_hive_canary_parent_jar_repair is changed
 
-- name: Hive canary — restart CMS after CM client library repair
+- name: Hive canary — restart CMS after parent-classloader repair
   ansible.builtin.include_tasks: "{{ playbook_dir }}/common_tasks/restart_cm_management_service_api.yml"
   vars:
     cm_krb_api_url: "{{ cm_cluster_module_api_url }}"
     cm_api_uri_delegate_to: "{{ cm_cluster_module_delegate_to }}"
   when:
-    - base_cluster_hive_canary_package_reinstall is defined
-    - base_cluster_hive_canary_package_reinstall is changed
+    - base_cluster_hive_canary_parent_jar_repair is defined
+    - base_cluster_hive_canary_parent_jar_repair is changed
 
-- name: Hive canary — wait for health after CM client library repair
+- name: Hive canary — wait for health after parent-classloader repair
   ansible.builtin.uri:
     url: >-
       {{ cm_cluster_module_api_url }}/clusters/{{ cdh_basecluster_name
@@ -398,8 +502,8 @@
       }}
   delegate_to: "{{ cm_cluster_module_delegate_to }}"
   when:
-    - base_cluster_hive_canary_package_reinstall is defined
-    - base_cluster_hive_canary_package_reinstall is changed
+    - base_cluster_hive_canary_parent_jar_repair is defined
+    - base_cluster_hive_canary_parent_jar_repair is changed
 
 - name: Hive canary — require GOOD health
   ansible.builtin.assert:
@@ -443,10 +547,12 @@
       base_cluster_hive_canary_healthy_after_cms_restart | default(false) }}.
       Service Monitor HiveConf classloader failure={{
       base_cluster_hive_canary_classloader_failure | default(false) }}.
-      CM daemons package diagnostics={{
+      Installed-version and class-provider diagnostics={{
       base_cluster_hive_canary_package_diagnostics.stdout | default('not collected') }}.
-      If the pinned package was already reinstalled, install a Cloudera Manager
-      maintenance release/hotfix that matches the active Runtime parcel; do not
-      disable the canary. Then restart Cloudera Management Service and rerun
+      Parent-classloader repair={{
+      base_cluster_hive_canary_parent_jar_repair.stdout | default('not attempted') }}.
+      Restore any disabled provider only for rollback, then install a Cloudera
+      Manager maintenance release/hotfix that matches the active Runtime parcel;
+      do not disable the canary. Restart Cloudera Management Service and rerun
       31_setup_base_cluster.yml.
 

@@ -116,7 +116,7 @@ CM JDBC and Reports Manager probes still use `postgres_host_fqdn` regardless of 
 
   Combine multiple overrides space-separated: `ANSIBLE_EXTRA_VARS='ansible_ssh_reachability_skip=true ansible_control_reachability=private'`.
 
-### Hive Metastore canary and Service Monitor `HiveConf`
+### Hive Metastore canary parent/child classloader conflict
 
 Playbook `31_setup_base_cluster.yml` now waits for
 `HIVEMETASTORE_CANARY_HEALTH=GOOD`; an HMS process that is merely running does
@@ -124,31 +124,79 @@ not pass. When the canary remains non-GOOD after its startup grace period,
 automation first restarts Cloudera Management Service so Service Monitor reloads
 the Hive client configuration changed during HMS/Iceberg reconciliation. Set
 `base_cluster_restart_cms_for_hive_canary: false` only when an operator will
-manage that restart separately. If the canary still fails and Service Monitor
-logs contain `IllegalAccessError` while loading
-`HiveConf`, followed by `NoClassDefFoundError: Could not initialize class
-org.apache.hadoop.hive.conf.HiveConf`, the failure is in the CM Service Monitor
-CDH client classloader, not in the HMS process or metastore database.
+manage that restart separately.
 
-Automation collects the CM package verification and the jars providing
-`HiveConf.class` and Hadoop `Configuration.class`, reinstalls the exact installed
-`cloudera-manager-daemons` NEVRA once, restarts CMS, and waits again. If the
-same package still fails, install the matching Cloudera Manager maintenance
-release or Cloudera hotfix; do not disable the canary.
+#### Affected deployment and root cause
 
-Manual recovery:
+This issue was reproduced with:
 
-1. On the CM server, record `rpm -q cloudera-manager-daemons`, then reinstall
-   that exact NEVRA with `dnf reinstall` (or `yum reinstall`).
-2. In Cloudera Manager, open **Clusters > Cloudera Management Service** and run
-   **Actions > Restart**.
-3. Wait through the Service Monitor startup grace period, then confirm the HMS
-   role reports **Hive Metastore Canary: Good**.
+- Cloudera Manager package version `7.13.4.0-85463537.el9`
+- Runtime `7.3.4.1-1`, active parcel
+  `CDH-7.3.4-1.cdh7.3.4.p1.85851699`
+- CM top-level Hive compatibility jars at internal version
+  `3.1.3000.7.3.4.0-100`
+- OpenJDK 17
 
-Restarting only Hive Metastore from the UI does not reload Service Monitor's
-Hive client configuration or classes. A CMS restart is the first recovery for
-stale client configuration; package reinstall remains reserved for the exact
-classloader failure signature.
+`/opt/cloudera/cm/lib/*` is the parent application classpath shared by CMS
+roles. The same CM installation also creates a `CDHUrlClassLoader` over
+`/opt/cloudera/cm/lib/cdh7` for the version-matched Runtime client. Package-owned
+top-level links for `hive-common` and `hive-standalone-metastore` caused
+parent-first loading to split Hive and Hadoop classes between those two
+classloaders. Java 17 first rejected the split `HiveConf` nest with
+`IllegalAccessError`; after only `hive-common` was excluded,
+`HiveMetaStoreClient` still loaded from the parent and failed with:
+
+```text
+NoClassDefFoundError: org/apache/hadoop/conf/Configuration
+Caused by: ClassNotFoundException: org.apache.hadoop.conf.Configuration
+```
+
+The HMS process and metastore database were healthy. Adding Hadoop jars to
+`/opt/cloudera/cm/lib` or `MGMT_AUX_PATH` is not a fix: Service Monitor and
+Reports Manager reject Hadoop jars on their launch classpaths.
+
+#### Automated recovery
+
+The recovery is not limited to those version strings. It discovers the
+installed CM NEVRA, active Runtime parcel, and package-owned top-level symlinks
+that actually provide `HiveConf.class` and `HiveMetaStoreClient.class`. It
+renames only those links so they no longer end in `.jar`, leaves
+`/opt/cloudera/cm/lib/cdh7` untouched, restarts CMS only when a link changes,
+and requires a fresh `HIVEMETASTORE_CANARY_HEALTH=GOOD` result. Reruns recognize
+both the automation suffix and the manual suffixes below; if package
+reinstallation restores an active duplicate link, automation removes that
+duplicate while preserving the disabled rollback link.
+
+#### Manual recovery used for this deployment
+
+On the CM server:
+
+```bash
+HIVE_PARENT=/opt/cloudera/cm/lib/hive-common-3.1.3000.7.3.4.0-100.jar
+mv "$HIVE_PARENT" "${HIVE_PARENT}.disabled-hiveconf-parent"
+
+HIVE_METASTORE_PARENT=/opt/cloudera/cm/lib/hive-standalone-metastore-3.1.3000.7.3.4.0-100.jar
+mv "$HIVE_METASTORE_PARENT" \
+  "${HIVE_METASTORE_PARENT}.disabled-hivemetastore-parent"
+```
+
+Restart **Service Monitor** from **Clusters > Cloudera Management Service**,
+wait for a new canary timestamp, and require **Hive Metastore Canary: Good**.
+Also confirm Host Monitor and Reports Manager remain running.
+
+Rollback:
+
+```bash
+HIVE_PARENT=/opt/cloudera/cm/lib/hive-common-3.1.3000.7.3.4.0-100.jar
+mv "${HIVE_PARENT}.disabled-hiveconf-parent" "$HIVE_PARENT"
+
+HIVE_METASTORE_PARENT=/opt/cloudera/cm/lib/hive-standalone-metastore-3.1.3000.7.3.4.0-100.jar
+mv "${HIVE_METASTORE_PARENT}.disabled-hivemetastore-parent" \
+  "$HIVE_METASTORE_PARENT"
+```
+
+Restarting only Hive Metastore does not reload Service Monitor's client
+classes. Do not disable the canary.
 
 ### Iceberg REST catalog stops traffic when metering is absent
 

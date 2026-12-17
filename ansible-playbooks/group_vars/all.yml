@@ -1049,16 +1049,17 @@ cm_cms_servicemonitor_port_config_names:
   - firehose_listen_port
   - listen_port
 cm_cms_smon_listen_wait_timeout_seconds: 120
-# Hive Metastore canary must become GOOD after base-cluster convergence. When
-# Service Monitor hits the known HiveConf split-classloader failure, reinstall
-# the pinned CM daemons package once and restart CMS before failing with
-# package/class-provider diagnostics.
+# Hive Metastore canary must become GOOD after base-cluster convergence. For
+# the known Java 17 parent/child split, exclude only package-owned top-level
+# Hive compatibility links so the version-matched cdh7 child loader owns Hive
+# and Hadoop classes together. Restart CMS only when those links change.
 base_cluster_verify_hive_metastore_canary: true
 base_cluster_restart_cms_for_hive_canary: true
 base_cluster_repair_hive_servicemonitor_classpath: true
 base_cluster_hive_canary_wait_retries: 18
 base_cluster_hive_canary_wait_delay: 20
 base_cluster_hive_canary_repair_marker_path: /var/lib/cloudera-scm-agent/.ansible-hive-canary-classpath-repair
+base_cluster_hive_canary_parent_jar_disabled_suffix: .disabled-ansible-hive-canary-parent
 
 # CM agents — server_host / use_tls reconcile (24_start_cm, reconcile_cm_agents.yml, 27 after Auto-TLS)
 # When false, 27 still runs mandatory_restart_cm_agent_after_autotls.yml after generateCmca / CM restart.

@@ -113,11 +113,19 @@ assert base_tasks.index(
 assert canary_tasks.index(
     "restart CMS to reload Service Monitor Hive client configuration"
 ) < canary_tasks.index(
-    "inspect Service Monitor logs for HiveConf classloader failure"
+    "inspect the active Service Monitor log for Hive classloader failure"
 )
 assert "NoClassDefFoundError: Could not initialize class" in canary_tasks
 assert "cloudera-manager-daemons" in canary_tasks
-assert '"${package_manager}" -y reinstall' in canary_tasks
+assert "HiveMetaStoreClient.class" in canary_tasks
+assert "NoClassDefFoundError: org/apache/hadoop/conf/Configuration" in canary_tasks
+assert "/opt/cloudera/cm/common_jars/*" in canary_tasks
+assert "base_cluster_hive_canary_parent_jar_disabled_suffix" in canary_tasks
+assert "*.jar.disabled-*parent" in canary_tasks
+assert "existing_disabled_provider=" in canary_tasks
+assert "removed_restored_provider=" in canary_tasks
+assert "repair_changed=true" in canary_tasks
+assert "reinstall" not in canary_tasks
 assert "restart_cm_management_service_api.yml" in canary_tasks
 assert "disable the canary" in canary_tasks
 assert "[200, 301, 303, 401, 403]" not in set_api_url_tasks
