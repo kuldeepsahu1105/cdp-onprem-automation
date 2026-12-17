@@ -29,5 +29,8 @@
   ansible.builtin.meta: end_play
   when: not (deployment_portal_caddy_effective | default(false) | bool)
 
+- name: Detect existing monitoring routes before rebuilding portal content
+  ansible.builtin.import_tasks: detect_deployment_portal_monitoring.yml
+
 - name: Build deployment portal context from inventory
   ansible.builtin.import_tasks: build_deployment_portal_facts.yml

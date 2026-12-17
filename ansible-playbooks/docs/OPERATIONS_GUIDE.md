@@ -286,6 +286,12 @@ ansible-playbook -i inventory.ini 32_setup_monitoring_stack.yml
 
 The explicit stable pins audited on **2026-12-17** are Caddy **2.11.9**, portal auth Python **3.15**, Docker Compose **5.8.1**, pgAdmin **9.20.0**, Prometheus **3.17.0**, Grafana **13.4.0**, Alertmanager **0.35.1**, cAdvisor **0.61.1**, blackbox exporter **0.30.0**, node exporter **1.13.1**, and process exporter **0.8.7**. FreeIPA server and client packages use repository-latest packages for the supported OS release rather than an unsafe cross-distribution upstream build.
 
+A **PORTAL-only rerun** detects an already-running Grafana container or an
+existing monitoring Compose file before rebuilding the index. It preserves
+Grafana, Prometheus, Alertmanager, and cAdvisor quick-open tiles without
+starting, stopping, or upgrading the monitoring stack; playbook **32** remains
+the only owner of monitoring deployment.
+
 **Caddy still on legacy :8088 in `docker ps`:** compose binds `0.0.0.0:${DEPLOYMENT_PORTAL_HTTP_PORT}` (repo default **81** in `.env` via `deployment_portal_http_port`). An ops host that was provisioned earlier keeps the old publish until compose is re-rendered and Caddy is recreated — `docker compose up -d` alone does not remapping ports. Fix: re-run Jenkins **PORTAL** (play 10/35 re-templates compose/`.env` and `--force-recreate caddy` when the files change) or on **ipaserver**: `cd /opt/cldr-deployment-portal && docker compose up -d --force-recreate caddy`. Confirm with `curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:81/`.
 
 **Monitoring host ports:** Grafana (**`monitoring_grafana_host_port`**, default **3000**), Prometheus (**9090**), Alertmanager (**9093**), cAdvisor (**8089**), and blackbox_exporter (**`monitoring_blackbox_exporter_host_port`**, default **19115**) publish on the ops host (`0.0.0.0:PORT` in `docker ps`) for direct browser and Tier **B** access. Caddy on **`deployment_portal_http_port`** (default **81**) also serves path routes (`/grafana/`, `/prometheus/`, `/alertmanager/`, `/cadvisor/`). Optional vhosts are disabled by default and use `classic_nipio` when explicitly enabled. After changing ports, re-run Jenkins **MONITORING** (play **32**) or `docker compose -f {{ monitoring_config_dir | default('/opt/cldr-monitoring') }}/docker-compose.yml up -d --force-recreate`.

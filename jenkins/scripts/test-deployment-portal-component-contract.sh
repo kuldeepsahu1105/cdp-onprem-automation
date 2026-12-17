@@ -56,6 +56,10 @@ portal_gate = (
     root
     / "ansible-playbooks/roles/deployment_portal/tasks/resolve_deployment_portal_caddy_enabled.yml"
 ).read_text()
+setup_controller = (
+    root
+    / "ansible-playbooks/roles/deployment_portal/tasks/setup_controller.yml"
+).read_text()
 group_vars = (root / "ansible-playbooks/group_vars/all.yml").read_text()
 compose = (
     portal_templates / "deployment_portal_docker-compose.yml.j2"
@@ -92,6 +96,10 @@ assert sum(
     for playbook in (root / "ansible-playbooks").glob("[0-9][0-9]_*.yml")
 ) == 1
 assert "deployment_portal_manage_monitoring_stack: false" in portal_playbook
+assert "detect_deployment_portal_monitoring.yml" in setup_controller
+assert setup_controller.index("detect_deployment_portal_monitoring.yml") < setup_controller.index(
+    "build_deployment_portal_facts.yml"
+)
 assert "detect_deployment_portal_monitoring" not in portal_sync
 assert "Sync monitoring stack configuration" not in portal_sync
 assert "verify_deployment_portal_monitoring.yml" not in portal_sync

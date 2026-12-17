@@ -1073,7 +1073,7 @@
         {% if ls.cm_api_available | default(false) %}
         Service health, host heartbeats, and parcels are captured from the Cloudera Manager API during <code>35_refresh_deployment_portal.yml</code> (not live in the browser).
         {% else %}
-        Cloudera Manager API snapshot unavailable from Ansible — counts fall back to inventory. Re-run portal refresh after CM is up.
+        Portal refresh does not query the Cloudera Manager API — these counts are inventory-only. Use Cloudera Manager or Grafana for live service health.
         {% endif %}
         {% if mon_on and ls_poll_prom | length > 0 %}
         Prometheus target count refreshes every 60s on the ops-host portal URL (same origin, path <code>/prometheus</code>).
