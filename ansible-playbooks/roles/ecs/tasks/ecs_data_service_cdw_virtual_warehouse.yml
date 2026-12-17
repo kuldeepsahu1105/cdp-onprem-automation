@@ -472,12 +472,13 @@
                     )
             return ""
 
-        common_matches = value(config.get("commonConfigs", {})) == desired
         applications = config.get("applicationConfigs", {})
         apps_match = all(
             value(applications.get(name, {})) == desired
             for name in required_apps
         )
+        common_matches = value(config.get("commonConfigs", {})) == desired
+        converged = apps_match if required_apps else common_matches
         print(json.dumps({
             "applications": {
                 name: value(applications.get(name, {}))
@@ -485,7 +486,7 @@
             },
             "common": value(config.get("commonConfigs", {})),
         }, sort_keys=True))
-        raise SystemExit(0 if common_matches and apps_match else 3)
+        raise SystemExit(0 if converged else 3)
       - "{{ ecs_cdw_vw_krb5ccname }}"
       - >-
         {{

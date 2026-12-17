@@ -373,14 +373,22 @@ vw_check = subprocess.run(
         "FILE:/tmp/krb5cc_cdw",
         json.dumps(required_hive_apps),
     ],
-    input=json.dumps({"config": vw_merged_config}),
+    input=json.dumps(
+        {
+            "config": {
+                **vw_merged_config,
+                "commonConfigs": {"configBlocks": []},
+            }
+        }
+    ),
     text=True,
     capture_output=True,
     check=False,
 )
 require(
     vw_check.returncode == 0,
-    "VW FILE-cache convergence check must accept the merged configuration",
+    "Hive FILE-cache convergence must use required application settings when "
+    "the private API omits common configuration",
 )
 
 for command in (
