@@ -3492,10 +3492,6 @@
   delegate_to: "{{ cm_manager_inventory_host }}"
   when: cm_agent_java_home_config.changed | default(false) | bool
 
-- name: Reconcile Service Monitor Hadoop parent classpath
-  ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/ensure_cm_servicemonitor_hadoop_parent_jar.yml"
-  delegate_to: "{{ cm_manager_inventory_host }}"
-
 - name: Reconcile CMS Auto-TLS client identity for service monitoring
   ansible.builtin.include_tasks: "{{ playbook_dir }}/common_tasks/configure_cm_cms_autotls_trust.yml"
   vars:
@@ -3535,10 +3531,6 @@
           or (
             cm_agent_java_home_config is defined
             and cm_agent_java_home_config is changed
-          )
-          or (
-            cm_servicemonitor_hadoop_parent_jar is defined
-            and cm_servicemonitor_hadoop_parent_jar is changed
           )
           or (
             base_cluster_pre_start_kerberos_configure_command is defined

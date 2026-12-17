@@ -12,9 +12,8 @@ SET_API_URL_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/set_cm_a
 SELECT_API_HOST_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/select_cm_api_probe_host.yml"
 WAIT_API_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/wait_for_cm_api.yml"
 AGENT_JAVA_TASKS="$REPO_ROOT/ansible-playbooks/common_tasks/configure_cm_agent_java_home.yml"
-HADOOP_PARENT_TASKS="$REPO_ROOT/ansible-playbooks/common_tasks/ensure_cm_servicemonitor_hadoop_parent_jar.yml"
 
-python3 - "$TASKS" "$BASE_TASKS" "$CMS_TASKS" "$POST_AUTOTLS_TASKS" "$HEALTH_TASKS" "$CANARY_TASKS" "$SET_API_URL_TASKS" "$SELECT_API_HOST_TASKS" "$WAIT_API_TASKS" "$AGENT_JAVA_TASKS" "$HADOOP_PARENT_TASKS" <<'PY'
+python3 - "$TASKS" "$BASE_TASKS" "$CMS_TASKS" "$POST_AUTOTLS_TASKS" "$HEALTH_TASKS" "$CANARY_TASKS" "$SET_API_URL_TASKS" "$SELECT_API_HOST_TASKS" "$WAIT_API_TASKS" "$AGENT_JAVA_TASKS" <<'PY'
 from pathlib import Path
 import sys
 
@@ -28,7 +27,6 @@ set_api_url_tasks = Path(sys.argv[7]).read_text()
 select_api_host_tasks = Path(sys.argv[8]).read_text()
 wait_api_tasks = Path(sys.argv[9]).read_text()
 agent_java_tasks = Path(sys.argv[10]).read_text()
-hadoop_parent_tasks = Path(sys.argv[11]).read_text()
 
 drift_start = tasks.index("- name: CMS — detect drift in MGMT TLS client truststore settings")
 drift_end = tasks.index("- name: CMS — detect obsolete service-level client keystore safety valve", drift_start)
@@ -143,20 +141,12 @@ assert "base_cluster_cluster_autotls_applied_this_run" in restart
 assert "cms_service_truststore_put is changed" in restart
 assert "cms_servicemonitor_tls_put is changed" in restart
 assert "cm_agent_java_home_config is changed" in restart
-assert "cm_servicemonitor_hadoop_parent_jar is changed" in restart
 
 assert "/etc/default/cloudera-scm-agent" in agent_java_tasks
 assert "export JAVA_HOME=" in agent_java_tasks
 assert "java_version" in agent_java_tasks
 assert base_tasks.index(
     "- name: Pin configured Java runtime for Service Monitor"
-) < base_tasks.index(
-    "- name: Reconcile CMS Auto-TLS client identity for service monitoring"
-)
-assert "hadoop-common-*.jar" in hadoop_parent_tasks
-assert "/opt/cloudera/cm/lib/hadoop-common-cdh7.jar" in hadoop_parent_tasks
-assert base_tasks.index(
-    "- name: Reconcile Service Monitor Hadoop parent classpath"
 ) < base_tasks.index(
     "- name: Reconcile CMS Auto-TLS client identity for service monitoring"
 )

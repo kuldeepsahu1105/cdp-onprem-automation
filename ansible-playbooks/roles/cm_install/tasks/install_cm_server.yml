@@ -16,9 +16,6 @@
     cm_package_list: "{{ cldr_mngr_packages.server }}"
     cm_package_task_subject: Cloudera Manager Server
 
-- name: Expose Hadoop Configuration to Service Monitor parent classloader
-  ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/ensure_cm_servicemonitor_hadoop_parent_jar.yml"
-
 - name: Create PostgreSQL SSL directory
   ansible.builtin.file:
     path: "{{ cm_db_ssl_crt_dir }}"
