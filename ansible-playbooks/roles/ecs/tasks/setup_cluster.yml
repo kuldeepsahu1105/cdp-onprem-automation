@@ -175,44 +175,78 @@
     - identity_provider_effective == 'freeipa'
     - groups.get('ipaserver', []) | length > 0
 
-- name: Read ECS master resolver configuration
-  ansible.builtin.command: cat /etc/resolv.conf
-  register: ecs_master_resolv_conf
-  changed_when: false
-  delegate_to: "{{ groups[ecs_cluster_master_group][0] }}"
+- name: Build ECS DNS preflight host list
+  ansible.builtin.set_fact:
+    ecs_dns_preflight_hosts: >-
+      {{
+        (
+          groups[ecs_cluster_master_group]
+          + groups[ecs_cluster_worker_group]
+        )
+        | unique
+        | list
+      }}
 
-- name: Resolve ECS console DNS from the ECS master
+- name: Read ECS node resolver configurations
+  ansible.builtin.command: cat /etc/resolv.conf
+  register: ecs_node_resolv_conf
+  changed_when: false
+  delegate_to: "{{ item }}"
+  connection: ssh
+  loop: "{{ ecs_dns_preflight_hosts }}"
+  loop_control:
+    label: "{{ item }}"
+
+- name: Resolve ECS console DNS from every ECS node before First Run
   ansible.builtin.command:
     argv:
       - getent
       - ahostsv4
       - "{{ ecs_console_host_prefix }}.{{ ecs_app_domain }}"
-  register: ecs_console_dns_from_master
+  register: ecs_console_dns_from_nodes
   changed_when: false
   failed_when: false
-  delegate_to: "{{ groups[ecs_cluster_master_group][0] }}"
+  delegate_to: "{{ item }}"
+  connection: ssh
+  loop: "{{ ecs_dns_preflight_hosts }}"
+  loop_control:
+    label: "{{ item }}"
   retries: "{{ ecs_console_dns_wait_retries | default(24) }}"
   delay: "{{ ecs_console_dns_wait_delay | default(5) }}"
   until:
-    - ecs_console_dns_from_master.rc | int == 0
-    - ecs_master_ip in ecs_console_dns_from_master.stdout
+    - ecs_console_dns_from_nodes.rc | int == 0
+    - ecs_master_ip in ecs_console_dns_from_nodes.stdout
 
-- name: Require ECS console DNS to use the master private IP
+- name: Require every ECS node to resolve the console to the master private IP
   ansible.builtin.assert:
     that:
-      - ecs_master_ip in ecs_console_dns_from_master.stdout
+      - item.rc | int == 0
+      - ecs_master_ip in item.stdout
     fail_msg: >-
       {{ ecs_console_host_prefix }}.{{ ecs_app_domain }} resolves from the
-      ECS master as {{ ecs_console_dns_from_master.stdout_lines | default([])
-      | join(', ') }}, but First Run requires private IP {{ ecs_master_ip }}.
-      ECS master /etc/resolv.conf:
-      {{ ecs_master_resolv_conf.stdout_lines | default([]) | join('; ') }}.
+      ECS node {{ item.item }} as {{ item.stdout_lines | default([])
+      | join(', ') }}, but First Run may schedule its create-environment CLI
+      pod on any ECS node and requires private IP {{ ecs_master_ip }}.
+      Node /etc/resolv.conf:
+      {{
+        (
+          ecs_node_resolv_conf.results
+          | selectattr('item', 'equalto', item.item)
+          | map(attribute='stdout_lines')
+          | first
+          | default([])
+        )
+        | join('; ')
+      }}.
       {% if identity_provider_effective == 'freeipa' %}
       Direct FreeIPA response:
       {{ ecs_console_dns_from_ipa.stdout_lines | default([]) | join(', ') }}.
       {% endif %}
       Re-run playbook 13 to repair managed resolvers and playbook 19 to
       reconcile wildcard DNS before installing the control plane.
+  loop: "{{ ecs_console_dns_from_nodes.results }}"
+  loop_control:
+    label: "{{ item.item }}"
 
 - name: Print ECS cluster targets
   ansible.builtin.debug:

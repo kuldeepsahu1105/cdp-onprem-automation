@@ -14,7 +14,8 @@ group_vars = yaml.safe_load(
     (root / "ansible-playbooks/group_vars/all.yml").read_text()
 )
 assert group_vars["ecs_coredns_extended_verification_enabled"] is False
-setup = yaml.safe_load((role_tasks / "setup_cluster.yml").read_text())
+setup_text = (role_tasks / "setup_cluster.yml").read_text()
+setup = yaml.safe_load(setup_text)
 setup_by_name = {task.get("name"): task for task in setup}
 phased = (
     role_tasks / "ecs_phased_cluster_install.yml"
@@ -28,6 +29,22 @@ assert playbook.index("common_tasks/configure_resolv_conf.yml") < playbook.index
 )
 assert "ecs_reconcile_coredns.yml" in phased
 assert "ecs_coredns_first_run_bootstrap: true" in phased
+dns_preflight = setup_by_name[
+    "Resolve ECS console DNS from every ECS node before First Run"
+]
+assert dns_preflight["loop"] == "{{ ecs_dns_preflight_hosts }}"
+assert dns_preflight["delegate_to"] == "{{ item }}"
+assert dns_preflight["connection"] == "ssh"
+dns_gate = setup_by_name[
+    "Require every ECS node to resolve the console to the master private IP"
+]
+assert dns_gate["loop"] == "{{ ecs_console_dns_from_nodes.results }}"
+assert "create-environment CLI" in dns_gate["ansible.builtin.assert"]["fail_msg"]
+assert setup_text.index(
+    "Resolve ECS console DNS from every ECS node before First Run"
+) < setup_text.index(
+    "Phased ECS cluster install (reference-aligned)"
+)
 assert phased.index("ecs_install_control_plane.yml") < phased.index(
     "ecs_reconcile_coredns.yml"
 ) < phased.index(
