@@ -4,6 +4,14 @@ Copy-ready commands for AWS and existing bare-metal nodes. See
 [CONFIGURATION.md](CONFIGURATION.md) for variables and
 [OPERATIONS_GUIDE.md](OPERATIONS_GUIDE.md) for detailed troubleshooting.
 
+## Table of contents
+
+- [Before starting](#before-starting)
+- [AWS deployment](#aws-deployment)
+- [Bare-metal deployment](#bare-metal-deployment)
+- [Verify](#verify)
+- [Re-run a failed step](#re-run-a-failed-step)
+
 ## Before starting
 
 Provide:

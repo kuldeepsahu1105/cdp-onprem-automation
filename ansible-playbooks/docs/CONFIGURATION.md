@@ -5,6 +5,20 @@ This guide documents every operator-facing setting in
 override. Keep deployment choices in `config.yml`; keep passwords in Vault,
 Jenkins password parameters, or another protected extra-vars source.
 
+## Table of contents
+
+- [Precedence](#precedence)
+- [Operator editing checklist](#operator-editing-checklist)
+- [Required choices by deployment type](#required-choices-by-deployment-type)
+- [Active Directory credentials](#active-directory-credentials)
+- [Environment and identity](#1-environment-and-identity)
+- [Product versions and repositories](#2-product-versions-and-repositories)
+- [Base cluster](#3-base-cluster)
+- [Cloudera Manager security integrations](#4-cloudera-manager-security-integrations)
+- [ECS and Data Services](#5-ecs-and-data-services)
+- [Deployment portal and monitoring](#6-deployment-portal-and-monitoring)
+- [Example profiles](#example-profiles)
+
 ## Precedence
 
 Values are resolved from lowest to highest priority:

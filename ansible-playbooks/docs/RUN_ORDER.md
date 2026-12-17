@@ -1,8 +1,18 @@
 # Playbook run order
 
-Numbered playbooks **10–35** follow **deployment work order** (same sequence as `pvc_setup.sh` and Jenkins). Each number is unique — no two playbooks share a numeric prefix; router playbooks import sub-playbooks with higher numbers in the same phase (for example `11_identity_setup.yml` imports `12`–`19`). Playbooks with no fixed position of their own (always-imported libraries, optional/manual troubleshooting helpers) are **unnumbered**: `ensure_collections.yml`, `detect_identity.yml`, `ipa_deep_recovery.yml`, `reconcile_cm_agents.yml` — see [Migration: renumbering duplicate prefixes](#migration-renumbering-duplicate-prefixes-2026-09) below.
+Numbered playbooks **10–35** follow **deployment work order** (same sequence as `pvc_setup.sh` and Jenkins). Most sequence numbers have one entry point; **34** intentionally groups the two ECS follow-up actions (post-install and Data Services), while **35** groups portal access sync and full portal refresh. Router playbooks import sub-playbooks with higher numbers in the same phase (for example `11_identity_setup.yml` imports `12`–`19`). Playbooks with no fixed position of their own (always-imported libraries, optional/manual troubleshooting helpers) are **unnumbered**: `ensure_collections.yml`, `detect_identity.yml`, `ipa_deep_recovery.yml`, `reconcile_cm_agents.yml`.
 
 Always follow **`pvc_setup.sh`** / **Jenkins** stage order for production runs.
+
+## Table of contents
+
+- [Jenkins and pvc_setup sequence](#jenkins--pvc_setupsh-sequence)
+- [Mandatory vs optional phases](#mandatory-vs-optional-phases)
+- [Avoiding duplicate work](#avoiding-duplicate-work-within-a-run)
+- [Sequential index](#sequential-index-1035)
+- [Prerequisites and helpers](#prerequisites-0109-and-helpers)
+- [Migration notes](#migration-renumbering-duplicate-prefixes-2026-09)
+- [Old to new filename map](#old--new-filename-map)
 
 ## Jenkins / `pvc_setup.sh` sequence
 
@@ -28,6 +38,27 @@ Always follow **`pvc_setup.sh`** / **Jenkins** stage order for production runs.
 **Full local flow:** `DEPLOY_PHASE=all ./pvc_setup.sh` = phases 1 → portal (`10`) → identity → CM → cm_tls → CDH → monitoring (if enabled) → ECS.
 
 **Portal refresh:** Bootstrap (`10`) runs only on `DEPLOY_PHASE=portal` (Jenkins **PORTAL**). A deliberate `DEPLOY_PHASE=6` / `portal_refresh` still runs the full `35_refresh_deployment_portal.yml`. Non-portal phases update portal credentials/routes only when the Jenkins **PORTAL** stage is explicitly selected in the same lifecycle or `DEPLOYMENT_PORTAL_REFRESH=true`; selecting ECS phases alone never invokes portal or monitoring work.
+
+```mermaid
+flowchart LR
+  V[VALIDATE] --> T[TERRAFORM]
+  T --> P[PREREQS 00-09]
+  P --> Portal[PORTAL 10]
+  Portal --> I[IDENTITY 11-19]
+  I --> CM[CM_INSTALL 20-26]
+  CM --> Sec[CM_TLS_KRB_LDAP 27-30]
+  Sec --> CDH[CDH_INSTALL 31]
+  CDH --> Mon[MONITORING 32]
+  Mon --> ECS[ECS_INSTALL 33]
+  ECS --> Post[ECS_POST_INSTALL_TASKS 34]
+  Post --> Data[ECS_DATA_SERVICES 34]
+  Portal -. idempotent rerun .-> Refresh[PORTAL REFRESH 35]
+  ECS -. access sync .-> Refresh
+```
+
+Select only the stages needed for a rerun. Jenkins preserves saved parameter
+values, but ECS Data Services toggles are ignored unless
+`ECS_DATA_SERVICES` is selected.
 
 ## Mandatory vs optional phases
 

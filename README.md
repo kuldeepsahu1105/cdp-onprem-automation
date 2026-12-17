@@ -6,6 +6,50 @@ Supports **RHEL/Rocky/Alma** and **Ubuntu 22.04/24.04**, with **FreeIPA** or **A
 
 **Cluster DNS domain:** greenfield FreeIPA defaults use **`cldr.internal.arpa`** (private zone under the IANA `.arpa` infrastructure TLD). Validation allows `*.internal.arpa`, `*.local.arpa`, and `*.home.arpa` (RFC 8375) while blocking bare `.local` / `.internal` suffixes. Ozone acceptance of `*.internal.arpa` is not confirmed — see [OPERATIONS_GUIDE.md](ansible-playbooks/docs/OPERATIONS_GUIDE.md). Override via `ipaserver_domain` in `config.yml` or Jenkins `ANSIBLE_GROUP_VARS_YAML`; brownfield opt-out: `cluster_domain_skip_ozone_hostname_validation`.
 
+## Table of contents
+
+- [Architecture at a glance](#architecture-at-a-glance)
+- [Quick start (AWS)](#quick-start-aws)
+- [Capacity planning and live ECS report](#capacity-planning-and-live-ecs-report)
+- [Infrastructure cost reporting](#infrastructure-cost-reporting)
+- [Configuration files](#configuration-files)
+- [CDH base cluster deployment](#cdh-base-cluster-deployment)
+- [Deployment portal and monitoring](#deployment-portal-caddy-index--pgadmin)
+- [ECS Data Services deployment](#ecs-data-services-deployment)
+- [Documentation map](#documentation)
+- [Default versions](#default-versions)
+- [Repository layout](#repository-layout)
+- [Ansible phases](#ansible-phases-summary)
+- [Jenkins CI/CD](#jenkins-cicd)
+- [Troubleshooting](#troubleshooting--ui--dry-run-not-showing)
+
+## Architecture at a glance
+
+```mermaid
+flowchart LR
+  Operator[Operator] --> Entry[Jenkins or local wrappers]
+  Entry --> TF[Terraform]
+  TF --> Inventory[inventory.ini + SSH keys]
+  Entry --> Ansible[Ansible phase orchestration]
+  Inventory --> Ansible
+
+  Ansible --> Identity[FreeIPA or Active Directory]
+  Ansible --> CM[PostgreSQL + Cloudera Manager]
+  CM --> Base[CDP Base cluster]
+  Base --> ECS[Private Cloud ECS]
+  ECS --> DS[CDW / CDE / CAI / Model Registry]
+
+  Ansible --> Ops[Deployment portal + monitoring]
+  Ops --> Portal[Caddy portal / pgAdmin]
+  Ops --> Metrics[Prometheus / Grafana / Alertmanager / exporters]
+  Metrics --> Hosts[All inventory hosts]
+  Metrics --> ECS
+```
+
+Terraform owns infrastructure and inventory. Ansible owns product deployment
+and reconciliation. Jenkins and the shell wrappers orchestrate those same
+standalone entry points; playbooks do not depend on Jenkins-only paths.
+
 ## Quick start (AWS)
 
 ```bash
@@ -186,9 +230,9 @@ ansible-playbook -i inventory.ini 31_setup_base_cluster.yml \
 |---------|-------------|
 | **Caddy deployment index** | `81` on ops host **public IP** (Jenkins / browser); use **private IP** only from same VPC |
 | **pgAdmin** | `5050` (connects to CM PostgreSQL on `cldr-mngr`) |
-| **Grafana** | host **`3000`** (`monitoring_grafana_host_port`); also Caddy `81/grafana/` or lab vhost |
-| **Prometheus** | host **`9090`**; also Caddy path or vhost |
-| **Alertmanager** | host **`9093`**; also Caddy path or vhost |
+| **Grafana** | host **`3000/grafana/`** (`monitoring_grafana_host_port`); also Caddy `81/grafana/` or lab vhost |
+| **Prometheus** | host **`9090/prometheus/`**; also Caddy path or vhost |
+| **Alertmanager** | host **`9093/alertmanager/`**; also Caddy path or vhost |
 | **cAdvisor** | `8089` |
 
 Current explicit stable pins (audited **2026-12-17**) are Caddy **2.11.9**, pgAdmin **9.20.0**, Prometheus **3.17.0**, Grafana **13.4.0**, Alertmanager **0.35.1**, cAdvisor **0.61.1**, blackbox exporter **0.30.0**, node exporter **1.13.1**, and process exporter **0.8.7**. FreeIPA server and client packages use the newest versions available from the configured supported OS repositories.
@@ -202,8 +246,9 @@ ops host IP with direct ports or Caddy paths:
 
 `http://<ops-ip>:81/` → deployment portal index
 `http://<ops-ip>:5050/` → pgAdmin
-`http://<ops-ip>:3000/` or `http://<ops-ip>:81/grafana/` → Grafana
-`http://<ops-ip>:9090/` or `http://<ops-ip>:81/prometheus/` → Prometheus
+`http://<ops-ip>:3000/grafana/` or `http://<ops-ip>:81/grafana/` → Grafana
+`http://<ops-ip>:9090/prometheus/` or `http://<ops-ip>:81/prometheus/` → Prometheus
+`http://<ops-ip>:9093/alertmanager/` or `http://<ops-ip>:81/alertmanager/` → Alertmanager
 
 Cloudera Manager and ECS console use **direct** URLs on `cldr-mngr` (`:7180`/`:7183`) and `https://<ecs_console_host_prefix>.<ecs_app_domain>` (default `console-cdp`) — not Caddy.
 
@@ -302,6 +347,19 @@ roles unless PostgreSQL removal is explicitly enabled.
 
 ## Documentation
 
+Choose the shortest document that matches the task:
+
+| I want to… | Start here |
+|---|---|
+| Deploy on AWS for the first time | [Quick start](#quick-start-aws), then [READme.adoc](READme.adoc) |
+| Run Ansible against existing hosts | [Deployment runbook](ansible-playbooks/docs/RUNBOOK.md) |
+| Choose Jenkins stages for a rerun | [Jenkins copy-ready combinations](jenkins/README.md#stage-checkboxes-pipeline_stages) |
+| Understand exact phase/playbook order | [Run order](ansible-playbooks/docs/RUN_ORDER.md) |
+| Configure identity, versions, services, or secrets | [Configuration guide](ansible-playbooks/docs/CONFIGURATION.md) |
+| Fix a failed deployment | [Operations guide](ansible-playbooks/docs/OPERATIONS_GUIDE.md) |
+| Look up a variable or playbook | [Reference](ansible-playbooks/docs/REFERENCE.md) |
+| Check ECS sizing or live capacity | [Capacity requirements](ansible-playbooks/docs/CAPACITY_REQUIREMENTS.md) |
+
 | Document | Audience | Contents |
 |---|---|---|
 | [ansible-playbooks/config.yml](ansible-playbooks/config.yml) | **Deployment operators** | Primary editable domains, versions, services, security, repository, ECS, portal, and monitoring settings |
@@ -327,7 +385,7 @@ Configured in `ansible-playbooks/config.yml`:
 | CDH (Runtime parcel) | `7.3.4.1` (`cdh_parcel_os_suffix`: `auto` default) |
 | Java | `17` |
 | Python | `3.11` |
-| PostgreSQL | `18` |
+| PostgreSQL | `17` |
 
 Spark is bundled in the CDH parcel for 7.3.1+ — a separate SPARK3 download is not required.
 

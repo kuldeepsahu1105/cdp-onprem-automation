@@ -2,6 +2,15 @@
 
 Automation for deploying and cleaning up Cloudera Private Cloud on **RHEL** and **Ubuntu**.
 
+## Table of contents
+
+- [Quick start](#quick-start)
+- [Documentation](#documentation)
+- [ECS capacity report](#ecs-capacity-report)
+- [OS and repository support](#os-and-repository-support)
+- [Configuration](#configuration)
+- [Phases](#phases-summary)
+
 ## Quick start
 
 ```bash
@@ -54,7 +63,7 @@ For the shortest deployment sequence and cleanup path, see the runbook below.
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | **Quick runbook** — prepare, validate, deploy, verify, and clean up |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | **Configuration guide** — every `config.yml` option, accepted values, effects, and credential inputs |
 | [docs/OPERATIONS_GUIDE.md](docs/OPERATIONS_GUIDE.md) | **Detailed operations** — controller/network scenarios, FreeIPA/AD, portal verification, recovery, and troubleshooting |
-| [docs/RUN_ORDER.md](docs/RUN_ORDER.md) | **Run order** — Jenkins / `pvc_setup.sh` sequence (unique numbers 10–35) |
+| [docs/RUN_ORDER.md](docs/RUN_ORDER.md) | **Run order** — Jenkins / `pvc_setup.sh` sequence and paired `34_*` / `35_*` entry points |
 | [docs/REFERENCE.md](docs/REFERENCE.md) | **Detailed reference** — every playbook, variable, inventory group, DNS behavior, repo modes, cleanup toggles |
 | [docs/CAPACITY_REQUIREMENTS.md](docs/CAPACITY_REQUIREMENTS.md) | **Capacity report** — configured infrastructure and per-component Data Service sizing |
 
@@ -131,14 +140,20 @@ Spark is bundled in the CDH parcel for `>= 7.3.1` — separate SPARK3 download i
 
 ## Phases (summary)
 
-| Phase | Playbooks | Entry point |
-|---|---|---|
-| 1 — Prerequisites | `00`–`09` | `DEPLOY_PHASE=1 ./pvc_setup.sh` |
-| 2 — Identity & DNS | `00_detect`, `11_identity_setup` | `DEPLOY_PHASE=2 ./pvc_setup.sh` |
-| 3 — Cloudera Manager | `20`–`26` | `DEPLOY_PHASE=3 ./pvc_setup.sh` |
-| 4 — TLS, CMS & base cluster | `27`–`31` | `DEPLOY_PHASE=4 ./pvc_setup.sh` |
-| 5 — ECS (Data Services) | `33` (+ optional `34`) | `DEPLOY_PHASE=5 ./pvc_setup.sh` |
-| Cleanup | `99` | `99_cleanup.yml` |
+| Goal | Playbooks | Local entry point | Jenkins stage |
+|---|---|---|---|
+| Prerequisites | `00`–`09` | `DEPLOY_PHASE=1 ./pvc_setup.sh` | `PREREQS` |
+| Portal foundation | `10` | `DEPLOY_PHASE=portal ./pvc_setup.sh` | `PORTAL` |
+| Identity and DNS | `11` router → `12`–`19` | `DEPLOY_PHASE=2 ./pvc_setup.sh` | `IDENTITY` |
+| PostgreSQL and CM | `20`–`26` | `DEPLOY_PHASE=3 ./pvc_setup.sh` | `CM_INSTALL` |
+| CM TLS, CMS, LDAP, Kerberos | `27`–`30` | `DEPLOY_PHASE=cm_tls ./pvc_setup.sh` | `CM_TLS_KRB_LDAP` |
+| CDP Base cluster | `31` | `DEPLOY_PHASE=cdh ./pvc_setup.sh` | `CDH_INSTALL` |
+| Monitoring | `32` | `DEPLOY_PHASE=monitoring ./pvc_setup.sh` | `MONITORING` |
+| ECS cluster | `33` | `DEPLOY_PHASE=ecs ./pvc_setup.sh` | `ECS_INSTALL` |
+| ECS post-install | `34_setup_ecs_post_install.yml` | `DEPLOY_PHASE=ecs_post_install ./pvc_setup.sh` | `ECS_POST_INSTALL_TASKS` |
+| ECS Data Services | `34_setup_ecs_data_services.yml` | `DEPLOY_PHASE=dataservices ./pvc_setup.sh` | `ECS_DATA_SERVICES` |
+| Portal refresh | `35_refresh_deployment_portal.yml` | `DEPLOY_PHASE=portal_refresh ./pvc_setup.sh` | select `PORTAL` for normal Jenkins refresh |
+| Cleanup | `99` | `ansible-playbook -i inventory.ini 99_cleanup.yml` | `DESTROY_STACK` with cleanup enabled |
 
 **Dry run:** `DRY_RUN=true ./pvc_setup.sh` or `./pvc_setup.sh --dry-run` runs
 Ansible with `--check --diff`; this can contact hosts, execute tasks explicitly

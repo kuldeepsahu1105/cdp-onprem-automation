@@ -11,6 +11,18 @@ All commands assume you are in the `ansible-playbooks/` directory:
 cd ansible-playbooks
 ```
 
+## Table of contents
+
+- [Prerequisites](#prerequisites)
+- [Control node and OS support](#control-node-and-os-support)
+- [Scenario A: AWS with FreeIPA](#scenario-a--aws-deployment-with-freeipa)
+- [Scenario B: bare metal](#scenario-b--bare-metal-deployment)
+- [Scenario C: macOS control node](#scenario-c--macos-control-node-wrapper-scripts)
+- [Greenfield Jenkins validation](#e2e-validation-checklist-greenfield-jenkins)
+- [Cleanup runbook](#cleanup-runbook)
+- [Troubleshooting](#troubleshooting)
+- [Playbook order quick reference](#quick-reference--playbook-order)
+
 ## Prerequisites
 
 1. **Ansible collections** — any of these (same `requirements.yml`, idempotent):
@@ -277,6 +289,23 @@ The explicit stable pins audited on **2026-12-17** are Caddy **2.11.9**, portal 
 **Caddy still on legacy :8088 in `docker ps`:** compose binds `0.0.0.0:${DEPLOYMENT_PORTAL_HTTP_PORT}` (repo default **81** in `.env` via `deployment_portal_http_port`). An ops host that was provisioned earlier keeps the old publish until compose is re-rendered and Caddy is recreated — `docker compose up -d` alone does not remapping ports. Fix: re-run Jenkins **PORTAL** (play 10/35 re-templates compose/`.env` and `--force-recreate caddy` when the files change) or on **ipaserver**: `cd /opt/cldr-deployment-portal && docker compose up -d --force-recreate caddy`. Confirm with `curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:81/`.
 
 **Monitoring host ports:** Grafana (**`monitoring_grafana_host_port`**, default **3000**), Prometheus (**9090**), Alertmanager (**9093**), cAdvisor (**8089**), and blackbox_exporter (**`monitoring_blackbox_exporter_host_port`**, default **19115**) publish on the ops host (`0.0.0.0:PORT` in `docker ps`) for direct browser and Tier **B** access. Caddy on **`deployment_portal_http_port`** (default **81**) also serves path routes (`/grafana/`, `/prometheus/`, `/alertmanager/`, `/cadvisor/`). Optional vhosts are disabled by default and use `classic_nipio` when explicitly enabled. After changing ports, re-run Jenkins **MONITORING** (play **32**) or `docker compose -f {{ monitoring_config_dir | default('/opt/cldr-monitoring') }}/docker-compose.yml up -d --force-recreate`.
+
+With the default `caddy_vhost_enabled: false`, the same route prefixes are
+used on direct container host ports: Grafana `:3000/grafana/`, Prometheus
+`:9090/prometheus/`, and Alertmanager `:9093/alertmanager/`. Omitting the
+prefix returns `404` by design.
+
+```mermaid
+flowchart LR
+  Browser[Browser] -->|:81/grafana/| Caddy[Caddy on ops :81]
+  Browser -->|:3000/grafana/| Grafana[Grafana]
+  Caddy -->|preserve /grafana| Grafana
+  Grafana -->|:9090/prometheus API| Prometheus[Prometheus]
+  Prometheus -->|:9090/prometheus/metrics| Self[Prometheus self-scrape]
+  Prometheus -->|:9093/alertmanager API| Alertmanager[Alertmanager]
+  Prometheus -->|/metrics| Exporters[node/process/cAdvisor exporters]
+  Prometheus -->|/probe| Blackbox[blackbox_exporter]
+```
 
 **node_exporter (host metrics):** Playbook **32** (`MONITORING_STACK_ENABLED=true ansible-playbook -i inventory.ini 32_setup_monitoring_stack.yml`) imports **`enroll_monitoring_exporters.yml`** exactly once for the dedicated MONITORING phase. Playbooks **10** and **35** never enroll exporters or manage monitoring containers. The enrollment installs `node_exporter` as a systemd service (`common_tasks/install_node_exporter.yml`) on every host in `monitoring_node_exporter_host_groups` (default: `ipaserver`, `cldr-mngr`, `base-masters`, `base-workers`, `ecs-masters`, `ecs-workers`) and appends a `node_exporter` job to `{{ monitoring_config_dir }}/prometheus.yml` with one static target per host at `<private_ip>:{{ monitoring_node_exporter_port }}` (default port **19100**). Port **19100** intentionally leaves the commonly claimed Kubernetes DaemonSet `hostPort: 9100` free on ECS nodes. Targets always use the **private IP** — the Prometheus container runs on the ops host's `deployment_portal`/`monitoring_internal` Docker bridge networks and reaches other cluster hosts over the VPC/private network, not the (possibly Jenkins-only-reachable) public IP. On each cluster host, when **firewalld** is active, playbooks open **19100/tcp** (and **19256/tcp**, **19180/tcp** for process/host cAdvisor exporters). Set `monitoring_node_exporter_enabled: false` to skip installation and drop the scrape job entirely; this does not affect `monitoring_stack_enabled` or the Docker-based Prometheus/Grafana/Alertmanager/cAdvisor stack. Verify: `systemctl status node_exporter` on any target host, then check **Status → Targets** in the Prometheus UI for `job="node_exporter"`.
 

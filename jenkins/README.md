@@ -2,6 +2,23 @@
 
 Declarative pipeline with **checkbox stage selection**, standard prerequisite validation, and **REFRESH_JENKINSFILE** support.
 
+## Table of contents
+
+- [Pipeline variants](#cloudera-ce-aws-pipeline)
+- [Required plugins](#required-jenkins-plugins)
+- [Console output](#console-output-colored-ansible-by-default)
+- [Reloading Jenkinsfile parameters](#reload-parameters-after-jenkinsfile-changes)
+- [Default parameters](#default-parameter-values)
+- [Stage checkboxes and copy-ready combinations](#stage-checkboxes-pipeline_stages)
+- [Validation checks](#validation-checks)
+- [Input validation](#input-validation-groovy--before-checkout)
+- [Terraform overrides](#terraform-ui-overrides)
+- [Ansible group_vars override](#ansible-group_vars-override-ansible_group_vars_yaml)
+- [Credentials](#license-and-cm-archive-credentials)
+- [Artifacts](#artifacts)
+- [Troubleshooting](#troubleshooting)
+- [Local testing](#local-testing)
+
 ## cloudera-ce-aws pipeline
 
 `Jenkinsfile.ce-aws` defines a separate job that keeps

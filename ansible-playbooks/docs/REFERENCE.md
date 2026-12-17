@@ -2,7 +2,18 @@
 
 Complete reference for playbooks, variables, inventory, identity detection, DNS, and cleanup.
 
----
+## Table of contents
+
+- [Cloudera Labs CM stack alignment](#cloudera-labs-cm-stack-alignment)
+- [Configuration variables](#configuration-group_varsallyml)
+- [Identity provider detection](#identity-provider-detection)
+- [DNS configuration](#dns-configuration)
+- [Inventory groups](#inventory-groups)
+- [Playbook reference](#playbook-reference)
+- [Cleanup](#cleanup-99_cleanupyml)
+- [Wrapper scripts](#wrapper-scripts)
+- [Ansible collections](#ansible-collections-requirementsyml)
+- [Common task modules](#common-task-modules)
 
 ## Cloudera Labs CM stack alignment
 
