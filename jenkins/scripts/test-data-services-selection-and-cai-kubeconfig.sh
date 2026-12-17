@@ -800,6 +800,8 @@ assert "'update-vw'" in cdw_vw
 assert "Require Hive pods to use FILE credential cache" in cdw_vw
 assert "Wait for Hive workload readiness" in cdw_vw
 assert "Collect Hive workload failure diagnostics" in cdw_vw
+assert "ecs_cdw_vw_verify_active_workloads" in cdw_vw
+assert "automation will not start an autosuspended warehouse" in cdw_vw
 assert "query-executor-0" in cdw_vw
 assert "/dwx/api/v2/environments/" in cdw_dwx_module
 assert "/llaps?start" in cdw_dwx_module

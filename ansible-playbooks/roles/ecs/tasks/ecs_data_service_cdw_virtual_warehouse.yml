@@ -30,6 +30,24 @@
         else 'CREATE'
       }}.
 
+- name: "CDW VW | Resolve active workload verification requirement"
+  ansible.builtin.set_fact:
+    ecs_cdw_vw_verify_active_workloads: >-
+      {{
+        ecs_cdw_vw.type == 'hive'
+        and (
+          ecs_cdw_vw_existing.virtual_warehouses | default([]) | length == 0
+          or (
+            ecs_cdw_vw_existing.virtual_warehouses
+            | default([])
+            | first
+            | default({})
+          ).status
+          | default('')
+          is search('(?i)^running$')
+        )
+      }}
+
 - name: "CDW VW | Resolve exact DWX Hive creation requirement"
   ansible.builtin.set_fact:
     ecs_cdw_vw_use_dwx_v2_create: >-
@@ -595,7 +613,7 @@
   become: true
   delegate_to: "{{ ecs_data_services_delegate_host }}"
   connection: ssh
-  when: ecs_cdw_vw.type == 'hive'
+  when: ecs_cdw_vw_verify_active_workloads | bool
 
 - name: "CDW VW | Require Hive pods to use FILE credential cache"
   ansible.builtin.assert:
@@ -606,7 +624,23 @@
       KCM cache after the supported CDW configuration update. Observed={{
         ecs_cdw_hive_vw_ccache.stdout | default('{}')
       }}.
-  when: ecs_cdw_vw.type == 'hive'
+  when: ecs_cdw_vw_verify_active_workloads | bool
+
+- name: "CDW VW | Report deferred Hive workload verification"
+  ansible.builtin.debug:
+    msg: >-
+      Hive Virtual Warehouse {{ ecs_cdw_vw.name }} is healthy but
+      {{ (
+           ecs_cdw_vw_existing.virtual_warehouses
+           | default([])
+           | first
+           | default({})
+         ).status | default('inactive')
+      }}. Active pod and reduced-resource checks are deferred until the
+      warehouse is running; automation will not start an autosuspended warehouse.
+  when:
+    - ecs_cdw_vw.type == 'hive'
+    - not (ecs_cdw_vw_verify_active_workloads | bool)
 
 - name: "CDW VW | Read {{ ecs_cdw_vw.type }} reduced-resource pod"
   ansible.builtin.command:
@@ -632,6 +666,7 @@
   connection: ssh
   when:
     - ecs_cdw_vw.type == 'hive'
+    - ecs_cdw_vw_verify_active_workloads | bool
     - ecs_cdw_vw_resource_template_name | default('') | length > 0
 
 - name: "CDW VW | Verify {{ ecs_cdw_vw.type }} reduced-resource memory"
@@ -686,6 +721,7 @@
   connection: ssh
   when:
     - ecs_cdw_vw.type == 'hive'
+    - ecs_cdw_vw_verify_active_workloads | bool
     - ecs_cdw_vw_resource_template_name | default('') | length > 0
     - ecs_cdw_hive_executor_pod.rc | default(1) == 0
 
@@ -703,6 +739,7 @@
       }}.
   when:
     - ecs_cdw_vw.type == 'hive'
+    - ecs_cdw_vw_verify_active_workloads | bool
     - ecs_cdw_vw_resource_template_name | default('') | length > 0
     - ecs_cdw_hive_executor_pod.rc | default(1) == 0
 
@@ -716,6 +753,7 @@
       verified.
   when:
     - ecs_cdw_vw.type == 'hive'
+    - ecs_cdw_vw_verify_active_workloads | bool
     - ecs_cdw_vw_resource_template_name | default('') | length > 0
 
 - name: "CDW VW | Wait for Hive workload readiness"
@@ -763,7 +801,7 @@
   become: true
   delegate_to: "{{ ecs_data_services_delegate_host }}"
   connection: ssh
-  when: ecs_cdw_vw.type == 'hive'
+  when: ecs_cdw_vw_verify_active_workloads | bool
 
 - name: "CDW VW | Collect Hive workload failure diagnostics"
   ansible.builtin.shell: |
@@ -791,7 +829,7 @@
   delegate_to: "{{ ecs_data_services_delegate_host }}"
   connection: ssh
   when:
-    - ecs_cdw_vw.type == 'hive'
+    - ecs_cdw_vw_verify_active_workloads | bool
     - ecs_cdw_hive_workload_readiness.rc | default(1) != 0
 
 - name: "CDW VW | Require ready Hive workloads"
@@ -803,7 +841,7 @@
       hiveserver2, query-coordinator, and query-executor StatefulSets.
       {{ ecs_cdw_hive_workload_diagnostics.stdout
          | default('No Kubernetes diagnostics were returned.', true) }}
-  when: ecs_cdw_vw.type == 'hive'
+  when: ecs_cdw_vw_verify_active_workloads | bool
 
 - name: "CDW VW | Wait for {{ ecs_cdw_vw.type }} terminal status"
   cloudera.cloud.dw_virtual_warehouse_info:
