@@ -664,11 +664,10 @@ stale; it does not create, patch, restart, or delete Kubernetes workloads.
 
 Playbook 34 creates the Virtual Warehouse types selected by
 `ecs_cdw_virtual_warehouse_types` after the default database catalog becomes
-healthy. The default is Hive only so deleting an optional Impala or Trino
-warehouse does not cause automation to recreate it on the next rerun. To add
-them explicitly, set for example
-`ecs_cdw_virtual_warehouse_types: [hive, impala]` or
-`[hive, impala, trino]`. Selected warehouses are converged sequentially in
+healthy. The default is `[hive, impala, trino]`, so all supported engines are
+created when missing and retained when healthy. Override the list only when a
+deployment intentionally excludes an engine. Selected warehouses are
+converged sequentially in
 Hive, Impala, then Trino order, waiting for each warehouse to become healthy
 before submitting the next. This avoids the simultaneous resource-reservation
 burst produced by submitting all three together.

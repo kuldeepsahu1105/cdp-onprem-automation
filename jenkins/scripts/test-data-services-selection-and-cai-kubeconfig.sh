@@ -721,7 +721,11 @@ data_services_runtime = (
 ).read_text()
 assert "ecs_cdw_trino_vw_name" in cdw_followup
 assert "'type': 'trino'" in cdw_followup
-assert group_vars["ecs_cdw_virtual_warehouse_types"] == ["hive"]
+assert group_vars["ecs_cdw_virtual_warehouse_types"] == [
+    "hive",
+    "impala",
+    "trino",
+]
 assert "ecs_cdw_virtual_warehouse_types_effective" in cdw_followup
 assert "difference(['hive', 'impala', 'trino'])" in cdw_followup
 assert "'create-vw'" in cdw_vw

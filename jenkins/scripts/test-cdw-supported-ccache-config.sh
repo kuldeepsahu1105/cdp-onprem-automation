@@ -662,7 +662,7 @@ require(
     "Virtual Warehouses must be converged one at a time in deterministic order",
 )
 require(
-    group_vars["ecs_cdw_virtual_warehouse_types"] == ["hive"]
+    group_vars["ecs_cdw_virtual_warehouse_types"] == ["hive", "impala", "trino"]
     and "ecs_cdw_virtual_warehouse_types_effective" in followup
     and "| type_debug" in followup
     and "difference(['hive', 'impala', 'trino'])" in followup,

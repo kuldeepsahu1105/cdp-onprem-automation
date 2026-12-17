@@ -510,9 +510,9 @@ supported DWX recovery workflow rather than an inferred cleanup.
 
 After the default database catalog reaches `Running`, automation inspects and
 retains existing selected Virtual Warehouses and creates only missing
-services. `ecs_cdw_virtual_warehouse_types` defaults to `[hive]`; Impala and
-Trino are explicit opt-ins so a user-deleted optional warehouse is not
-silently recreated on the next run. Selected warehouses use the smallest
+services. `ecs_cdw_virtual_warehouse_types` defaults to
+`[hive, impala, trino]`, so all supported warehouse engines are converged on
+every run. Selected warehouses use the smallest
 `xsmall` template and the private-cloud CDW resource pool
 `root.<environment>.cdw`. The resource pool is passed explicitly because the
 private-cloud API rejects an inherited parent pool that is not the catalog's

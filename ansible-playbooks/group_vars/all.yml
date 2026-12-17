@@ -1717,10 +1717,12 @@ ecs_cdw_dbc_file_ccache_config:
 ecs_cdw_hive_vw_name: hive-vw
 ecs_cdw_impala_vw_name: impala-vw
 ecs_cdw_trino_vw_name: trino-vw
-# Keep the default deployment within the standard eight-worker lab capacity.
-# Add impala and/or trino explicitly only when the ECS worker pool can host them.
+# Converge all supported warehouse engines sequentially. Existing warehouses
+# are reused and each new warehouse must become healthy before the next starts.
 ecs_cdw_virtual_warehouse_types:
   - hive
+  - impala
+  - trino
 ecs_cdw_vw_tshirt_size: xsmall
 ecs_cdw_vw_resource_template_name: "Reduced resources"
 # The signed v1 createVw endpoint accepts resourceTemplate but private CDW
