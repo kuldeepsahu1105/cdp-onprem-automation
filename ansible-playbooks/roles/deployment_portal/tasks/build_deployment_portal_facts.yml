@@ -210,6 +210,48 @@
 - name: Discover CM services already deployed before rendering optional links
   ansible.builtin.import_tasks: discover_deployment_portal_cm_deployed_services.yml
 
+- name: Discover Cloudera Manager ECS links before deployment-aware URL gating
+  ansible.builtin.import_tasks: discover_deployment_portal_ecs_cm_links.yml
+
+- name: Mark ECS deployed when Cloudera Manager exposes a numeric service ID
+  ansible.builtin.set_fact:
+    deployment_portal_ecs_service_deployed: true
+  when:
+    - deployment_portal_ecs_service_id | default('') is match('^[0-9]+$')
+
+- name: Query base cluster services when PostgreSQL discovery is unavailable
+  ansible.builtin.uri:
+    url: >-
+      {{ deployment_portal_cm_api_base_url }}/api/{{ deployment_portal_cm_api_version
+      }}/clusters/{{ cdh_basecluster_name | urlencode }}/services?view=summary
+    method: GET
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: true
+    return_content: true
+    validate_certs: false
+    status_code: [200, 404]
+    timeout: 10
+  register: deployment_portal_base_cluster_services_probe
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+    - not (deployment_portal_cm_service_inventory_query_succeeded | default(false) | bool)
+    - deployment_portal_cm_api_base_url | default('') | length > 0
+    - deployment_portal_cm_api_version | default('') | length > 0
+    - cdh_basecluster_name | default('') | length > 0
+
+- name: Mark base cluster deployed from Cloudera Manager API
+  ansible.builtin.set_fact:
+    deployment_portal_base_cluster_deployed: true
+  when:
+    - deployment_portal_base_cluster_services_probe.status | default(0) == 200
+    - >-
+      deployment_portal_base_cluster_services_probe.json['items']
+      | default([])
+      | length > 0
+
 - name: Render CDP Runtime base cluster portal URLs (direct UI + Knox cdp-proxy)
   ansible.builtin.set_fact:
     deployment_portal_base_cluster_portal_urls: >-
@@ -522,6 +564,7 @@
     - _url | default('') | string | length > 0
     - >-
       deployment_portal_ecs_service_deployed | default(false) | bool
+      or deployment_portal_ecs_service_id | default('') is match('^[0-9]+$')
       or (
         not (deployment_portal_cm_service_inventory_query_succeeded | default(false) | bool)
         and deployment_portal_ecs_ds_catalog_cache_effective | default('') | length > 0
@@ -529,9 +572,6 @@
 
 - name: Resolve Caddy pgAdmin public URL facts
   ansible.builtin.import_tasks: resolve_caddy_service_public_urls.yml
-
-- name: Discover Cloudera Manager ECS links
-  ansible.builtin.import_tasks: discover_deployment_portal_ecs_cm_links.yml
 
 - name: Sanitize configured data service links for stable portal rendering
   ansible.builtin.set_fact:

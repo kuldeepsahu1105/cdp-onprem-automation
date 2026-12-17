@@ -116,6 +116,10 @@ assert "Kubernetes UI (Radar)" in index
 assert index == legacy_index
 assert "deployment_portal_data_service_links" in sanitized_links
 assert "deployment_portal_dynamic_links" in facts
+assert "Discover Cloudera Manager ECS links before deployment-aware URL gating" in facts
+assert "Mark ECS deployed when Cloudera Manager exposes a numeric service ID" in facts
+assert "Query base cluster services when PostgreSQL discovery is unavailable" in facts
+assert "deployment_portal_base_cluster_services_probe.json['items']" in facts
 assert "deployment_portal_base_cluster_portal_urls.links | default([])" in facts
 assert "deployment_portal_ecs_ds_links" in facts
 assert "deployment_portal_sanitized_data_service_links" in facts
