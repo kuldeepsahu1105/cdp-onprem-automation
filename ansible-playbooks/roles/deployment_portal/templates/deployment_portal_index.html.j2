@@ -1,5 +1,5 @@
 {% set ctx = deployment_portal_context %}
-{% set cm_tile_url = ctx.cloudera_manager.ui_url_https %}
+{% set cm_tile_url = ctx.cloudera_manager.ui_url_https_public | default('') if (ctx.access.profile | default('') != 'private' and ctx.cloudera_manager.ui_url_https_public | default('') | length > 0) else ctx.cloudera_manager.ui_url_https %}
 {% set pgadmin_tile_url = ctx.portal.pgadmin_caddy_url | default('') if (ctx.portal.pgadmin_caddy_url | default('') | length > 0) else (ctx.portal.pgadmin_url_direct | default(ctx.portal.pgadmin_url | default(''))) %}
 {% set ipa_modern_url = ctx.identity.ipa_caddy_modern_url | default('') if (ctx.identity.ipa_caddy_modern_url | default('') | length > 0) else (ctx.identity.ipa_ui_modern_url | default(ctx.identity.ipa_ui_url | default(''))) %}
 {% set ipa_legacy_url = ctx.identity.ipa_caddy_legacy_url | default('') if (ctx.identity.ipa_caddy_legacy_url | default('') | length > 0) else (ctx.identity.ipa_ui_legacy_url | default('')) %}
