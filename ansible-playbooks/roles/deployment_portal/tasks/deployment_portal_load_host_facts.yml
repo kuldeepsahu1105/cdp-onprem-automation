@@ -22,6 +22,7 @@
     deployment_portal_ipa_upstream_host: "{{ hostvars['localhost']['deployment_portal_ipa_upstream_host'] | default('') }}"
     ipa_caddy_public_hostname: "{{ hostvars['localhost']['ipa_caddy_public_hostname'] | default('') }}"
     deployment_portal_has_ipa: "{{ hostvars['localhost']['deployment_portal_has_ipa'] | default(false) }}"
+    deployment_portal_ipa_https_effective: "{{ hostvars['localhost']['deployment_portal_ipa_https_effective'] | default(false) | bool }}"
     deployment_portal_ecs_present: "{{ hostvars['localhost']['deployment_portal_ecs_present'] | default(false) }}"
     deployment_portal_base_master_fqdn: >-
       {{

@@ -8,7 +8,7 @@
   <p class="sub">
     SSH user: <code>{{ oa.ssh_user | default('ec2-user') }}</code>
     — <a href="{{ oa.downloads_path_prefix | default('/downloads') }}/operator-credentials.json?v={{ download_revision }}">Download operator-credentials.json</a>
-    {% if deployment_portal_ipa_https_enabled | default(true) | bool %}
+    {% if deployment_portal_ipa_https_effective | default(false) | bool %}
     — <a href="{{ oa.downloads_path_prefix | default('/downloads') }}/caddy-root-ca.crt?v={{ download_revision }}" download="caddy-root-ca.crt">Download Caddy root CA</a>
     {% endif %}
   </p>

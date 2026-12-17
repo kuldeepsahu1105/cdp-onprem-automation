@@ -41,6 +41,10 @@ facts = (
     root
     / "ansible-playbooks/roles/deployment_portal/tasks/build_deployment_portal_facts.yml"
 ).read_text()
+load_host_facts = (
+    root
+    / "ansible-playbooks/roles/deployment_portal/tasks/deployment_portal_load_host_facts.yml"
+).read_text()
 model_registry = (
     root / "ansible-playbooks/roles/ecs/tasks/ecs_data_service_model_registry.yml"
 ).read_text()
@@ -53,6 +57,12 @@ portal_gate = (
     / "ansible-playbooks/roles/deployment_portal/tasks/resolve_deployment_portal_caddy_enabled.yml"
 ).read_text()
 group_vars = (root / "ansible-playbooks/group_vars/all.yml").read_text()
+compose = (
+    portal_templates / "deployment_portal_docker-compose.yml.j2"
+).read_text()
+operator_access = (
+    portal_templates / "deployment_portal_operator_access.html.j2"
+).read_text()
 
 for component in (
     "Cloudera Manager",
@@ -109,6 +119,14 @@ assert "{{ deployment_portal_enabled | default(true) | bool }}" in portal_gate
 assert "and (caddy_vhost_enabled" not in portal_gate
 assert "caddy_vhost_enabled: false" in group_vars
 assert "caddy_vhost_dns_mode: classic_nipio" in group_vars
+assert "Resolve whether the portal renders an IPA HTTPS listener" in facts
+assert "and caddy_vhost_enabled | default(false) | bool" in facts
+assert "and deployment_portal_has_ipa | bool" in facts
+assert "deployment_portal_ipa_https_effective:" in load_host_facts
+assert portal_sync.count("when: deployment_portal_ipa_https_effective | bool") >= 7
+assert "Remove stale exported Caddy root CA when IPA HTTPS is inactive" in portal_sync
+assert compose.count("deployment_portal_ipa_https_effective | default(false) | bool") == 3
+assert "deployment_portal_ipa_https_effective | default(false) | bool" in operator_access
 
 retired_domain = "pvc" + ".cloudera-labs.com"
 for path in root.rglob("*"):

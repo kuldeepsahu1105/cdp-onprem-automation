@@ -126,6 +126,15 @@
   ansible.builtin.set_fact:
     deployment_portal_has_ipa: "{{ ipa_server_in_inventory | default(false) | bool }}"
 
+- name: Resolve whether the portal renders an IPA HTTPS listener
+  ansible.builtin.set_fact:
+    deployment_portal_ipa_https_effective: >-
+      {{
+        deployment_portal_ipa_https_enabled | default(true) | bool
+        and caddy_vhost_enabled | default(false) | bool
+        and deployment_portal_has_ipa | bool
+      }}
+
 - name: Set FreeIPA UI hostname
   ansible.builtin.set_fact:
     deployment_portal_ipa_fqdn: >-

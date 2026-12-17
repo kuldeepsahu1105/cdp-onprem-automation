@@ -16,13 +16,13 @@ services:
 {% endif %}
     ports:
       - "0.0.0.0:${DEPLOYMENT_PORTAL_HTTP_PORT}:${DEPLOYMENT_PORTAL_HTTP_PORT}/tcp"
-{% if deployment_portal_ipa_https_enabled | default(true) | bool %}
+{% if deployment_portal_ipa_https_effective | default(false) | bool %}
       - "0.0.0.0:${DEPLOYMENT_PORTAL_IPA_HTTPS_PORT}:${DEPLOYMENT_PORTAL_IPA_HTTPS_PORT}/tcp"
 {% endif %}
     volumes:
       - ${DEPLOYMENT_PORTAL_CONFIG_DIR}/Caddyfile:/etc/caddy/Caddyfile:ro,z
       - ${DEPLOYMENT_PORTAL_WWW_DIR}:/srv:ro,z
-{% if deployment_portal_ipa_https_enabled | default(true) | bool %}
+{% if deployment_portal_ipa_https_effective | default(false) | bool %}
       - caddy_data:/data
       - caddy_config:/config
 {% endif %}
@@ -78,7 +78,7 @@ services:
 networks:
   deployment_portal:
     name: deployment_portal
-{% if deployment_portal_ipa_https_enabled | default(true) | bool %}
+{% if deployment_portal_ipa_https_effective | default(false) | bool %}
 
 volumes:
   caddy_data:

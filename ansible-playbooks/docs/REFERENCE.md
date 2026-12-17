@@ -436,7 +436,7 @@ CAI TLS variables:
 | `deployment_portal_postgres_host_group` | `auto` | CM PostgreSQL host for pgAdmin (`auto` = same as `postgres_inventory_group_resolved`) |
 | `deployment_portal_runs_on_ipaserver` | computed | True when `deployment_portal_host_group` explicitly selects IPA or `auto` selects an available IPA group |
 | `deployment_portal_http_port` | `81` on IPA; `80` otherwise | Caddy index + Grafana/Prometheus/Alertmanager paths; explicit overrides win |
-| `deployment_portal_ipa_https_enabled` | `true` | Serve the FreeIPA Caddy vhost over self-signed HTTPS and redirect its HTTP vhost to HTTPS |
+| `deployment_portal_ipa_https_enabled` | `true` | Request self-signed HTTPS for the optional FreeIPA Caddy vhost; effective only when `caddy_vhost_enabled` is true and an IPA host is present |
 | `deployment_portal_ipa_https_port` | `9443` on IPA; `443` otherwise | Caddy FreeIPA HTTPS listener; avoids IPA Apache and Dogtag PKI when colocated and uses the standard port on a dedicated proxy; explicit overrides win |
 | `deployment_portal_pgadmin_host_port` | `5050` | pgAdmin UI on ops host |
 | `monitoring_grafana_host_port` | `3000` | Grafana UI on ops host (docker `HOST:3000`) |
