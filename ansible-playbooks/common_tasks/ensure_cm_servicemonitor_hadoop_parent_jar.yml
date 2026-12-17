@@ -1,52 +1,27 @@
 ---
-- name: Service Monitor classpath — find bundled Hadoop parent dependencies
+- name: Service Monitor classpath — find bundled Hadoop common jars
   ansible.builtin.find:
     paths: /opt/cloudera/cm/lib/cdh7
-    patterns:
-      - "hadoop-common-*.jar"
-      - "hadoop-auth-*.jar"
+    patterns: "hadoop-common-*.jar"
     file_type: link
     recurse: false
-  register: cm_servicemonitor_hadoop_parent_dependencies
+  register: cm_servicemonitor_hadoop_common_jars
 
-- name: Service Monitor classpath — require bundled Hadoop parent dependencies
+- name: Service Monitor classpath — require one bundled Hadoop common jar
   ansible.builtin.assert:
     that:
-      - >-
-        (
-          cm_servicemonitor_hadoop_parent_dependencies.files
-          | selectattr('path', 'search', '/hadoop-common-[^/]+[.]jar$')
-          | list
-          | length
-        ) == 1
-      - >-
-        (
-          cm_servicemonitor_hadoop_parent_dependencies.files
-          | selectattr('path', 'search', '/hadoop-auth-[^/]+[.]jar$')
-          | list
-          | length
-        ) == 1
+      - cm_servicemonitor_hadoop_common_jars.matched | int == 1
     fail_msg: >-
-      Expected exactly one hadoop-common and one hadoop-auth jar link in
-      /opt/cloudera/cm/lib/cdh7. Found {{
-      cm_servicemonitor_hadoop_parent_dependencies.files
-      | map(attribute='path') | list }}.
+      Expected exactly one hadoop-common jar link in
+      /opt/cloudera/cm/lib/cdh7, found {{
+      cm_servicemonitor_hadoop_common_jars.matched | default(0) }}.
 
-- name: Service Monitor classpath — expose Hadoop classes to parent loader
+- name: Service Monitor classpath — expose Hadoop Configuration to parent loader
   ansible.builtin.file:
-    src: >-
-      {{
-        cm_servicemonitor_hadoop_parent_dependencies.files
-        | selectattr('path', 'search', '/' + item + '-[^/]+[.]jar$')
-        | map(attribute='path')
-        | first
-      }}
-    dest: "/opt/cloudera/cm/lib/{{ item }}-cdh7.jar"
+    src: "{{ cm_servicemonitor_hadoop_common_jars.files[0].path }}"
+    dest: /opt/cloudera/cm/lib/hadoop-common-cdh7.jar
     state: link
     owner: root
     group: root
-  loop:
-    - hadoop-common
-    - hadoop-auth
-  register: cm_servicemonitor_hadoop_parent_jars
+  register: cm_servicemonitor_hadoop_parent_jar
 

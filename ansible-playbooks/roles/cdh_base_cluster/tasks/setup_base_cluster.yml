@@ -3537,8 +3537,8 @@
             and cm_agent_java_home_config is changed
           )
           or (
-            cm_servicemonitor_hadoop_parent_jars is defined
-            and cm_servicemonitor_hadoop_parent_jars is changed
+            cm_servicemonitor_hadoop_parent_jar is defined
+            and cm_servicemonitor_hadoop_parent_jar is changed
           )
           or (
             base_cluster_pre_start_kerberos_configure_command is defined

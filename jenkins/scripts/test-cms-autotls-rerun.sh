@@ -143,7 +143,7 @@ assert "base_cluster_cluster_autotls_applied_this_run" in restart
 assert "cms_service_truststore_put is changed" in restart
 assert "cms_servicemonitor_tls_put is changed" in restart
 assert "cm_agent_java_home_config is changed" in restart
-assert "cm_servicemonitor_hadoop_parent_jars is changed" in restart
+assert "cm_servicemonitor_hadoop_parent_jar is changed" in restart
 
 assert "/etc/default/cloudera-scm-agent" in agent_java_tasks
 assert "export JAVA_HOME=" in agent_java_tasks
@@ -154,8 +154,7 @@ assert base_tasks.index(
     "- name: Reconcile CMS Auto-TLS client identity for service monitoring"
 )
 assert "hadoop-common-*.jar" in hadoop_parent_tasks
-assert "hadoop-auth-*.jar" in hadoop_parent_tasks
-assert "/opt/cloudera/cm/lib/{{ item }}-cdh7.jar" in hadoop_parent_tasks
+assert "/opt/cloudera/cm/lib/hadoop-common-cdh7.jar" in hadoop_parent_tasks
 assert base_tasks.index(
     "- name: Reconcile Service Monitor Hadoop parent classpath"
 ) < base_tasks.index(
