@@ -41,5 +41,14 @@ if AWS_SIMULATE_DENY=true validate_aws_resources >"$tmp_dir/out" 2>&1; then
 fi
 grep -q 'iam:CreateRole' "$tmp_dir/out"
 grep -q 'iam:PassedToService' "$REPO_ROOT/jenkins/scripts/validate-aws-resources.sh"
+jq -e '
+  .Statement
+  | any(
+      .Sid == "SimulateOwnPermissionsForJenkinsPreflight"
+      and .Action == "iam:SimulatePrincipalPolicy"
+      and .Resource == "arn:aws:iam::037356316600:user/ygulati"
+    )
+' "$REPO_ROOT/jenkins/iam/e2etestkona-deployment-policy.json" >/dev/null
+! grep -q '"iam:\*"' "$REPO_ROOT/jenkins/iam/e2etestkona-deployment-policy.json"
 
 echo "OK: Terraform IAM permissions are rejected before apply when denied"

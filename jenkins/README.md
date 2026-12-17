@@ -496,6 +496,14 @@ The `iam:PassRole` simulation includes
 scope role passing to the EC2 instance profile rather than granting global
 `iam:PassRole`.
 
+The current account/environment policy is stored at
+`jenkins/iam/e2etestkona-deployment-policy.json`. It grants the requested
+service access while scoping IAM role and instance-profile management to
+`e2etestkona-*`, restricting managed-policy attachments and `PassRole`, and
+allowing user `ygulati` to run the Jenkins permission simulation. An account
+administrator must create/update this customer-managed policy and attach it
+through a group or role; repository storage does not apply the policy to AWS.
+
 ### Security group ingress rules
 
 **Default (`ALLOW_ALL=false`, recommended):** One inbound rule — **All traffic** (protocol `-1`, ports 0–0) from **ALLOWED_CIDRS** only. Set office/Jenkins agent IPs as `/32` in **ALLOWED_CIDRS**. This restricts **who** can connect, not **which ports** — every allowed source can use any protocol/port (SSH, CM UI, Kerberos, etc.).

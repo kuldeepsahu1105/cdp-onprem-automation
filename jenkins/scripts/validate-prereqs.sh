@@ -87,7 +87,7 @@ if should_validate "${VALIDATE_TFVARS:-true}" "TFVARS" && [[ -n "${TFVARS_FILE:-
     aws_apply_instance_role_if_enabled
     # shellcheck source=jenkins/scripts/validate-aws-resources.sh
     source "$REPO_ROOT/jenkins/scripts/validate-aws-resources.sh"
-    validate_aws_resources | tee -a "$LOG_FILE" || fail "AWS resource pre-check failed — fix key pair or security group in tfvars"
+    validate_aws_resources | tee -a "$LOG_FILE" || fail "AWS resource pre-check failed — fix the reported key pair, security group, or IAM permission issue"
   fi
 fi
 

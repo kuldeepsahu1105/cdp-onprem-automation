@@ -7,20 +7,20 @@ LOG_DIR="${LOG_DIR:-$REPO_ROOT/jenkins/artifacts}"
 mkdir -p "$LOG_DIR"
 LOG_FILE="${LOG_FILE:-$LOG_DIR/validate-${BUILD_NUMBER:-local}.log}"
 
-log() { printf '[ensure-ansible] %s\n' "$*" | tee -a "$LOG_FILE"; }
-fail() { printf '[ensure-ansible] ERROR: %s\n' "$*" >&2 | tee -a "$LOG_FILE"; exit 1; }
+ensure_ansible_log() { printf '[ensure-ansible] %s\n' "$*" | tee -a "$LOG_FILE"; }
+ensure_ansible_fail() { printf '[ensure-ansible] ERROR: %s\n' "$*" >&2 | tee -a "$LOG_FILE"; exit 1; }
 
 export PATH="${HOME}/.local/bin:${PATH}"
 
 if command -v ansible-playbook >/dev/null 2>&1; then
-  log "OK ansible-playbook ($(/usr/bin/env ansible-playbook --version 2>&1 | head -1))"
+  ensure_ansible_log "OK ansible-playbook ($(/usr/bin/env ansible-playbook --version 2>&1 | head -1))"
   if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
     return 0
   fi
   exit 0
 fi
 
-log "ansible-playbook not found — installing Ansible"
+ensure_ansible_log "ansible-playbook not found — installing Ansible"
 
 if command -v dnf >/dev/null 2>&1; then
   if sudo -n true 2>/dev/null; then
@@ -29,7 +29,7 @@ if command -v dnf >/dev/null 2>&1; then
       sudo dnf install -y ansible 2>&1 | tee -a "$LOG_FILE" || true
     fi
   else
-    log "sudo not available passwordless — trying pip install only"
+    ensure_ansible_log "sudo not available passwordless — trying pip install only"
   fi
 elif command -v apt-get >/dev/null 2>&1; then
   if sudo -n true 2>/dev/null; then
@@ -43,18 +43,18 @@ fi
 
 if ! command -v ansible-playbook >/dev/null 2>&1; then
   if ! command -v pip3 >/dev/null 2>&1; then
-    fail "pip3 not found — install python3-pip on the Jenkins agent or pre-install ansible"
+    ensure_ansible_fail "pip3 not found — install python3-pip on the Jenkins agent or pre-install ansible"
   fi
   pip3 install --user 'ansible-core>=2.15,<3' 'ansible>=8,<10' 2>&1 | tee -a "$LOG_FILE"
   export PATH="${HOME}/.local/bin:${PATH}"
 fi
 
-command -v ansible-playbook >/dev/null 2>&1 || fail "ansible-playbook still missing after install attempt"
-log "OK ansible-playbook installed ($(/usr/bin/env ansible-playbook --version 2>&1 | head -1))"
+command -v ansible-playbook >/dev/null 2>&1 || ensure_ansible_fail "ansible-playbook still missing after install attempt"
+ensure_ansible_log "OK ansible-playbook installed ($(/usr/bin/env ansible-playbook --version 2>&1 | head -1))"
 
 if ! python3 -c "import cm_client" 2>/dev/null; then
-  log "Installing cm_client Python package (cloudera.cluster modules)"
-  pip3 install --user cm_client 'urllib3>=1.26.5,<2' 2>&1 | tee -a "$LOG_FILE" || log "WARN: cm_client pip install failed — Kerberos/CMS API playbooks may fail"
+  ensure_ansible_log "Installing cm_client Python package (cloudera.cluster modules)"
+  pip3 install --user cm_client 'urllib3>=1.26.5,<2' 2>&1 | tee -a "$LOG_FILE" || ensure_ansible_log "WARN: cm_client pip install failed — Kerberos/CMS API playbooks may fail"
 else
   pip3 install --user 'urllib3>=1.26.5,<2' 2>&1 | tee -a "$LOG_FILE" || true
 fi
