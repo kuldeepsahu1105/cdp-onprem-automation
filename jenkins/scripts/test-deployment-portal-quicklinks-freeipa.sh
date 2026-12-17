@@ -69,14 +69,14 @@ public_links = yaml.safe_load(
     render(
         ecs_template,
         deployment_portal_cm_ui_base_url="https://18.140.181.97:7183/",
-        deployment_portal_ecs_service_id="1546338949",
+        deployment_portal_ecs_service_base_path="/cmf/services/1546338949",
     )
 )
 assert public_links == [
     {
-        "name": "ECS Management / Workloads",
+        "name": "Kubernetes UI / ECS Workloads",
         "url": "https://18.140.181.97:7183/cmf/services/1546338949/ecsWebUI/#/workloads?namespace=all",
-        "description": "ECS workloads across all namespaces",
+        "description": "Kubernetes workloads across all ECS namespaces",
     },
     {
         "name": "Longhorn UI",
@@ -88,15 +88,30 @@ private_links = yaml.safe_load(
     render(
         ecs_template,
         deployment_portal_cm_ui_base_url="https://cldr-mngr.corp.example:7183",
-        deployment_portal_ecs_service_id="42",
+        deployment_portal_ecs_service_base_path="/cmf/services/42",
     )
 )
 assert private_links[0]["url"].startswith("https://cldr-mngr.corp.example:7183/cmf/services/42/")
+redirect_links = yaml.safe_load(
+    render(
+        ecs_template,
+        deployment_portal_cm_ui_base_url="https://18.140.230.26:7183",
+        deployment_portal_ecs_service_base_path="/cmf/serviceRedirect/ecs",
+    )
+)
+assert redirect_links[0]["url"] == (
+    "https://18.140.230.26:7183/cmf/serviceRedirect/ecs/ecsWebUI/"
+    "#/workloads?namespace=all"
+)
+assert redirect_links[1]["url"] == (
+    "https://18.140.230.26:7183/cmf/serviceRedirect/ecs/longhorn/"
+)
 
 configured_links = [
     {"name": "Operator runbook", "url": "https://ops.example/runbook", "description": "Keep me"},
-    {"name": "ECS Management / Workloads", "url": public_links[0]["url"]},
+    {"name": "Kubernetes UI / ECS Workloads", "url": public_links[0]["url"]},
     {"name": "Longhorn UI", "url": "https://old.example:7183/cmf/services/999/longhorn/"},
+    {"name": "Longhorn redirect", "url": redirect_links[1]["url"]},
     {"name": "Operator runbook duplicate", "url": "https://ops.example/runbook"},
 ]
 data_service_links = [
@@ -136,12 +151,13 @@ discovery = (
     / "ansible-playbooks/roles/deployment_portal/tasks/discover_deployment_portal_ecs_cm_links.yml"
 ).read_text()
 
-assert "deployment_portal_dynamic_links: []" in facts
-assert "deployment_portal_dynamic_links | default([])" not in facts
+assert "deployment_portal_base_cluster_portal_urls.links | default([])" in facts
+assert "deployment_portal_dynamic_links | default([])" in facts
 assert "ipa_ui_modern_url:" in facts
 assert "'/ipa/modern-ui/login'" in facts
 assert "ipa_ui_legacy_url:" in facts
 assert "ctx.ecs.links | default([])" in index
+assert "ctx.base_cluster.links | default([])" in index
 assert '<span class="tile-label">Cloudera Manager</span>' in index
 assert '<span class="tile-label">ECS</span>' in index
 assert "ctx.identity.ipa_ui_modern_url" in index
@@ -151,9 +167,8 @@ assert "ctx.monitoring.cadvisor_url_direct" in index
 assert "cadvisor_tile_url = ctx.monitoring.cadvisor_path_url" not in index
 assert "ctx.cloudera_manager.ui_url_https_public" in index
 assert "ctx.access.profile | default('') != 'private'" in index
-for unwanted in ("Ranger Admin", "Ozone Recon UI", "HDFS NameNode UI", "Knox Gateway"):
-    assert unwanted in base_urls
-    assert unwanted not in index
+for runtime_link in ("Ranger Admin", "Ozone Recon UI", "HDFS NameNode UI", "Knox Gateway"):
+    assert runtime_link in base_urls
 
 assert '<LocationMatch "^/ipa/(json|xml)(/|$)">' in ipa_httpd
 assert '<LocationMatch "^/ipa/session/(cookie|json|login_kerberos)(/|$)">' in ipa_httpd
@@ -166,8 +181,12 @@ assert "header_up Host {{ deployment_portal_ipa_fqdn }}" in ipa_proxy
 assert "tls_server_name {{ deployment_portal_ipa_fqdn }}" in ipa_proxy
 assert 'header_down Set-Cookie "{{ deployment_portal_ipa_fqdn }}" "{{ _ipa_caddy_vhost_host }}"' in ipa_proxy
 assert "services/ecs?view=full" in discovery
+assert "cdh_basecluster_name" in discovery
+assert "deployment_portal_ecs_cm_service_probes.results" in discovery
 assert "serviceId" in discovery and "serviceUrl" in discovery
 assert "Follow ECS service UI redirect" in discovery
+assert "deployment_portal_ecs_service_base_path" in discovery
+assert "serviceRedirect/[^/]+" in discovery
 assert "cm_external_url" in discovery
 assert "deployment_portal_cm_public_ip" in discovery
 assert "deployment_portal_cm_fqdn" in discovery

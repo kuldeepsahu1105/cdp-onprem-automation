@@ -214,9 +214,10 @@
         lookup('template', 'deployment_portal_base_cluster_portal_urls.j2') | from_yaml | default({}, true)
       }}
 
-- name: Exclude generated CDP Runtime service URLs from portal quicklinks
+- name: Preserve generated CDP Runtime service URLs for portal quicklinks
   ansible.builtin.set_fact:
-    deployment_portal_dynamic_links: []
+    deployment_portal_dynamic_links: >-
+      {{ deployment_portal_base_cluster_portal_urls.links | default([]) }}
 
 - name: Build direct access URL map (public vs VPC private IP)
   ansible.builtin.set_fact:
@@ -438,6 +439,33 @@
     - key: model_registry
   vars:
     _cat: "{{ ecs_data_services_catalog[item.key] | default({}) }}"
+    _control_plane_url: >-
+      https://{{ ecs_console_host_prefix }}.{{ ecs_app_domain }}
+    _selected_services: >-
+      {{
+        (ecs_data_services_install | default([]))
+        + (['cdw'] if ecs_deploy_cdw | default(false) | bool else [])
+        + (['cde'] if ecs_deploy_cde | default(false) | bool else [])
+        + (['cai'] if ecs_deploy_cai | default(false) | bool else [])
+        + (['model_registry'] if ecs_deploy_cai_registry | default(false) | bool else [])
+      }}
+    _fallback_url: >-
+      {{
+        {
+          'cdw': _control_plane_url + '/dw/',
+          'cde': _control_plane_url + '/dex/',
+          'cai': _control_plane_url + '/ml/',
+          'model_registry': 'https://' + ecs_model_registry_subdomain + '.' + ecs_app_domain
+        }[item.key]
+        if (
+          deployment_portal_ecs_present | default(false) | bool
+          and (
+            item.key in ['cdw', 'cde', 'cai']
+            or item.key in _selected_services
+          )
+        )
+        else ''
+      }}
     _url: >-
       {{
         _cat.url
@@ -476,6 +504,7 @@
               ),
             true
           )
+        | default(_fallback_url, true)
       }}
     link:
       name: "{{ _cat.name | default(item.key | upper) }}"
@@ -799,6 +828,8 @@
         links: "{{ deployment_portal_ecs_cm_links | default([]) }}"
         caddy_url: ""
         apps_wildcard: "https://*.{{ ecs_app_domain }}"
+      base_cluster:
+        links: "{{ deployment_portal_dynamic_links | default([]) }}"
       data_services:
         links: "{{ deployment_portal_sanitized_data_service_links | default([]) }}"
       monitoring:

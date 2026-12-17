@@ -272,6 +272,16 @@
     - ecs_data_services_catalog_cache_path | default('') | length > 0
     - ecs_data_services_install_names | default([]) | length > 0
 
+- name: Persist ECS data-service catalog in durable controller state
+  ansible.builtin.copy:
+    dest: "{{ ecs_data_services_catalog_legacy_cache_path }}"
+    mode: "0600"
+    content: "{{ ecs_data_services_catalog | to_nice_yaml(indent=2) }}"
+  when:
+    - ecs_data_services_catalog_legacy_cache_path | default('') | length > 0
+    - ecs_data_services_catalog_legacy_cache_path != ecs_data_services_catalog_cache_path
+    - ecs_data_services_install_names | default([]) | length > 0
+
 - name: Resolve deployment portal Caddy gate for ECS ingress sync
   ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/resolve_deployment_portal_caddy_enabled.yml"
   when: ecs_data_services_sync_portal_routes | default(true) | bool

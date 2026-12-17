@@ -5,7 +5,44 @@
 - name: Initialize ECS Cloudera Manager portal links
   ansible.builtin.set_fact:
     deployment_portal_ecs_cm_links: []
-    deployment_portal_ecs_service_id: ""
+    deployment_portal_ecs_service_id: >-
+      {{ deployment_portal_ecs_service_id_override | default('') | string | trim }}
+
+- name: Check cached ECS Cloudera Manager service ID
+  ansible.builtin.stat:
+    path: "{{ deployment_portal_ecs_service_id_cache_path }}"
+  register: deployment_portal_ecs_service_id_cache
+  failed_when: false
+  when:
+    - deployment_portal_ecs_present | default(false) | bool
+    - deployment_portal_ecs_service_id | length == 0
+    - deployment_portal_ecs_service_id_cache_path | default('') | length > 0
+
+- name: Read cached ECS Cloudera Manager service ID
+  ansible.builtin.slurp:
+    src: "{{ deployment_portal_ecs_service_id_cache_path }}"
+  register: deployment_portal_ecs_service_id_cache_content
+  failed_when: false
+  when:
+    - deployment_portal_ecs_service_id_cache.stat.exists | default(false) | bool
+
+- name: Adopt cached ECS Cloudera Manager service ID
+  ansible.builtin.set_fact:
+    deployment_portal_ecs_service_id: >-
+      {{
+        deployment_portal_ecs_service_id_cache_content.content
+        | default('')
+        | b64decode
+        | trim
+      }}
+  when:
+    - deployment_portal_ecs_service_id_cache_content.content | default('') | length > 0
+    - >-
+      (
+        deployment_portal_ecs_service_id_cache_content.content
+        | b64decode
+        | trim
+      ) is match('^[0-9]+$')
 
 - name: Select browser-facing Cloudera Manager base URL for ECS links
   ansible.builtin.set_fact:
@@ -103,11 +140,11 @@
       }}
   when: deployment_portal_cm_api_version_probe | default({}) | length > 0
 
-- name: Query current ECS service from Cloudera Manager
+- name: Query current ECS service from Cloudera Manager cluster candidates
   ansible.builtin.uri:
     url: >-
       {{ deployment_portal_cm_api_base_url }}/api/{{ deployment_portal_cm_api_version
-      }}/clusters/{{ ecs_cluster_name | urlencode }}/services/ecs?view=full
+      }}/clusters/{{ item | urlencode }}/services/ecs?view=full
     method: GET
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -116,13 +153,36 @@
     validate_certs: false
     status_code: [200, 404]
     timeout: 10
-  register: deployment_portal_ecs_cm_service
+  loop: >-
+    {{
+      [ecs_cluster_name | default(''), cdh_basecluster_name | default('')]
+      | reject('equalto', '')
+      | unique
+      | list
+    }}
+  register: deployment_portal_ecs_cm_service_probes
   changed_when: false
   failed_when: false
   no_log: true
   when:
     - deployment_portal_cm_api_base_url | default('') | length > 0
     - deployment_portal_cm_api_version | default('') | length > 0
+
+- name: Select current ECS service response from Cloudera Manager
+  ansible.builtin.set_fact:
+    deployment_portal_ecs_cm_service: >-
+      {{
+        (
+          deployment_portal_ecs_cm_service_probes.results
+          | default([])
+          | selectattr('status', 'defined')
+          | selectattr('status', 'equalto', 200)
+          | list
+          | first
+        )
+        | default({})
+      }}
+  when: deployment_portal_ecs_cm_service_probes is defined
 
 - name: Resolve numeric ECS service ID candidates from Cloudera Manager response
   ansible.builtin.set_fact:
@@ -220,6 +280,57 @@
       or deployment_portal_ecs_service_id_url is defined
       or deployment_portal_ecs_service_id_redirect is defined
 
+- name: Resolve stable ECS service browser path
+  ansible.builtin.set_fact:
+    deployment_portal_ecs_service_base_path: >-
+      {{
+        '/cmf/services/' + (deployment_portal_ecs_service_id_override | string | trim)
+        if (
+          deployment_portal_ecs_service_id_override
+          | default('')
+          | string
+          | trim
+          is match('^[0-9]+$')
+        )
+        else (
+          (
+            deployment_portal_ecs_service_url
+            | default('')
+            | regex_replace('^https?://[^/]+', '')
+            | regex_replace('/+$', '')
+          )
+          if (
+            deployment_portal_ecs_service_url
+            | default('')
+            | regex_replace('^https?://[^/]+', '')
+            | regex_replace('/+$', '')
+          ) is match('^/cmf/serviceRedirect/[^/]+$')
+          else (
+            '/cmf/services/' + deployment_portal_ecs_service_id
+            if deployment_portal_ecs_service_id | default('') is match('^[0-9]+$')
+            else ''
+          )
+        )
+      }}
+
+- name: Ensure ECS service ID cache directory exists
+  ansible.builtin.file:
+    path: "{{ deployment_portal_ecs_service_id_cache_path | dirname }}"
+    state: directory
+    mode: "0700"
+  when:
+    - deployment_portal_ecs_service_id | default('') is match('^[0-9]+$')
+    - deployment_portal_ecs_service_id_cache_path | default('') | length > 0
+
+- name: Persist discovered ECS service ID for portal-only reruns
+  ansible.builtin.copy:
+    dest: "{{ deployment_portal_ecs_service_id_cache_path }}"
+    mode: "0600"
+    content: "{{ deployment_portal_ecs_service_id }}\n"
+  when:
+    - deployment_portal_ecs_service_id | default('') is match('^[0-9]+$')
+    - deployment_portal_ecs_service_id_cache_path | default('') | length > 0
+
 - name: Build ECS Management and Longhorn portal links
   ansible.builtin.set_fact:
     deployment_portal_ecs_cm_links: >-
@@ -230,4 +341,7 @@
       }}
   when:
     - deployment_portal_cm_ui_base_url | default('') | length > 0
-    - deployment_portal_ecs_service_id | default('') is match('^[0-9]+$')
+    - >-
+      deployment_portal_ecs_service_base_path
+      | default('')
+      is match('^/cmf/(services/[0-9]+|serviceRedirect/[^/]+)$')

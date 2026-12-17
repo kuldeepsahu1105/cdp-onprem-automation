@@ -19,6 +19,7 @@ cd ansible-playbooks
 - [Scenario B: bare metal](#scenario-b--bare-metal-deployment)
 - [Scenario C: macOS control node](#scenario-c--macos-control-node-wrapper-scripts)
 - [Greenfield Jenkins validation](#e2e-validation-checklist-greenfield-jenkins)
+- [Portal service catalog](#portal-service-catalog-and-operator-screenshots)
 - [Cleanup runbook](#cleanup-runbook)
 - [Troubleshooting](#troubleshooting)
 - [Playbook order quick reference](#quick-reference--playbook-order)
@@ -1580,7 +1581,61 @@ emailed.
 
 Run the deterministic regression with `./jenkins/scripts/test-deployment-portal-quicklinks-freeipa.sh`. For a deployed environment, trust the downloaded Caddy root CA in the host trust store or pass `FREEIPA_CA_CERT=/path/to/caddy-root-ca.crt`, then verify the real proxy, form POST, session cookie, and Kerberos endpoint routing with `FREEIPA_MODERN_URL=https://ipa.<slug>.<base>:9443/ipa/modern-ui/ FREEIPA_USERNAME=admin FREEIPA_LOGIN_SECRET='<login-credential>' ./jenkins/scripts/test-freeipa-browser-login-live.sh`. The live test keeps TLS verification enabled. The repository test cannot replace final visual browser confirmation that the packaged JavaScript application renders correctly.
 
-**Portal ECS links:** After ECS exists, portal refresh queries the current CM service object at `/api/<version>/clusters/<ecs-cluster>/services/ecs?view=full`, extracts its numeric service ID, and adds **ECS Management / Workloads** (`.../ecsWebUI/#/workloads?namespace=all`) plus **Longhorn UI** (`.../longhorn/`). The CM base follows `cm_external_url`, public-cloud CM IP mode, or the inventory FQDN for private/on-prem mode. Generated CDP Runtime service links (Ranger, Ozone, HDFS, and similar) are not placed in Quick open; configured operator and Data Service links remain, with duplicate/stale ECS management entries removed.
+**Portal service links:** Portal refresh rebuilds Quick open links for enabled CDP Runtime services such as HDFS, Hive, Hue, Ranger, Knox, Ozone, YARN, HBase, Atlas, Impala, and Solr. After ECS exists, it queries the CM `ecs` service under the configured ECS cluster, then the Runtime base cluster as a compatibility fallback. It uses the CM-provided stable `/cmf/serviceRedirect/ecs` path immediately and durably caches a numeric service ID when CM exposes one. The portal adds **Kubernetes UI / ECS Workloads** (`.../ecsWebUI/#/workloads?namespace=all`) plus **Longhorn UI** (`.../longhorn/`). The CM base follows `cm_external_url`, public-cloud CM IP mode, or the inventory FQDN for private/on-prem mode. CDW, CDE, and CAI console links have deterministic ECS-console fallbacks; provisioned Data Service URLs are persisted outside the checkout so a later `PORTAL`-only rerun preserves them.
+
+### Portal service catalog and operator screenshots
+
+The portal Quick open catalog mirrors these operator surfaces. Runtime links are generated from `base_cluster_install_services`; ECS Workloads and Longhorn use the CM `ecs` service path; CDW, CDE, and CAI use their Control Plane routes.
+
+| Service group | Portal links | Operator use |
+|---|---|---|
+| Runtime storage and compute | HDFS NameNode, Ozone Recon, YARN ResourceManager, HBase Master, Impala debug UI | Capacity, jobs, storage health, regions, and query diagnostics |
+| Runtime SQL and governance | Hive through Knox, Hue direct/Knox, Atlas, Ranger direct/Knox, Solr Admin | SQL access, metadata, authorization policy, audits, and search |
+| Runtime gateway | Knox Gateway | Authenticated CDP proxy entry point for supported Runtime services |
+| Runtime services managed in CM | ZooKeeper, Tez, Spark3, Kafka, Iceberg Replication, Metering V2, and Core Settings | Service health, configuration, roles, commands, and charts remain available from the Cloudera Manager tile |
+| ECS platform | ECS Control Plane, Kubernetes UI / ECS Workloads, Longhorn UI, optional Radar | Data Service launch, Kubernetes workload inspection, persistent-volume health, and read-only cluster operations |
+| ECS Data Services | CDW, CDE, CAI, and optional Model Registry | Warehouse, engineering, machine-learning, and model-governance entry points |
+| Monitoring | Grafana, Prometheus, Alertmanager, cAdvisor, blackbox exporter, node exporter, and process exporter | Dashboards, metrics and targets, alert routing, container metrics, endpoint probes, host metrics, and process metrics |
+| Platform administration | Cloudera Manager, FreeIPA modern/legacy UI, pgAdmin, and Deployment Portal | Cluster administration, identity, database administration, credentials, downloads, and consolidated access |
+
+Use these placeholder-based examples when validating generated links. Replace angle-bracket values with the deployment's inventory or portal values; keep the shown route prefixes.
+
+| Service | Example URL |
+|---|---|
+| Deployment Portal | `http://<ops-public-ip>:81/` |
+| Cloudera Manager | `https://<cm-public-ip>:7183/` |
+| FreeIPA modern / legacy | `https://ipaserver.<cluster-domain>/ipa/modern-ui/login` / `https://ipaserver.<cluster-domain>/ipa/ui/` |
+| pgAdmin | `http://<ops-public-ip>:5050/` |
+| Grafana / Prometheus / Alertmanager | `http://<ops-public-ip>:3000/grafana/` / `http://<ops-public-ip>:9090/prometheus/` / `http://<ops-public-ip>:9093/alertmanager/` |
+| cAdvisor | `http://<ops-public-ip>:8089/` |
+| Radar, when enabled | `https://radar.<portal-vhost-base>/` |
+| ECS Control Plane | `https://console-cdp.apps.<cluster-domain>/` |
+| Kubernetes UI / ECS Workloads | `https://<cm-public-ip>:7183/cmf/serviceRedirect/ecs/ecsWebUI/#/workloads?namespace=all` |
+| Longhorn UI | `https://<cm-public-ip>:7183/cmf/serviceRedirect/ecs/longhorn/` |
+| CDW / CDE / CAI | `https://console-cdp.apps.<cluster-domain>/dw/` / `.../dex/` / `.../ml/` |
+| Knox Gateway | `https://<base-master-fqdn>:8443/gateway/homepage/home` |
+| HDFS / Hive / YARN through Knox | `https://<base-master-fqdn>:8443/gateway/cdp-proxy/hdfs/` / `.../hive/` / `.../yarn/` |
+| Hue / Ranger direct | `http://<base-master-fqdn>:8888/` / `http://<base-master-fqdn>:6182/` |
+
+**Cloudera Manager — Runtime health and service charts**
+
+![Cloudera Manager Runtime service health and charts](images/cm-runtime-services-health.png)
+
+**Cloudera Manager — remaining Runtime services and ECS cluster**
+
+![Cloudera Manager Runtime services and ECS cluster](images/cm-runtime-ecs-services.png)
+
+**ECS Control Plane — Data Warehouse, Data Engineering, and Cloudera AI**
+
+![ECS Control Plane service catalog](images/ecs-control-plane-console.png)
+
+**Kubernetes UI / ECS Workloads**
+
+![Kubernetes Workloads UI hosted by the CM ECS service](images/ecs-kubernetes-workloads-ui.png)
+
+**Longhorn storage UI**
+
+![Longhorn storage dashboard hosted by the CM ECS service](images/ecs-longhorn-ui.png)
 
 **Where to open the UI:** **`https://ipa.<ops-ip-dashed>.<base>:9443/ipa/modern-ui/`** (Caddy on ops; trust the downloadable Caddy root CA first) or **`https://ipaserver.<domain>/ipa/ui/`** (direct legacy UI; resolve via lab DNS or `/etc/hosts`). Set **`ipa_httpd_disable_browser_krb_negotiate: false`** only if you need browser Kerberos SSO on the direct **ipaserver** FQDN (stock `ipa.conf` GSSAPI).
 

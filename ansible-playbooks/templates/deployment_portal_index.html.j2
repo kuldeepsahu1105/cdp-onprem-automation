@@ -1001,10 +1001,18 @@
         {% endif %}
         {% if radar_tile_url | length > 0 %}
         <a class="tile tile-cyan" href="{{ radar_tile_url }}" target="_blank" rel="noopener noreferrer">
-          <span class="tile-label">Radar</span>
+          <span class="tile-label">Kubernetes UI (Radar)</span>
           <span class="tile-hint">Authenticated Kubernetes operations</span>
         </a>
         {% endif %}
+        {% for link in ctx.base_cluster.links | default([]) %}
+        {% if link.url | default('') | length > 0 %}
+        <a class="tile tile-gold" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">
+          <span class="tile-label">{{ link.name }}</span>
+          <span class="tile-hint">{{ link.description | default('CDP Runtime service') }}</span>
+        </a>
+        {% endif %}
+        {% endfor %}
         {% for link in ctx.ecs.links | default([]) %}
         <a class="tile tile-purple" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">
           <span class="tile-label">{{ link.name }}</span>
@@ -1387,6 +1395,14 @@
           <li>ECS: <span class="badge">not in inventory</span></li>
           {% endif %}
         </ul>
+        {% if ctx.base_cluster.links | default([]) | length > 0 %}
+        <h2 class="section-title" style="margin-top:1rem">CDP Runtime services</h2>
+        <ul class="clean">
+          {% for link in ctx.base_cluster.links %}
+          <li><strong>{{ link.name }}</strong>{% if link.description %} — {{ link.description }}{% endif %} — {{ portal_url_for_context(link.url, ctx) }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
         {% if ctx.data_services.links | length > 0 %}
         <h2 class="section-title" style="margin-top:1rem">Data services &amp; related URLs</h2>
         <ul class="clean">

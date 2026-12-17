@@ -1581,6 +1581,8 @@ ecs_data_services_catalog_cache_path: >-
     | default(playbook_dir ~ '/ecs-data-services-catalog.yml', true)
   }}
 ecs_data_services_catalog_legacy_cache_path: "{{ ecs_persistent_state_dir }}/ecs-data-services-catalog.yml"
+deployment_portal_ecs_service_id_cache_path: "{{ ecs_persistent_state_dir }}/deployment-portal-ecs-service-id"
+deployment_portal_ecs_service_id_override: ""
 ecs_cdw_force_reset_cluster_id: ""
 ecs_cdw_force_reset_confirm: ""
 ecs_cdw_force_reset_wait_retries: 40

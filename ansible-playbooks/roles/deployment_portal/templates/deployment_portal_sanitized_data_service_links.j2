@@ -6,7 +6,7 @@
 {% set _url = link.url | default('') | string | trim %}
 {% set _legacy_ecs = (
   _name in ['ECS Management', 'ECS Management / Workloads', 'Longhorn', 'Longhorn UI']
-  or (_url | regex_search('/cmf/services/[0-9]+/(ecsWebUI|longhorn)(/|#|$)'))
+  or (_url | regex_search('/cmf/(services/[0-9]+|serviceRedirect/[^/]+)/(ecsWebUI|longhorn)(/|#|$)'))
 ) %}
 {% if _url | length > 0 and not _legacy_ecs and _url not in ns.urls %}
 {% set ns.links = ns.links + [link] %}

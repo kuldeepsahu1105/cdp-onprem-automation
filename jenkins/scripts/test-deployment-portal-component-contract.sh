@@ -28,6 +28,9 @@ monitoring_deploy = (
     root / "ansible-playbooks/roles/monitoring/tasks/deploy_stack.yml"
 ).read_text()
 index = (portal_templates / "deployment_portal_index.html.j2").read_text()
+legacy_index = (
+    root / "ansible-playbooks/templates/deployment_portal_index.html.j2"
+).read_text()
 endpoints = (portal_templates / "deployment_portal_endpoints.j2").read_text()
 base_urls = (
     portal_templates
@@ -83,9 +86,11 @@ for component in (
 
 assert "ctx.data_services.links | default([])" in index
 assert "ctx.ecs.links | default([])" in index
+assert "ctx.base_cluster.links | default([])" in index
+assert index == legacy_index
 assert "deployment_portal_data_service_links" in sanitized_links
 assert "deployment_portal_dynamic_links" in facts
-assert "deployment_portal_dynamic_links: []" in facts
+assert "deployment_portal_base_cluster_portal_urls.links | default([])" in facts
 assert "deployment_portal_ecs_ds_links" in facts
 assert "deployment_portal_sanitized_data_service_links" in facts
 assert "enroll_monitoring_exporters.yml" not in portal_playbook
@@ -115,7 +120,6 @@ for add_on in (
     "Knox Gateway",
 ):
     assert add_on in base_urls, add_on
-    assert add_on not in index, add_on
 for service in ("cdw", "cde", "cai", "model_registry"):
     assert f"- key: {service}" in facts
     assert service in blackbox
