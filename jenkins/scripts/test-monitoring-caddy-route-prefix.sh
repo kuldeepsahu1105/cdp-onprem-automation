@@ -31,6 +31,11 @@ verify = (
     / "ansible-playbooks/roles/deployment_portal/tasks"
     / "verify_deployment_portal_monitoring.yml"
 ).read_text()
+sync = (
+    root
+    / "ansible-playbooks/roles/deployment_portal/tasks"
+    / "sync_deployment_portal_monitoring.yml"
+).read_text()
 compat_verify = (
     root / "ansible-playbooks/common_tasks/verify_deployment_portal_monitoring.yml"
 ).read_text()
@@ -81,6 +86,14 @@ assert '"{{ _monitoring_local_base }}/prometheus/-/healthy"' in verify
 assert '"{{ _monitoring_local_base }}/grafana/login"' in verify
 assert "/api/datasources/uid/prometheus/health" in verify
 assert "up%7Bjob%3D%22prometheus%22%7D" in verify
+assert "_monitoring_grafana_prometheus_url_expected" in sync
+assert "/api/datasources/uid/prometheus" in sync
+assert "'--force-recreate'," in sync
+assert "'grafana'" in sync
+assert (
+    "_monitoring_grafana_prometheus_datasource.json.url | default('')"
+    in sync
+)
 
 print("monitoring Caddy route-prefix checks passed")
 PY

@@ -148,6 +148,86 @@
         'Creating' in monitoring_compose_up.stdout
         or 'Starting' in monitoring_compose_up.stdout
 
+    - name: Resolve expected Grafana Prometheus datasource URL
+      ansible.builtin.set_fact:
+        _monitoring_grafana_api_prefix_sync: >-
+          {{ '' if (caddy_vhost_enabled | default(false) | bool) else '/grafana' }}
+        _monitoring_grafana_prometheus_url_expected: >-
+          http://{{ monitoring_prometheus_container }}:9090{{
+            '' if (caddy_vhost_enabled | default(false) | bool) else '/prometheus'
+          }}
+      when: monitoring_grafana_provisioning_enabled | default(true) | bool
+
+    - name: Read active Grafana Prometheus datasource
+      ansible.builtin.uri:
+        url: >-
+          http://127.0.0.1:{{ monitoring_grafana_host_port | int }}{{
+            _monitoring_grafana_api_prefix_sync
+          }}/api/datasources/uid/prometheus
+        method: GET
+        url_username: "{{ monitoring_grafana_admin_user }}"
+        url_password: "{{ monitoring_grafana_admin_password }}"
+        force_basic_auth: true
+        status_code: 200
+        return_content: true
+        validate_certs: false
+        timeout: 45
+      register: _monitoring_grafana_prometheus_datasource
+      retries: 5
+      delay: 5
+      until: _monitoring_grafana_prometheus_datasource is succeeded
+      no_log: true
+      when: monitoring_grafana_provisioning_enabled | default(true) | bool
+
+    - name: Recreate Grafana when active Prometheus datasource is stale
+      ansible.builtin.command:
+        argv: >-
+          {{
+            deployment_portal_compose_argv
+            + [
+                '-f',
+                monitoring_config_dir ~ '/docker-compose.yml',
+                'up',
+                '-d',
+                '--force-recreate',
+                'grafana'
+              ]
+          }}
+      register: _monitoring_grafana_datasource_recreate
+      changed_when: true
+      when:
+        - monitoring_grafana_provisioning_enabled | default(true) | bool
+        - >-
+          _monitoring_grafana_prometheus_datasource.json.url | default('')
+          != _monitoring_grafana_prometheus_url_expected
+
+    - name: Verify recreated Grafana loaded expected Prometheus datasource
+      ansible.builtin.uri:
+        url: >-
+          http://127.0.0.1:{{ monitoring_grafana_host_port | int }}{{
+            _monitoring_grafana_api_prefix_sync
+          }}/api/datasources/uid/prometheus
+        method: GET
+        url_username: "{{ monitoring_grafana_admin_user }}"
+        url_password: "{{ monitoring_grafana_admin_password }}"
+        force_basic_auth: true
+        status_code: 200
+        return_content: true
+        validate_certs: false
+        timeout: 45
+      register: _monitoring_grafana_prometheus_datasource_reloaded
+      retries: 10
+      delay: 5
+      until:
+        - _monitoring_grafana_prometheus_datasource_reloaded is succeeded
+        - >-
+          _monitoring_grafana_prometheus_datasource_reloaded.json.url | default('')
+          == _monitoring_grafana_prometheus_url_expected
+      no_log: true
+      when:
+        - _monitoring_grafana_datasource_recreate is defined
+        - _monitoring_grafana_datasource_recreate is changed
+
     - name: Re-render Caddy with monitoring routes after monitoring sync
       ansible.builtin.template:
         src: deployment_portal_Caddyfile.j2
