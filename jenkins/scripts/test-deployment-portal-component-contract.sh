@@ -183,6 +183,18 @@ assert "/parcels?view=summary" in live_stats
 assert "failed_when: false" in live_stats
 assert live_stats_payload == legacy_live_stats_payload
 assert "cm_api_available: true" in live_stats_payload
+assert "json['items']" in live_stats_payload
+assert ".json.items" not in live_stats_payload
+assert "rescue:" in live_stats
+assert "keeping the inventory-only" in live_stats
+assert "deployment_portal_postgres_psql_path" in (
+    root
+    / "ansible-playbooks/roles/deployment_portal/tasks/discover_deployment_portal_cm_deployed_services.yml"
+).read_text()
+cache_resolution = facts.split(
+    "- name: Resolve readable ECS data-service catalog cache", 1
+)[1].split("- name: Read cached ECS data-service catalog", 1)[0]
+assert "),\n        true" not in cache_resolution
 
 retired_domain = "pvc" + ".cloudera-labs.com"
 for path in root.rglob("*"):

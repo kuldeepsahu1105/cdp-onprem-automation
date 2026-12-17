@@ -9,11 +9,46 @@
     deployment_portal_ecs_service_deployed: false
     deployment_portal_ecs_service_id_db: ""
     deployment_portal_radar_deployed: false
+    deployment_portal_postgres_psql_path: ""
+
+- name: Locate PostgreSQL client for optional CM service discovery
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "/usr/pgsql-{{ postgresql_version | default(18) }}/bin/psql"
+    - /usr/bin/psql
+    - /bin/psql
+  register: deployment_portal_postgres_psql_candidates
+  changed_when: false
+  failed_when: false
+  become: true
+  connection: ssh
+  delegate_to: "{{ deployment_portal_postgres_inv }}"
+  when:
+    - deployment_portal_postgres_inv | default('') | length > 0
+
+- name: Select PostgreSQL client for optional CM service discovery
+  ansible.builtin.set_fact:
+    deployment_portal_postgres_psql_path: >-
+      {{
+        (
+          deployment_portal_postgres_psql_candidates.results
+          | default([])
+          | selectattr('stat.exists', 'defined')
+          | selectattr('stat.exists')
+          | selectattr('stat.executable', 'defined')
+          | selectattr('stat.executable')
+          | map(attribute='item')
+          | list
+          | first
+        )
+        | default('', true)
+      }}
 
 - name: Query CM database for deployed base and ECS services
   ansible.builtin.command:
     argv:
-      - psql
+      - "{{ deployment_portal_postgres_psql_path }}"
       - --no-psqlrc
       - --tuples-only
       - --no-align
@@ -64,6 +99,7 @@
     - deployment_portal_postgres_inv | default('') | length > 0
     - deployment_portal_postgres_connect_host | default('') | length > 0
     - scm_db_password | default('') | length > 0
+    - deployment_portal_postgres_psql_path | length > 0
 
 - name: Normalize deployed CM service inventory query
   ansible.builtin.set_fact:

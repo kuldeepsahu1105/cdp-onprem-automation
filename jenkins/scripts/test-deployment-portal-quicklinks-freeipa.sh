@@ -23,6 +23,7 @@ env.filters["bool"] = lambda value: str(value).lower() in {"1", "true", "yes", "
 env.filters["regex_replace"] = lambda value, pattern, replacement: re.sub(pattern, replacement, str(value))
 env.filters["regex_search"] = lambda value, pattern: re.search(pattern, str(value)).group(0) if re.search(pattern, str(value)) else None
 env.filters["to_json"] = json.dumps
+env.globals["lookup"] = lambda *_args: "test-fallback"
 
 
 def render(name, **context):
@@ -63,6 +64,62 @@ assert sample["ipa"]["url"] + "/ipa/modern-ui/login" == (
 
 alternate = caddy_urls("10.24.8.15", "lab.example.com")
 assert alternate["ipa"]["url"] == "https://ipa.10-24-8-15.lab.example.com:9443"
+
+live_stats = yaml.safe_load(
+    render(
+        "deployment_portal_live_stats_payload.j2",
+        _portal_cm_hosts={
+            "json": {"items": [{"healthSummary": "GOOD"}, {"healthSummary": "BAD"}]}
+        },
+        _portal_cm_mgmt={
+            "status": 200,
+            "json": {
+                "displayName": "Cloudera Management Service",
+                "serviceState": "STARTED",
+                "healthSummary": "GOOD",
+            },
+        },
+        _portal_cm_cluster_services={
+            "results": [
+                {
+                    "status": 200,
+                    "item": "base",
+                    "json": {
+                        "items": [
+                            {
+                                "name": "hdfs",
+                                "type": "HDFS",
+                                "serviceState": "STARTED",
+                                "healthSummary": "GOOD",
+                            }
+                        ]
+                    },
+                }
+            ]
+        },
+        _portal_cm_cluster_parcels={
+            "results": [
+                {
+                    "status": 200,
+                    "item": "base",
+                    "json": {
+                        "items": [
+                            {"product": "CDH", "version": "1", "stage": "ACTIVATED"}
+                        ]
+                    },
+                }
+            ]
+        },
+        ecs_cluster_name="ecs",
+        cm_api_version="v58",
+        deployment_portal_inventory_hosts=[{}, {}],
+        ansible_date_time={"iso8601": "2026-12-18T00:00:00Z"},
+        _portal_live_poll_meta={"prometheus_same_origin_hint": "test"},
+    )
+)
+assert live_stats["hosts"] == {"total": 2, "good": 1, "concerning": 0, "bad": 1}
+assert live_stats["clusters"][0]["services_started_good"] == 1
+assert live_stats["parcels"][0]["stage"] == "ACTIVATED"
 
 ecs_template = "deployment_portal_ecs_cm_links.j2"
 public_links = yaml.safe_load(

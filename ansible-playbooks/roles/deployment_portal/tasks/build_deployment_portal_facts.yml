@@ -353,8 +353,7 @@
             | bool
           )
           else ''
-        ),
-        true
+        )
       }}
 
 - name: Read cached ECS data-service catalog with controller privileges

@@ -1,11 +1,11 @@
 {# YAML document for deployment_portal_live_stats (parsed with from_yaml) #}
-{% set host_items = _portal_cm_hosts.json.items | default([]) %}
+{% set host_items = _portal_cm_hosts.json['items'] | default([]) %}
 {% set mgmt = _portal_cm_mgmt.json | default({}) if (_portal_cm_mgmt.status | default(0) | int == 200) else {} %}
 {% set ns_clusters = namespace(items=[]) %}
 {% set ns_parcels = namespace(items=[]) %}
 {% for res in (_portal_cm_cluster_services.results | default([])) %}
 {%   if res.status | default(0) | int == 200 %}
-{%     set svcs = res.json.items | default([]) %}
+{%     set svcs = res.json['items'] | default([]) %}
 {%     set ns_svc = namespace(details=[]) %}
 {%     for s in svcs %}
 {%       set _x = ns_svc.details.append({
@@ -29,7 +29,7 @@
 {% endfor %}
 {% for pres in (_portal_cm_cluster_parcels.results | default([])) %}
 {%   if pres.status | default(0) | int == 200 %}
-{%     for p in (pres.json.items | default([])) %}
+{%     for p in (pres.json['items'] | default([])) %}
 {%       if (p.stage | default('')) == 'ACTIVATED' %}
 {%         set _z = ns_parcels.items.append({
   'cluster': pres.item,

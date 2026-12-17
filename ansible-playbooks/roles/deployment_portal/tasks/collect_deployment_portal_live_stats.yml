@@ -220,16 +220,25 @@
     - deployment_portal_live_cm_api_version | length > 0
 
 - name: Build portal live stats from CM API when available
-  ansible.builtin.set_fact:
-    deployment_portal_live_stats: >-
-      {{
-        lookup('template', 'deployment_portal_live_stats_payload.j2')
-        | from_yaml
-      }}
-  vars:
-    cm_api_version: "{{ deployment_portal_live_cm_api_version }}"
   when:
     - _portal_cm_hosts.status | default(0) == 200
+  block:
+    - name: Render portal live stats from CM API payloads
+      ansible.builtin.set_fact:
+        deployment_portal_live_stats: >-
+          {{
+            lookup('template', 'deployment_portal_live_stats_payload.j2')
+            | from_yaml
+          }}
+      vars:
+        cm_api_version: "{{ deployment_portal_live_cm_api_version }}"
+  rescue:
+    - name: Report optional CM live stats rendering failure
+      ansible.builtin.debug:
+        msg: >-
+          CM API live stats could not be rendered; keeping the inventory-only
+          portal snapshot. Error: {{
+          ansible_failed_result.msg | default('unknown template error') }}
 
 - name: Merge live stats into deployment portal context
   ansible.builtin.set_fact:
