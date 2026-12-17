@@ -165,27 +165,19 @@
               crn={{ ecs_mr_existing_registry.crn | default('not returned') }}.
           when: ecs_mr_exists | bool
 
-        - name: Resolve Model Registry creator CRN
-          ansible.builtin.set_fact:
-            ecs_model_registry_creator_crn_effective: >-
-              {{
-                ecs_model_registry_creator_crn | default('') | trim
-                if (ecs_model_registry_creator_crn | default('') | trim | length > 0)
-                else ecs_ldap_admin_user_crn | default('') | trim
-              }}
+        - name: Resolve Model Registry human creator
+          ansible.builtin.include_tasks: ecs_resolve_human_creator_crn.yml
+          vars:
+            ecs_human_creator_requested_crn: >-
+              {{ ecs_model_registry_creator_crn | default('') }}
+            ecs_human_creator_purpose: Model Registry
+            ecs_human_creator_override_variable: ecs_model_registry_creator_crn
           when: not (ecs_mr_exists | bool)
 
-        - name: Require human Model Registry creator CRN
-          ansible.builtin.assert:
-            that:
-              - ecs_model_registry_creator_crn_effective | length > 0
-              - "':user:' in ecs_model_registry_creator_crn_effective"
-              - "':machineuser:' not in (ecs_model_registry_creator_crn_effective | lower)"
-            fail_msg: >-
-              Model Registry creation requires a human user CRN containing
-              ':user:'. Set ecs_model_registry_creator_crn or enable the ECS
-              LDAP admin lookup so ecs_ldap_admin_user_crn is available.
-              Machine-user CRNs such as ':machineUser:' are not accepted.
+        - name: Record Model Registry creator CRN
+          ansible.builtin.set_fact:
+            ecs_model_registry_creator_crn_effective: >-
+              {{ ecs_human_creator_crn_effective }}
           when: not (ecs_mr_exists | bool)
 
         - name: Create Model Registry as human creator

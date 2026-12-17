@@ -119,10 +119,26 @@
       enableLowResourceMode: true
       envBootstrap: "{{ ecs_cdw_activation_env_bootstrap }}"
   register: ecs_cdw_cluster_start
-  no_log: true
+  failed_when: false
   become: false
   delegate_to: "{{ ecs_data_services_delegate_host }}"
   connection: ssh
+  when:
+    - "'cdw' in (ecs_data_services_install_names | default([]))"
+    - ecs_cdw_low_resource_mode | default(false) | bool
+    - ecs_cdw_dwx_v2_activate | default(true) | bool
+
+- name: CDW | Require accepted private activation request
+  ansible.builtin.assert:
+    that:
+      - not (ecs_cdw_cluster_start.failed | default(false) | bool)
+      - ecs_cdw_cluster_start.status | default(0) | int == 202
+    fail_msg: >-
+      Private DWX activation failed: {{
+      ecs_cdw_cluster_start.msg | default('request was not accepted') }};
+      HTTP={{ ecs_cdw_cluster_start.status | default('not returned') }};
+      response={{
+      ecs_cdw_cluster_start.response | default({}) | to_json }}.
   when:
     - "'cdw' in (ecs_data_services_install_names | default([]))"
     - ecs_cdw_low_resource_mode | default(false) | bool

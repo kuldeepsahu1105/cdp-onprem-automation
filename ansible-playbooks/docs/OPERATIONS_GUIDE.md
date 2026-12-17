@@ -489,8 +489,10 @@ Deactivated cluster. Fresh activation uses Low Resource Mode by default
 (`ecs_cdw_low_resource_mode: true`) through the repository-local
 `cdw_private_dwx` module and the exact DWX v2 UI payload. The module opens an
 ephemeral local-console session and submits `enableLowResourceMode: true`;
-credentials and cookies are never persisted or logged. Hive, Impala, and
-Trino creation combines
+credentials and cookies are never persisted or logged. Its password argument
+is module-redacted, while a failed activation reports only the safe HTTP status
+and parsed DWX error response instead of a fully censored Ansible result. Hive,
+Impala, and Trino creation combines
 `ecs_cdw_vw_tshirt_size: xsmall` with the resource template named by
 `ecs_cdw_vw_resource_template_name` (default `Reduced resources`). The
 playbook lists private resource templates, requires a matching entity-specific
@@ -1620,7 +1622,8 @@ Owner label; machine-user names contain `/` and are invalid label values.
 Automation prefers `ecs_cde_creator_crn`, then the LDAP-admin CRN from the
 current run, and finally resolves the existing IAM user whose email matches
 `ecs_ldap_admin_email`. Set `ecs_cde_creator_crn` only when a different human
-creator is required.
+creator is required. Model Registry uses the same resolver with
+`ecs_model_registry_creator_crn`, preventing the same missing-fact failure.
 
 **Bare metal / private network (no public IP):** Set `deployment_environment: baremetal` (or `deployment_portal_access_profile: private`). The portal index shows only private-network URLs — typically `http://<ops-fqdn>:81/` when `deployment_portal_prefer_fqdn_urls: true`, or `http://<management-ip>:81/` otherwise. pgAdmin stays on port `5050` on the same ops host; database is **cldr-mngr** PostgreSQL. Caddy lab hostnames use the ops management IP (often `caddy_vhost_dns_mode: flat` with IPA/AD DNS).
 

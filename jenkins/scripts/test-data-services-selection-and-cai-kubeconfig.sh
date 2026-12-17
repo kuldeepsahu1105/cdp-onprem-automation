@@ -669,6 +669,21 @@ assert "/authenticate/callback/local" in cdw_dwx_module
 assert "cdw_private_dwx:" in cdw_vw
 assert "resourceTemplate" in cdw_vw
 assert "cdp-pvt-session-token" in cdw_dwx_module
+cdw_start_tasks = yaml.safe_load(cdw_start)
+cdw_start_by_name = {task.get("name"): task for task in cdw_start_tasks}
+private_activation = cdw_start_by_name[
+    "CDW | Start low-resource Data Warehouse cluster provisioning"
+]
+assert private_activation["failed_when"] is False
+assert "no_log" not in private_activation
+private_activation_assert = cdw_start_by_name[
+    "CDW | Require accepted private activation request"
+]
+private_activation_failure = private_activation_assert[
+    "ansible.builtin.assert"
+]["fail_msg"]
+assert "ecs_cdw_cluster_start.status" in private_activation_failure
+assert "ecs_cdw_cluster_start.response" in private_activation_failure
 assert cdw_followup.count("ecs_cdw_dbc_file_ccache_config_effective.stdout") == 2
 assert cdw_followup.count("ecs_cdw_dbc_file_ccache_config | to_json") == 2
 assert cdw_vw.count("ecs_cdw_vw_file_ccache_config | to_json") == 1
@@ -925,14 +940,17 @@ for obsolete_flag in (
     "--s3-endpoint",
 ):
     assert obsolete_flag not in model_registry_create_text
-model_registry_creator_assert = next(
+model_registry_creator_include = next(
     task
     for task in model_registry_tasks
-    if task.get("name") == "Require human Model Registry creator CRN"
+    if task.get("name") == "Resolve Model Registry human creator"
 )
-creator_assert_text = str(model_registry_creator_assert)
-assert ":user:" in creator_assert_text
-assert ":machineuser:" in creator_assert_text
+assert model_registry_creator_include["ansible.builtin.include_tasks"] == (
+    "ecs_resolve_human_creator_crn.yml"
+)
+assert model_registry_creator_include["vars"][
+    "ecs_human_creator_override_variable"
+] == "ecs_model_registry_creator_crn"
 model_registry_create_assert = next(
     task
     for task in model_registry_tasks
@@ -959,30 +977,43 @@ cde_start_tasks = yaml.safe_load(
     ).read_text()
 )
 cde_start_by_name = {task.get("name"): task for task in cde_start_tasks}
-cde_user_lookup = cde_start_by_name[
-    "CDE | List IAM users when creator CRN is not already known"
+cde_creator_include = cde_start_by_name["CDE | Resolve human service creator"]
+assert cde_creator_include["ansible.builtin.include_tasks"] == (
+    "ecs_resolve_human_creator_crn.yml"
+)
+assert cde_creator_include["vars"]["ecs_human_creator_override_variable"] == (
+    "ecs_cde_creator_crn"
+)
+
+human_creator_tasks = yaml.safe_load(
+    (
+        root
+        / "ansible-playbooks/roles/ecs/tasks/ecs_resolve_human_creator_crn.yml"
+    ).read_text()
+)
+human_creator_by_name = {task.get("name"): task for task in human_creator_tasks}
+human_user_lookup = human_creator_by_name[
+    "Human creator | List IAM users when CRN is not already known"
 ]
-assert "list-users" in str(cde_user_lookup["ansible.builtin.command"]["argv"])
-cde_email_match = cde_start_by_name[
-    "CDE | Match configured admin email to IAM user"
+assert "list-users" in str(human_user_lookup["ansible.builtin.command"]["argv"])
+human_email_match = human_creator_by_name[
+    "Human creator | Match configured admin email to IAM user"
 ]
 assert "ecs_ldap_admin_email" in str(
-    cde_email_match["ansible.builtin.set_fact"]["ecs_cde_creator_user_matches"]
+    human_email_match["ansible.builtin.set_fact"]["ecs_human_creator_user_matches"]
 )
-cde_unique_match = cde_start_by_name[
-    "CDE | Require unique configured admin IAM user"
+human_unique_match = human_creator_by_name[
+    "Human creator | Require unique configured admin IAM user"
 ]
-assert "ecs_cde_creator_user_matches | length == 1" in str(
-    cde_unique_match["ansible.builtin.assert"]["that"]
+assert "ecs_human_creator_user_matches | length == 1" in str(
+    human_unique_match["ansible.builtin.assert"]["that"]
 )
-cde_creator_resolution = cde_start_by_name[
-    "CDE | Resolve human service creator CRN"
+human_creator_assert = human_creator_by_name[
+    "Human creator | Require human user CRN"
 ]
-assert "ecs_cde_creator_user_matches" in str(
-    cde_creator_resolution["ansible.builtin.set_fact"][
-        "ecs_cde_creator_crn_effective"
-    ]
-)
+human_creator_assert_text = str(human_creator_assert)
+assert ":user:" in human_creator_assert_text
+assert ":machineuser:" in human_creator_assert_text
 
 print("Data Services selection and CAI kubeconfig checks passed")
 PY

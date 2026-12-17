@@ -1,0 +1,79 @@
+---
+- name: Human creator | Resolve configured CRN candidate
+  ansible.builtin.set_fact:
+    ecs_human_creator_crn_candidate: >-
+      {{
+        ecs_human_creator_requested_crn | default('') | trim
+        if (ecs_human_creator_requested_crn | default('') | trim | length > 0)
+        else ecs_ldap_admin_user_crn | default('') | trim
+      }}
+
+- name: Human creator | List IAM users when CRN is not already known
+  ansible.builtin.command:
+    argv: >-
+      {{
+        ecs_data_services_cdp_cli_prefix
+        + ['iam', 'list-users', '--no-paginate']
+      }}
+  environment: "{{ ecs_cdp_cli_environment }}"
+  register: ecs_human_creator_users_lookup
+  changed_when: false
+  become: false
+  delegate_to: "{{ ecs_data_services_delegate_host }}"
+  connection: ssh
+  when: ecs_human_creator_crn_candidate | length == 0
+
+- name: Human creator | Match configured admin email to IAM user
+  ansible.builtin.set_fact:
+    ecs_human_creator_user_matches: >-
+      {{
+        (ecs_human_creator_users_lookup.stdout | from_json).users
+        | default([])
+        | selectattr('email', 'defined')
+        | selectattr('email', 'equalto', ecs_ldap_admin_email)
+        | list
+      }}
+  when:
+    - ecs_human_creator_users_lookup is defined
+    - not (ecs_human_creator_users_lookup.skipped | default(false))
+
+- name: Human creator | Require unique configured admin IAM user
+  ansible.builtin.assert:
+    that:
+      - ecs_human_creator_user_matches | length == 1
+    fail_msg: >-
+      {{ ecs_human_creator_purpose }} creator lookup expected exactly one IAM
+      user with email {{ ecs_ldap_admin_email }}, found {{
+      ecs_human_creator_user_matches | length }}. Set {{
+      ecs_human_creator_override_variable }} to the intended human :user: CRN.
+  when:
+    - ecs_human_creator_users_lookup is defined
+    - not (ecs_human_creator_users_lookup.skipped | default(false))
+
+- name: Human creator | Resolve effective CRN
+  ansible.builtin.set_fact:
+    ecs_human_creator_crn_effective: >-
+      {{
+        ecs_human_creator_crn_candidate
+        if ecs_human_creator_crn_candidate | length > 0
+        else (
+          ecs_human_creator_user_matches
+          | default([])
+          | map(attribute='crn')
+          | first
+          | default('')
+          | trim
+        )
+      }}
+
+- name: Human creator | Require human user CRN
+  ansible.builtin.assert:
+    that:
+      - ecs_human_creator_crn_effective | length > 0
+      - "':user:' in ecs_human_creator_crn_effective"
+      - "':machineuser:' not in (ecs_human_creator_crn_effective | lower)"
+    fail_msg: >-
+      {{ ecs_human_creator_purpose }} creation requires a human user CRN
+      containing ':user:' because machine-user workload names contain '/'.
+      Set {{ ecs_human_creator_override_variable }} or enable the ECS LDAP
+      admin user so a human creator can be resolved.
