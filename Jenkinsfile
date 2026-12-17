@@ -393,7 +393,7 @@ Kept for .tfvars.yaml / docs — typical ports: 22 SSH; 80/443 HTTP(S); 7180/718
     ANSIBLE_CONTROLLER_OUTSIDE_VPC = 'true'
     DEPLOYMENT_PORTAL_URL_VERIFY_SKIP_VPC = 'true'
     PIPELINE_STAGES = "${params.PIPELINE_STAGES?.trim() ?: ''}"
-    VALIDATION_CHECKS = 'TOOLS,AWS_CREDS,TFVARS,ANSIBLE_SYNTAX,INVENTORY'
+    VALIDATION_CHECKS = 'TOOLS,AWS_CREDS,TFVARS,INVENTORY'
     BUILD_RESULT = 'IN_PROGRESS'
     MAIL_TO = "${params.NOTIFICATION_EMAIL?.trim() ?: 'ksahu@cloudera.com'}"
   }
@@ -808,7 +808,7 @@ def defaultPipelineStages() {
 }
 
 def defaultValidationChecks() {
-  return 'TOOLS,AWS_CREDS,TFVARS,ANSIBLE_SYNTAX,INVENTORY'
+  return 'TOOLS,AWS_CREDS,TFVARS,INVENTORY'
 }
 
 def isParamEnabled(def value) {
@@ -1073,6 +1073,7 @@ def applyResolvedPipelineStages() {
   env.SELECTED_ANSIBLE_STAGES = cfg.selectedAnsibleStages
   env.REQUIRE_INVENTORY = cfg.requireInventory
   env.VALIDATE_INVENTORY = cfg.validateInventory
+  env.VALIDATE_ANSIBLE_SYNTAX = 'false'
   env.PIPELINE_ACTION = cfg.summaryLabel
   env.VALIDATION_CHECKS = cfg.validationChecks
   env.REQUIRE_ANSIBLE = cfg.runAnsible

@@ -144,7 +144,7 @@ Defaults match `.tfvars.yaml` in the repo (refresh Jenkinsfile after updates):
 | `PIPELINE_STAGES` | `VALIDATE,TERRAFORM,PORTAL,STARTSTOP_AUTOMATION` (not `CDH_INSTALL`, `MONITORING`, or `ECS_INSTALL`) |
 | `DEPLOYMENT_PORTAL_ENABLED` | `true` (bootstrap Caddy portal when `MONITORING_STACK_ENABLED` and **PORTAL** stage selected) |
 | `ECS_DATA_SERVICES_DEPLOY_ENABLED` | `false` (playbook 34 only when checked or an `ECS_DEPLOY_*` box is checked) |
-| Internal validation checks | `TOOLS,AWS_CREDS,TFVARS,ANSIBLE_SYNTAX,INVENTORY` |
+| Internal validation checks | `TOOLS,AWS_CREDS,TFVARS,INVENTORY` |
 | `ENVIRONMENT` | `development` |
 | `OWNER` | `ksahu-ygulati` |
 | `AWS_REGION` | `ap-southeast-1` |
@@ -243,16 +243,17 @@ Multiple Ansible checkboxes run **sequentially** (e.g. `PREREQS` + `CM_INSTALL` 
 
 ## Validation checks
 
-The **VALIDATE** stage runs the fixed internal set `TOOLS,AWS_CREDS,TFVARS,ANSIBLE_SYNTAX,INVENTORY`; individual validation checkboxes are no longer shown in Jenkins.
+The **VALIDATE** stage runs the fixed internal set `TOOLS,AWS_CREDS,TFVARS,INVENTORY`; individual validation checkboxes are no longer shown in Jenkins. Deployment runtime does not run `ansible-playbook --syntax-check`.
 
 | Checkbox | Check |
 |---|---|
 | `TOOLS` | Required CLI tools on the agent (`git`, `jq`, `python3`; adds `terraform` / `ansible-playbook` when those stages are selected) |
 | `AWS_CREDS` | `aws sts get-caller-identity` (credentials user or instance role) |
 | `TFVARS` | Tfvars file exists; `ENVIRONMENT`, `OWNER`, `AWS_REGION` load; AWS keypair/SG checks if `TERRAFORM` is also selected |
-| `ANSIBLE_SYNTAX` | `ansible-playbook --syntax-check` on playbooks required by selected stages; all numbered playbooks when no Ansible stage selection is available |
 | `INVENTORY` | `ansible-playbooks/inventory.ini` present (required for Ansible-only runs; auto-enabled if you skip `TERRAFORM` but select Ansible stages) |
 `INVENTORY` is auto-added to validation when Ansible stages run without `TERRAFORM`.
+
+For CI or manual repository validation outside deployment runtime, opt in with `VALIDATE_ANSIBLE_SYNTAX=true`; selected-stage scoping is used when `SELECTED_ANSIBLE_STAGES` is set, otherwise all numbered playbooks are checked.
 
 ## Input validation (Groovy — before checkout)
 

@@ -9,6 +9,8 @@ import re
 import sys
 
 jenkinsfile = Path(sys.argv[1]).read_text()
+assert "TOOLS,AWS_CREDS,TFVARS,ANSIBLE_SYNTAX,INVENTORY" not in jenkinsfile
+assert jenkinsfile.count("TOOLS,AWS_CREDS,TFVARS,INVENTORY") >= 2
 
 
 def function_body(name: str) -> str:
@@ -44,6 +46,7 @@ assert "Use DRY_RUN=true for a preview without deletion." in jenkinsfile
 
 resolved_body = function_body("applyResolvedPipelineStages")
 assert "env.SELECTED_ANSIBLE_STAGES = cfg.selectedAnsibleStages" in resolved_body
+assert "env.VALIDATE_ANSIBLE_SYNTAX = 'false'" in resolved_body
 assert "env.PIPELINE_STAGES_RESOLVED = 'true'" in resolved_body
 
 order = [
