@@ -287,9 +287,9 @@ Leave blank to use `.tfvars.yaml` / `.tfvars.env`:
 | `EXECUTION_BRANCH` | Branch to checkout (default **`main`**). For fixes on `main`, use **`main` at or after `691b943`** (PORTAL) and **`b03af5a`** (CM Auto-TLS realign, PR #188); confirm **Checkout** logs the expected commit. |
 | `NOTIFICATION_EMAIL` | Email recipient |
 | `ANSIBLE_GROUP_VARS_YAML` | Any valid Ansible `group_vars` YAML mapping; dedicated Jenkins parameters take precedence over matching keys |
-| `CM_REPO_USERNAME` | Optional archive.cloudera.com username (empty = skip; no early validation failure) |
-| `CM_REPO_PASSWORD` | Optional archive.cloudera.com password (empty = skip) |
-| `CM_LICENSE_CONTENT` | Optional multiline Cloudera license file content when no `*license*` file on the agent (empty = trial or agent file) |
+| `CM_REPO_USERNAME` | Required when `CM_INSTALL` is selected: archive.cloudera.com username |
+| `CM_REPO_PASSWORD` | Required when `CM_INSTALL` is selected: archive.cloudera.com password |
+| `CM_LICENSE_CONTENT` | Required when `CM_INSTALL` is selected: complete multiline Cloudera license file content |
 | `MONITORING_STACK_ENABLED` | When checked (default), sets Ansible `monitoring_stack_enabled: true` for playbook `28` (Grafana/Prometheus/Alertmanager/cAdvisor). Uncheck to skip. Overrides `monitoring_stack_enabled` in `ANSIBLE_GROUP_VARS_YAML` if both are set. |
 
 **Deployment portal (playbook 10) and CM verify (25)** use two URL verification tiers (detail: `ansible-playbooks/docs/OPERATIONS_GUIDE.md` § Service URL verification tiers):
@@ -351,18 +351,13 @@ ansible-playbook -i inventory.ini 27_setup_cm_autotls.yml -e cm_autotls_force_ru
 
 ## License and CM archive credentials
 
-For **CM_INSTALL** and later, Ansible resolves archive credentials from (first match wins):
+When **CM_INSTALL** is selected, Check Parameters requires:
 
-1. Jenkins `CM_REPO_USERNAME` + `CM_REPO_PASSWORD` (both must be set; either empty is ignored)
-2. `ansible-playbooks/*info.txt` with `login:` / `password:` lines on the agent
-3. `cm_repo_username` / `cm_repo_password` in `group_vars/all.yml` or `ANSIBLE_GROUP_VARS_YAML`
+1. Jenkins `CM_REPO_USERNAME`
+2. Jenkins `CM_REPO_PASSWORD`
+3. Jenkins `CM_LICENSE_CONTENT` containing the complete license file
 
-Optional Jenkins CM creds do **not** fail validation or prereq stages when left empty.
-
-License file (optional — CM can use trial):
-
-1. Jenkins `CM_LICENSE_CONTENT` textarea (written to `jenkins/artifacts/cm-license.txt` at runtime)
-2. `ansible-playbooks/*license*` or `license.txt` on the agent
+Validation runs before checkout and before Terraform or Ansible mutation. The license content is written to `jenkins/artifacts/cm-license.txt` at runtime. Agent `*info.txt`, `group_vars` archive credentials, agent license files, and CM trial activation are not accepted as substitutes for a Jenkins **CM_INSTALL** run.
 
 **PREREQS** and **IDENTITY** never need license or archive creds.
 
@@ -691,12 +686,14 @@ keypair_name_suffix: pvc-new-keypair
 
 **CM credentials warning (phase 1–2):** `No CM archive credentials from env or *info.txt` is expected for `PREREQS` / `IDENTITY` — CM archive login is only required from phase 3 (`CM_INSTALL`) onward.
 
-### Missing license or CM credentials (phase 3+)
+### Missing license or CM credentials (`CM_INSTALL`)
 
 | Symptom | Fix |
 |---|---|
-| `No license file found` | Place `*license*` in `ansible-playbooks/`, or let CM use trial license (`26_setup_cm_license.yml`) |
-| CM repo download fails | Place `*info.txt` in `ansible-playbooks/`, or set `cm_repo_username` / `cm_repo_password` in `group_vars/all.yml` |
+| `CM_LICENSE_CONTENT is required when CM_INSTALL is selected` | Paste the complete license file into the Jenkins `CM_LICENSE_CONTENT` parameter |
+| `CM_REPO_USERNAME` / `CM_REPO_PASSWORD` required | Set both Jenkins archive credential parameters |
+
+These errors are reported by **Check Parameters** before checkout. Standalone Ansible runs may still use documented playbook variables or files, but Jenkins `CM_INSTALL` requires explicit job parameters.
 
 ## Local testing
 

@@ -11,6 +11,12 @@ import sys
 jenkinsfile = Path(sys.argv[1]).read_text()
 assert "TOOLS,AWS_CREDS,TFVARS,ANSIBLE_SYNTAX,INVENTORY" not in jenkinsfile
 assert jenkinsfile.count("TOOLS,AWS_CREDS,TFVARS,INVENTORY") >= 2
+assert "CM_REPO_USERNAME is required when CM_INSTALL is selected." in jenkinsfile
+assert "CM_REPO_PASSWORD is required when CM_INSTALL is selected." in jenkinsfile
+assert "CM_LICENSE_CONTENT is required when CM_INSTALL is selected" in jenkinsfile
+assert "CM_LICENSE_CONTENT empty — CM phase uses agent *license* file or trial license." not in jenkinsfile
+assert "archive creds may come from *info.txt or group_vars/all.yml." not in jenkinsfile
+assert jenkinsfile.index("stage('Check Parameters')") < jenkinsfile.index("stage('Prepare Workspace')")
 
 
 def function_body(name: str) -> str:

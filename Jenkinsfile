@@ -253,12 +253,12 @@ Kept for .tfvars.yaml / docs — typical ports: 22 SSH; 80/443 HTTP(S); 7180/718
     password(name: 'AD_KDC_ADMIN_PASSWORD', defaultValue: '', description: 'AD only: CM Kerberos credential-import password. Empty = AD_JOIN_PASSWORD.')
     string(name: 'AD_LDAP_BIND_DN', defaultValue: '', description: 'AD only: full bind DN used by CM LDAP searches. Empty = config.yml ad_ldap_bind_dn.')
     password(name: 'AD_LDAP_BIND_PASSWORD', defaultValue: '', description: 'AD only: CM LDAP bind password. Empty = AD_JOIN_PASSWORD.')
-    string(name: 'CM_REPO_USERNAME', defaultValue: '', description: 'Optional archive.cloudera.com username (empty = all.yml, *info.txt, or skip)')
-    password(name: 'CM_REPO_PASSWORD', defaultValue: '', description: 'Optional archive.cloudera.com password (empty = all.yml, *info.txt, or skip)')
+    string(name: 'CM_REPO_USERNAME', defaultValue: '', description: 'Required for CM_INSTALL: archive.cloudera.com username')
+    password(name: 'CM_REPO_PASSWORD', defaultValue: '', description: 'Required for CM_INSTALL: archive.cloudera.com password')
     text(
       name: 'CM_LICENSE_CONTENT',
       defaultValue: '',
-      description: 'Optional Cloudera license file content (multiline). Used when no *license* file on agent. Empty = trial or existing file on agent.'
+      description: 'Required for CM_INSTALL: complete Cloudera license file content (multiline).'
     )
     booleanParam(
       name: 'MONITORING_STACK_ENABLED',
@@ -1559,14 +1559,15 @@ def validatePipelineInputs() {
   if (stages.contains('CDH_INSTALL') && !stages.contains('CM_INSTALL')) {
     echo 'WARN: CDH_INSTALL without CM_INSTALL — the target must already have PostgreSQL and Cloudera Manager installed.'
   }
-  def cmStages = ['CM_INSTALL', 'CM_TLS_KRB_LDAP', 'CDH_INSTALL', 'ECS_INSTALL']
-  if (stages.any { it in cmStages }) {
-    if (!cmLicenseContentProvided(params.CM_LICENSE_CONTENT?.toString() ?: '')) {
-      echo 'INFO: CM_LICENSE_CONTENT empty — CM phase uses agent *license* file or trial license.'
-    }
-    // Do not read params.CM_REPO_PASSWORD here — Jenkins blocks password params outside withCredentials/withEnv in stages.
+  if (stages.contains('CM_INSTALL')) {
     if (!params.CM_REPO_USERNAME?.trim()) {
-      echo 'INFO: CM_REPO_USERNAME empty — archive creds may come from *info.txt or group_vars/all.yml.'
+      validationFail('CM_REPO_USERNAME is required when CM_INSTALL is selected.')
+    }
+    if (!env.CM_REPO_PASSWORD?.trim()) {
+      validationFail('CM_REPO_PASSWORD is required when CM_INSTALL is selected.')
+    }
+    if (!cmLicenseContentProvided(params.CM_LICENSE_CONTENT?.toString() ?: '')) {
+      validationFail('CM_LICENSE_CONTENT is required when CM_INSTALL is selected; paste the complete license file content.')
     }
   }
   if (stages.contains('TERRAFORM') && stages.any { it in orderedAnsibleStageIds() } && params.DRY_RUN) {
