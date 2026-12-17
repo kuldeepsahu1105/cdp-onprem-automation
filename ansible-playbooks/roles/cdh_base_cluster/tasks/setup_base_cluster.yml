@@ -3549,14 +3549,14 @@
   changed_when: false
   delegate_to: "{{ cm_cluster_module_delegate_to }}"
 
-- name: Require healthy enabled base cluster services
-  ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/verify_base_cluster_service_health.yml"
-
 - name: Verify and repair Hive Metastore Service Monitor canary
   ansible.builtin.import_tasks: repair_hive_servicemonitor_canary.yml
   when:
     - base_cluster_verify_hive_metastore_canary | default(true) | bool
     - "'hive' in base_cluster_runtime_service_names"
+
+- name: Require healthy enabled base cluster services
+  ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/verify_base_cluster_service_health.yml"
 
 - name: Check ZooKeeper roles
   ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/verify_base_cluster_zookeeper_servers.yml"

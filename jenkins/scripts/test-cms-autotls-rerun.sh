@@ -103,6 +103,11 @@ assert "failed_checks[:3]" in health_tasks
 assert "HIVEMETASTORE_CANARY_HEALTH" in canary_tasks
 assert "restart CMS to reload Service Monitor Hive client configuration" in canary_tasks
 assert "base_cluster_hive_canary_healthy_after_cms_restart" in canary_tasks
+assert base_tasks.index(
+    "- name: Verify and repair Hive Metastore Service Monitor canary"
+) < base_tasks.index(
+    "- name: Require healthy enabled base cluster services"
+)
 assert canary_tasks.index(
     "restart CMS to reload Service Monitor Hive client configuration"
 ) < canary_tasks.index(
