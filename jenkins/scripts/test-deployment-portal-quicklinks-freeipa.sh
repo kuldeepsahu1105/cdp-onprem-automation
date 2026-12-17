@@ -147,6 +147,8 @@ assert '<span class="tile-label">ECS</span>' in index
 assert "ctx.identity.ipa_ui_modern_url" in index
 assert "ctx.identity.ipa_ui_legacy_url" in index
 assert "ipa_legacy_url != ipa_tile_url" in index
+assert "ctx.monitoring.cadvisor_url_direct" in index
+assert "cadvisor_tile_url = ctx.monitoring.cadvisor_path_url" not in index
 for unwanted in ("Ranger Admin", "Ozone Recon UI", "HDFS NameNode UI", "Knox Gateway"):
     assert unwanted in base_urls
     assert unwanted not in index
