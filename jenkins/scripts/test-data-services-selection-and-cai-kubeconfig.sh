@@ -275,7 +275,7 @@ assert "ecs_coredns_kubeconfig_path" in combined
 
 assert group_vars["ecs_cde_virtual_cluster_name_max_length"] == 30
 assert group_vars["ecs_cde_virtual_cluster_prefix_max_length"] == 8
-assert group_vars["ecs_cde_virtual_cluster_spark_version"] == ""
+assert group_vars["ecs_cde_virtual_cluster_spark_version"] == "SPARK3"
 assert group_vars["ecs_cde_virtual_cluster_spark_os_name"] == "SECURITYHARDENED"
 assert group_vars["ecs_cdw_dwx_login_username"] == "{{ ecs_ldap_admin_username }}"
 assert group_vars["ecs_cdw_dwx_login_password"] == "{{ ecs_ldap_admin_password }}"
@@ -288,11 +288,7 @@ assert "<= ecs_cde_virtual_cluster_name_max_length | int" in cde_vc_text
 assert "deployment_prefix[:prefix_length]" in cde_vc_text
 assert "stable_tail" in cde_vc_text
 assert "start and end with an" in cde_vc_text
-assert "'describe-service'," in cde_vc_text
-assert "ecs_cde_vc_service_description.stdout | from_json" in cde_vc_text
-assert "CDE 1.27.0 / Data Services 1.5.5" in cde_vc_text
-assert "does not support Runtime 7.3.4 or newer" in cde_vc_text
-assert "ecs_cde_virtual_cluster_spark_version | default(omit, true)" in cde_vc_text
+assert 'spark_version: "{{ ecs_cde_virtual_cluster_spark_version }}"' in cde_vc_text
 assert 'spark_os_name: "{{ ecs_cde_virtual_cluster_spark_os_name }}"' in cde_vc_text
 assert "CDE VC | Require successful Virtual Cluster creation" not in cde_vc_text
 assert "failed_when: false" not in cde_vc_text

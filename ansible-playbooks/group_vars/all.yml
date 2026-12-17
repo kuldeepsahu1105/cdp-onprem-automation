@@ -1855,10 +1855,9 @@ ecs_cde_control_plane_namespace: cdp
 ecs_cde_diagnostics_log_since: 20m
 ecs_cde_diagnostics_log_tail: 300
 ecs_cde_virtual_cluster_name: "{{ ecs_cde_service_name }}-vc"
-# Leave the Spark API enum empty so the private control plane selects its
-# compatible runtime catalog. Older schemas reject the newer SPARK3_5_4 enum
-# even when their backend auto-selects Spark 3.5.4.
-ecs_cde_virtual_cluster_spark_version: ""
+# CDE 1.27 UI displays Spark 3.5.4, while its private createVc API accepts the
+# legacy SPARK3 selector and maps it to that catalog.
+ecs_cde_virtual_cluster_spark_version: SPARK3
 ecs_cde_virtual_cluster_spark_os_name: SECURITYHARDENED
 # Try the stable base name first, then -1, -2, ... only when retained
 # completed-deletion history or another non-reusable record reserves a name.

@@ -1,54 +1,4 @@
 ---
-- name: CDE VC | Describe effective CDE service
-  ansible.builtin.command:
-    argv: >-
-      {{
-        ecs_data_services_cdp_cli_prefix
-        + [
-          'de',
-          'describe-service',
-          '--cluster-id',
-          ecs_cde_service.service.clusterId
-        ]
-      }}
-  environment: "{{ ecs_cdp_cli_environment }}"
-  register: ecs_cde_vc_service_description
-  changed_when: false
-  become: false
-  delegate_to: "{{ ecs_data_services_delegate_host }}"
-  connection: ssh
-
-- name: CDE VC | Resolve compatibility versions
-  ansible.builtin.set_fact:
-    ecs_cde_service_version_effective: >-
-      {{
-        (ecs_cde_vc_service_description.stdout | from_json)
-        .get('service', {})
-        .get('version', 'unknown')
-      }}
-    ecs_cde_base_runtime_version_effective: >-
-      {{ cdh_version.split('.')[:3] | join('.') }}
-
-- name: CDE VC | Require a supported CDE and Runtime combination
-  ansible.builtin.assert:
-    that:
-      - >-
-        not (
-          ecs_cde_service_version_effective
-          is match('^1[.]27[.]0(?:$|[-+])')
-          and ecs_cde_base_runtime_version_effective
-          is version('7.3.4', '>=')
-        )
-    fail_msg: >-
-      CDE {{ ecs_cde_service_version_effective }} cannot create a Virtual
-      Cluster against Cloudera Runtime
-      {{ ecs_cde_base_runtime_version_effective }}. Cloudera's Data Engineering
-      1.5.5 compatibility matrix states that CDE 1.27.0 / Data Services 1.5.5
-      SP4 does not support Runtime 7.3.4 or newer, so no Spark or OS image
-      selection has a matching runtime catalog. Use Runtime 7.3.2 or older,
-      or upgrade Data Services/CDE to a release whose published matrix supports
-      Runtime {{ ecs_cde_base_runtime_version_effective }}.
-
 - name: CDE VC | List authoritative Virtual Clusters
   ansible.builtin.command:
     argv: >-
@@ -360,8 +310,7 @@
     cpu_requests: "{{ ecs_cde_virtual_cluster_cpu_requests }}"
     memory_requests: "{{ ecs_cde_virtual_cluster_memory_requests }}"
     tier: "{{ ecs_cde_virtual_cluster_tier }}"
-    spark_version: >-
-      {{ ecs_cde_virtual_cluster_spark_version | default(omit, true) }}
+    spark_version: "{{ ecs_cde_virtual_cluster_spark_version }}"
     spark_os_name: "{{ ecs_cde_virtual_cluster_spark_os_name }}"
     endpoint_tls: "{{ ecs_data_services_verify_tls | default(false) | bool }}"
     wait: false

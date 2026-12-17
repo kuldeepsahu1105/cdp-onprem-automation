@@ -1635,18 +1635,12 @@ FreeIPA server administrator, which is not automatically a control-plane login
 identity. Posting directly to the callback or using the wrong identity can
 return the JavaScript challenge page with HTTP 200 but no session token.
 
-CDE Virtual Cluster creation leaves the Spark API enum empty by default so the
-private control plane selects its compatible catalog, while explicitly using
-the `SECURITYHARDENED` image. Some private-control-plane schemas reject the
-newer `SPARK3_5_4` request enum even though the backend auto-selects Spark
-3.5.4. Before creation, automation reads the detailed CDE service version with
-`de describe-service`. Cloudera's Data Engineering 1.5.5 compatibility matrix
-explicitly states that CDE 1.27.0 / Data Services 1.5.5 SP4 does not support
-Runtime 7.3.4 or newer. Automation therefore stops before `createVc` with that
-compatibility explanation instead of reporting a misleading missing
-runtime-catalog tuple. Use Runtime 7.3.2 or older, or upgrade Data Services/CDE
-to a release whose published matrix supports the configured Runtime. Catalog
-values remain configurable through `ecs_cde_virtual_cluster_spark_version` and
+CDE 1.27's UI displays Spark 3.5.4, but its private `createVc` API schema uses
+the legacy `SPARK3` request enum to select that catalog and rejects the newer
+`SPARK3_5_4` enum with HTTP 400. Virtual Cluster creation therefore defaults
+to `SPARK3` with the `SECURITYHARDENED` image, matching the catalog exposed by
+the live UI. Both values remain configurable through
+`ecs_cde_virtual_cluster_spark_version` and
 `ecs_cde_virtual_cluster_spark_os_name`.
 
 **Bare metal / private network (no public IP):** Set `deployment_environment: baremetal` (or `deployment_portal_access_profile: private`). The portal index shows only private-network URLs — typically `http://<ops-fqdn>:81/` when `deployment_portal_prefer_fqdn_urls: true`, or `http://<management-ip>:81/` otherwise. pgAdmin stays on port `5050` on the same ops host; database is **cldr-mngr** PostgreSQL. Caddy lab hostnames use the ops management IP (often `caddy_vhost_dns_mode: flat` with IPA/AD DNS).
