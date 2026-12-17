@@ -508,7 +508,6 @@
         if (
           deployment_portal_ecs_present | default(false) | bool
           and deployment_portal_ecs_service_deployed | default(false) | bool
-          and deployment_portal_ecs_ds_catalog_cache_effective | default('') | length > 0
           and (
             item.key in ['cdw', 'cde', 'cai']
             or item.key in _selected_services

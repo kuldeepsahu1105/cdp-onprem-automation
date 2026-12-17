@@ -187,6 +187,9 @@ assert "/hosts?view=full" in live_stats
 assert "/services?view=summary" in live_stats
 assert "/parcels?view=summary" in live_stats
 assert "failed_when: false" in live_stats
+data_service_fallback = facts.split("_fallback_url:", 1)[1].split("_url:", 1)[0]
+assert "deployment_portal_ecs_ds_catalog_cache_effective" not in data_service_fallback
+assert "item.key in ['cdw', 'cde', 'cai']" in data_service_fallback
 assert "deployment_portal_postgres_connect_host:" in load_host_facts
 assert "hostvars['localhost']['deployment_portal_postgres_connect_host']" in load_host_facts
 assert live_stats_payload == legacy_live_stats_payload
