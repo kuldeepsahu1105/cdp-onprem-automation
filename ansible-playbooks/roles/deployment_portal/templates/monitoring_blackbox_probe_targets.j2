@@ -44,7 +44,7 @@
     probe: cm_api_https
     service: cloudera_manager
 - module: http_2xx_ssl
-  target: "https://{{ _cm_priv }}:{{ cm_http_port | default(7180) }}/"
+  target: "https://{{ _cm_priv }}:{{ cm_https_port | default(7183) }}/"
   labels:
     probe: cm_ui_https
     service: cloudera_manager
@@ -67,17 +67,17 @@
     probe: pgadmin_container
     service: pgadmin
 - module: http_2xx
-  target: "http://{{ monitoring_grafana_container | default('cldr-mon-grafana') }}:3000/login"
+  target: "http://{{ monitoring_grafana_container | default('cldr-mon-grafana') }}:3000{{ '' if (caddy_vhost_enabled | default(false) | bool) else '/grafana' }}/login"
   labels:
     probe: grafana_ui
     service: grafana
 - module: http_2xx
-  target: "http://{{ monitoring_prometheus_container | default('cldr-mon-prometheus') }}:9090/-/healthy"
+  target: "http://{{ monitoring_prometheus_container | default('cldr-mon-prometheus') }}:9090{{ '' if (caddy_vhost_enabled | default(false) | bool) else '/prometheus' }}/-/healthy"
   labels:
     probe: prometheus_health
     service: prometheus
 - module: http_2xx
-  target: "http://{{ monitoring_alertmanager_container | default('cldr-mon-alertmanager') }}:9093/-/healthy"
+  target: "http://{{ monitoring_alertmanager_container | default('cldr-mon-alertmanager') }}:9093{{ '' if (caddy_vhost_enabled | default(false) | bool) else '/alertmanager' }}/-/healthy"
   labels:
     probe: alertmanager_health
     service: alertmanager

@@ -10,6 +10,9 @@ alerting:
     - static_configs:
         - targets:
             - {{ monitoring_alertmanager_container }}:9093
+{% if not (caddy_vhost_enabled | default(false) | bool) %}
+      path_prefix: /alertmanager
+{% endif %}
 
 {% if monitoring_alert_rules_enabled | default(true) | bool %}
 rule_files:
@@ -18,6 +21,9 @@ rule_files:
 
 scrape_configs:
   - job_name: prometheus
+{% if not (caddy_vhost_enabled | default(false) | bool) %}
+    metrics_path: /prometheus/metrics
+{% endif %}
     static_configs:
       - targets:
           - localhost:9090

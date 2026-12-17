@@ -16,6 +16,16 @@ monitoring_env = (role_templates / "monitoring_docker-compose.env.j2").read_text
 compat_monitoring_env = (
     compat_templates / "monitoring_docker-compose.env.j2"
 ).read_text()
+datasources = (role_templates / "grafana_datasources.yml.j2").read_text()
+compat_datasources = (compat_templates / "grafana_datasources.yml.j2").read_text()
+prometheus = (role_templates / "monitoring_prometheus.yml.j2").read_text()
+compat_prometheus = (compat_templates / "monitoring_prometheus.yml.j2").read_text()
+blackbox_targets = (
+    role_templates / "monitoring_blackbox_probe_targets.j2"
+).read_text()
+compat_blackbox_targets = (
+    compat_templates / "monitoring_blackbox_probe_targets.j2"
+).read_text()
 verify = (
     root
     / "ansible-playbooks/roles/deployment_portal/tasks"
@@ -27,6 +37,9 @@ compat_verify = (
 
 assert caddy == compat_caddy
 assert monitoring_env == compat_monitoring_env
+assert datasources == compat_datasources
+assert prometheus == compat_prometheus
+assert blackbox_targets == compat_blackbox_targets
 assert "name: deployment_portal" in compat_verify
 assert "tasks_from: verify_deployment_portal_monitoring" in compat_verify
 assert (
@@ -44,8 +57,30 @@ assert (
     "ALERTMANAGER_WEB_ROUTE_PREFIX={{ ('/' if "
     "(caddy_vhost_enabled | default(false) | bool) else '/alertmanager')"
 ) in monitoring_env
+assert (
+    "url: http://{{ monitoring_prometheus_container }}:9090{{ '' if "
+    "(caddy_vhost_enabled | default(false) | bool) else '/prometheus' }}"
+) in datasources
+assert (
+    "url: http://{{ monitoring_alertmanager_container }}:9093{{ '' if "
+    "(caddy_vhost_enabled | default(false) | bool) else '/alertmanager' }}"
+) in datasources
+assert "metrics_path: /prometheus/metrics" in prometheus
+assert "path_prefix: /alertmanager" in prometheus
+assert "cm_https_port | default(7183)" in blackbox_targets
+for service, port, prefix in (
+    ("grafana", "3000", "/grafana"),
+    ("prometheus", "9090", "/prometheus"),
+    ("alertmanager", "9093", "/alertmanager"),
+):
+    assert (
+        f":{port}{{{{ '' if (caddy_vhost_enabled | default(false) | bool) "
+        f"else '{prefix}' }}}}"
+    ) in blackbox_targets
 assert '"{{ _monitoring_local_base }}/prometheus/-/healthy"' in verify
 assert '"{{ _monitoring_local_base }}/grafana/login"' in verify
+assert "/api/datasources/uid/prometheus/health" in verify
+assert "up%7Bjob%3D%22prometheus%22%7D" in verify
 
 print("monitoring Caddy route-prefix checks passed")
 PY

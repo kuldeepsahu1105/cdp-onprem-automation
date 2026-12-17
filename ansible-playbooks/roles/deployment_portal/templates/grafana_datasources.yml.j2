@@ -9,7 +9,7 @@ datasources:
     uid: prometheus
     type: prometheus
     access: proxy
-    url: http://{{ monitoring_prometheus_container }}:9090
+    url: http://{{ monitoring_prometheus_container }}:9090{{ '' if (caddy_vhost_enabled | default(false) | bool) else '/prometheus' }}
     isDefault: true
     editable: false
     jsonData:
@@ -21,7 +21,7 @@ datasources:
     uid: alertmanager
     type: alertmanager
     access: proxy
-    url: http://{{ monitoring_alertmanager_container }}:9093
+    url: http://{{ monitoring_alertmanager_container }}:9093{{ '' if (caddy_vhost_enabled | default(false) | bool) else '/alertmanager' }}
     editable: false
     jsonData:
       implementation: prometheus
