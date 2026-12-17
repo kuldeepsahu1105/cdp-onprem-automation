@@ -259,8 +259,8 @@ assert "JOIN services s" in deployed_services_discovery
 assert "service_type = 'ECS'" in deployed_services_discovery
 assert "deployment_portal_postgres_inv" in deployed_services_discovery
 assert "failed_when: false" in deployed_services_discovery
-assert "Check whether Radar is deployed on ECS" in deployed_services_discovery
-assert "deployment.apps/" in deployed_services_discovery
+assert "Check whether Radar is deployed on ECS" in facts
+assert "deployment.apps/" in facts
 assert "serviceRedirect/[^/]+" not in discovery
 assert "is match('^/cmf/services/[0-9]+$')" in discovery
 assert "cm_external_url" in discovery

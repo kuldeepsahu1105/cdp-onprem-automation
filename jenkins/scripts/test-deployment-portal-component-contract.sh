@@ -118,6 +118,8 @@ assert "deployment_portal_data_service_links" in sanitized_links
 assert "deployment_portal_dynamic_links" in facts
 assert "Discover Cloudera Manager ECS links before deployment-aware URL gating" in facts
 assert "Mark ECS deployed when Cloudera Manager exposes a numeric service ID" in facts
+assert "Mark base cluster deployed when ECS is confirmed" in facts
+assert facts.index("Mark ECS deployed when Cloudera Manager exposes a numeric service ID") < facts.index("Check whether Radar is deployed on ECS")
 assert "Query base cluster services when PostgreSQL discovery is unavailable" in facts
 assert "deployment_portal_base_cluster_services_probe.json['items']" in facts
 assert "deployment_portal_base_cluster_portal_urls.links | default([])" in facts
