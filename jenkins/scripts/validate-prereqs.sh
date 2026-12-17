@@ -102,6 +102,69 @@ if is_enabled "${RUN_DESTROY_STACK:-false}" && ! is_enabled "${REQUIRE_TERRAFORM
   destroy_stack_only=true
 fi
 
+selected_ansible_syntax_playbooks() {
+  local selected="${SELECTED_ANSIBLE_STAGES:-}"
+  local stage playbook
+  local -a playbooks=() selected_stages=()
+
+  add_playbook() {
+    local playbook="$1" existing
+    for existing in "${playbooks[@]}"; do
+      [[ "$existing" == "$playbook" ]] && return 0
+    done
+    playbooks+=("$playbook")
+  }
+
+  if [[ -z "$selected" ]] && ! is_enabled "${RUN_STARTSTOP_AUTOMATION:-false}"; then
+    find . -maxdepth 1 -name '[0-9]*.yml' -type f -print | sort
+    return 0
+  fi
+
+  IFS=',' read -r -a selected_stages <<<"$selected"
+  for stage in "${selected_stages[@]}"; do
+    case "${stage//[[:space:]]/}" in
+      PREREQS)
+        for playbook in \
+          00_setup_ssh_preqs.yml 01_install_collection.yml 02_set_hostname.yml \
+          03_create_etc_hosts.yml 04_setup_autossh.yml 05_disable_selinux.yml \
+          06_prereq_setup.yml 07_prereq_setup_002.yml 08_prereq_setup_003.yml \
+          09_verify_os_prereqs.yml; do
+          add_playbook "$playbook"
+        done
+        ;;
+      PORTAL)
+        add_playbook 10_setup_deployment_portal.yml
+        add_playbook 35_sync_deployment_portal_access.yml
+        ;;
+      MONITORING) add_playbook 32_setup_monitoring_stack.yml ;;
+      IDENTITY) add_playbook 11_identity_setup.yml ;;
+      CM_INSTALL)
+        for playbook in \
+          20_setup_cm_repos.yml 22_download_repos.yml 23_setup_postgres.yml \
+          24_start_cm.yml 25_verify_cm.yml 26_setup_cm_license.yml; do
+          add_playbook "$playbook"
+        done
+        ;;
+      CM_TLS_KRB_LDAP)
+        for playbook in 27_setup_cm_autotls.yml 28_setup_cm_cms.yml 29_setup_cm_ldap.yml 30_setup_cm_krbs.yml; do
+          add_playbook "$playbook"
+        done
+        ;;
+      CDH_INSTALL) add_playbook 31_setup_base_cluster.yml ;;
+      ECS_INSTALL) add_playbook 33_setup_ecs_cluster.yml ;;
+      ECS_POST_INSTALL_TASKS) add_playbook 34_setup_ecs_post_install.yml ;;
+      ECS_DATA_SERVICES) add_playbook 34_setup_ecs_data_services.yml ;;
+      ECS_CLEANUP) add_playbook 98_cleanup_cluster_services.yml ;;
+    esac
+  done
+
+  if is_enabled "${RUN_STARTSTOP_AUTOMATION:-false}"; then
+    add_playbook 37_run_ipaserver_ec2_startstop.yml
+  fi
+
+  printf '%s\n' "${playbooks[@]}"
+}
+
 # Fast PyYAML parse (no inventory/ansible); catches broken when: list items before syntax-check.
 if [[ "$destroy_stack_only" == true ]]; then
   log "Skipping Ansible YAML/contract checks (DESTROY_STACK-only build)"
@@ -116,12 +179,13 @@ if should_validate "${VALIDATE_ANSIBLE_SYNTAX:-true}" "ANSIBLE_SYNTAX"; then
   # shellcheck disable=SC1091
   source "$REPO_ROOT/jenkins/scripts/ensure-ansible.sh"
   export PATH="${HOME}/.local/bin:${PATH}"
-  log "Ansible syntax check (ansible-playbooks/)"
+  log "Ansible syntax check for selected pipeline stages (ansible-playbooks/)"
   cd "$REPO_ROOT/ansible-playbooks"
   while IFS= read -r pb; do
+    [[ -n "$pb" ]] || continue
     ansible-playbook --syntax-check "$pb" >/dev/null
     log "  syntax OK: $(basename "$pb")"
-  done < <(find . -maxdepth 1 -name '[0-9]*.yml' -type f | sort)
+  done < <(selected_ansible_syntax_playbooks)
 else
   log "Skipping Ansible syntax check"
 fi

@@ -135,3 +135,62 @@ assert "ECS cleanup left ingress host port 80 or 443 occupied" in cleanup_playbo
 
 print("Role branch Jenkins phase selection checks passed")
 PY
+
+python3 - "$repo_root/jenkins/scripts/validate-prereqs.sh" <<'PY'
+from pathlib import Path
+import sys
+
+text = Path(sys.argv[1]).read_text()
+
+assert "selected_ansible_syntax_playbooks()" in text
+assert "add_playbook 10_setup_deployment_portal.yml" in text
+assert "add_playbook 35_sync_deployment_portal_access.yml" in text
+assert "MONITORING) add_playbook 32_setup_monitoring_stack.yml" in text
+assert "IDENTITY) add_playbook 11_identity_setup.yml" in text
+assert "CM_TLS_KRB_LDAP)" in text
+assert "CDH_INSTALL) add_playbook 31_setup_base_cluster.yml" in text
+assert "ECS_INSTALL) add_playbook 33_setup_ecs_cluster.yml" in text
+assert "ECS_CLEANUP) add_playbook 98_cleanup_cluster_services.yml" in text
+assert "add_playbook 37_run_ipaserver_ec2_startstop.yml" in text
+assert "done < <(selected_ansible_syntax_playbooks)" in text
+PY
+
+is_enabled() {
+  case "${1:-}" in
+    true|TRUE|1|yes|YES) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+source <(
+  sed -n \
+    '/^selected_ansible_syntax_playbooks() {/,/^}$/p' \
+    "$repo_root/jenkins/scripts/validate-prereqs.sh"
+)
+
+cd "$repo_root/ansible-playbooks"
+mapfile -t portal_playbooks < <(
+  SELECTED_ANSIBLE_STAGES="PORTAL,MONITORING" \
+    RUN_STARTSTOP_AUTOMATION=true \
+    selected_ansible_syntax_playbooks
+)
+[[ "${portal_playbooks[*]}" == \
+  "10_setup_deployment_portal.yml 35_sync_deployment_portal_access.yml 32_setup_monitoring_stack.yml 37_run_ipaserver_ec2_startstop.yml" ]]
+[[ " ${portal_playbooks[*]} " != *" 11_identity_setup.yml "* ]]
+
+mapfile -t identity_playbooks < <(
+  SELECTED_ANSIBLE_STAGES="IDENTITY" \
+    RUN_STARTSTOP_AUTOMATION=false \
+    selected_ansible_syntax_playbooks
+)
+[[ "${identity_playbooks[*]}" == "11_identity_setup.yml" ]]
+
+mapfile -t full_playbooks < <(
+  SELECTED_ANSIBLE_STAGES="" \
+    RUN_STARTSTOP_AUTOMATION=false \
+    selected_ansible_syntax_playbooks
+)
+[[ " ${full_playbooks[*]} " == *" ./10_setup_deployment_portal.yml "* ]]
+[[ " ${full_playbooks[*]} " == *" ./11_identity_setup.yml "* ]]
+
+echo "Selected Ansible syntax scope checks passed"

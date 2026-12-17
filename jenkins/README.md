@@ -250,7 +250,7 @@ The **VALIDATE** stage runs the fixed internal set `TOOLS,AWS_CREDS,TFVARS,ANSIB
 | `TOOLS` | Required CLI tools on the agent (`git`, `jq`, `python3`; adds `terraform` / `ansible-playbook` when those stages are selected) |
 | `AWS_CREDS` | `aws sts get-caller-identity` (credentials user or instance role) |
 | `TFVARS` | Tfvars file exists; `ENVIRONMENT`, `OWNER`, `AWS_REGION` load; AWS keypair/SG checks if `TERRAFORM` is also selected |
-| `ANSIBLE_SYNTAX` | `ansible-playbook --syntax-check` on all numbered playbooks |
+| `ANSIBLE_SYNTAX` | `ansible-playbook --syntax-check` on playbooks required by selected stages; all numbered playbooks when no Ansible stage selection is available |
 | `INVENTORY` | `ansible-playbooks/inventory.ini` present (required for Ansible-only runs; auto-enabled if you skip `TERRAFORM` but select Ansible stages) |
 `INVENTORY` is auto-added to validation when Ansible stages run without `TERRAFORM`.
 
