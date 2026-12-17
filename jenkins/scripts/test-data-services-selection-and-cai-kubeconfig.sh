@@ -275,6 +275,8 @@ assert "ecs_coredns_kubeconfig_path" in combined
 
 assert group_vars["ecs_cde_virtual_cluster_name_max_length"] == 30
 assert group_vars["ecs_cde_virtual_cluster_prefix_max_length"] == 8
+assert group_vars["ecs_cde_virtual_cluster_spark_version"] == "SPARK3_5_4"
+assert group_vars["ecs_cde_virtual_cluster_spark_os_name"] == "REDHAT"
 cde_vc_text = (
     root
     / "ansible-playbooks/roles/ecs/tasks/ecs_data_service_cde_virtual_cluster.yml"
@@ -284,6 +286,8 @@ assert "<= ecs_cde_virtual_cluster_name_max_length | int" in cde_vc_text
 assert "deployment_prefix[:prefix_length]" in cde_vc_text
 assert "stable_tail" in cde_vc_text
 assert "start and end with an" in cde_vc_text
+assert 'spark_version: "{{ ecs_cde_virtual_cluster_spark_version }}"' in cde_vc_text
+assert 'spark_os_name: "{{ ecs_cde_virtual_cluster_spark_os_name }}"' in cde_vc_text
 assert "CDE VC | Require successful Virtual Cluster creation" not in cde_vc_text
 assert "failed_when: false" not in cde_vc_text
 configured_vc_name = "autodeploytest-ecs-cluster-de-vc"
@@ -666,6 +670,9 @@ assert "Require Hive pods to use FILE credential cache" in cdw_vw
 assert "/dwx/api/v2/environments/" in cdw_dwx_module
 assert "/llaps?start" in cdw_dwx_module
 assert "/authenticate/callback/local" in cdw_dwx_module
+assert "/authenticate/login?" in cdw_dwx_module
+assert "NoRedirectHandler" in cdw_dwx_module
+assert "parse_qs" in cdw_dwx_module
 assert "cdw_private_dwx:" in cdw_vw
 assert "resourceTemplate" in cdw_vw
 assert "cdp-pvt-session-token" in cdw_dwx_module

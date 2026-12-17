@@ -1625,6 +1625,17 @@ current run, and finally resolves the existing IAM user whose email matches
 creator is required. Model Registry uses the same resolver with
 `ecs_model_registry_creator_crn`, preventing the same missing-fact failure.
 
+**Private-console and CDE runtime compatibility:** Exact DWX requests first
+call `/authenticate/login` without following its redirect, retain the initial
+cookie, read the redirected local account ID, and only then post credentials
+to `/authenticate/callback/local`. Posting directly to the callback can return
+the JavaScript challenge page with HTTP 200 but no session token. CDE Virtual
+Cluster creation explicitly requests `SPARK3_5_4` with the `REDHAT` runtime
+image; Runtime 7.3.1+ requires the Spark 3.5.4 catalog, while private ECS does
+not use the public-cloud security-hardened image default. Both values remain
+configurable through `ecs_cde_virtual_cluster_spark_version` and
+`ecs_cde_virtual_cluster_spark_os_name`.
+
 **Bare metal / private network (no public IP):** Set `deployment_environment: baremetal` (or `deployment_portal_access_profile: private`). The portal index shows only private-network URLs — typically `http://<ops-fqdn>:81/` when `deployment_portal_prefer_fqdn_urls: true`, or `http://<management-ip>:81/` otherwise. pgAdmin stays on port `5050` on the same ops host; database is **cldr-mngr** PostgreSQL. Caddy lab hostnames use the ops management IP (often `caddy_vhost_dns_mode: flat` with IPA/AD DNS).
 
 **Node URL display:** Whenever a portal web or JDBC endpoint uses an inventory node FQDN under `cluster_domain`, the portal shows the FQDN first, followed by distinct clickable public-IP and private-IP web alternatives or copyable JDBC alternatives in parentheses. Paths, schemes, and ports are preserved; Caddy lab hostnames remain unpaired because their DNS name already encodes or resolves to the intended edge address.

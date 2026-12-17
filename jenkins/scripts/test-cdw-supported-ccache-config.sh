@@ -5,10 +5,15 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 python3 - "$repo_root" <<'PY'
 from pathlib import Path
+from http.cookiejar import CookieJar
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from importlib.util import module_from_spec, spec_from_file_location
 import json
 import re
 import subprocess
 import sys
+import threading
+import types
 import yaml
 
 root = Path(sys.argv[1])
@@ -33,6 +38,20 @@ group_vars = yaml.safe_load(
     (root / "ansible-playbooks/group_vars/all.yml").read_text()
 )
 
+ansible_module = types.ModuleType("ansible")
+ansible_module_utils = types.ModuleType("ansible.module_utils")
+ansible_basic = types.ModuleType("ansible.module_utils.basic")
+ansible_basic.AnsibleModule = object
+sys.modules["ansible"] = ansible_module
+sys.modules["ansible.module_utils"] = ansible_module_utils
+sys.modules["ansible.module_utils.basic"] = ansible_basic
+dwx_spec = spec_from_file_location(
+    "cdw_private_dwx",
+    root / "ansible-playbooks/library/cdw_private_dwx.py",
+)
+dwx_runtime = module_from_spec(dwx_spec)
+dwx_spec.loader.exec_module(dwx_runtime)
+
 
 def require(condition: bool, message: str) -> None:
     if not condition:
@@ -53,6 +72,51 @@ def walk(items):
             nested = item.get(key, [])
             if isinstance(nested, list):
                 yield from walk(nested)
+
+
+class LoginBootstrapHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(302)
+        self.send_header(
+            "Location",
+            "/authenticate-ui/challenge.html?accountId=discovered-account",
+        )
+        self.send_header("Set-Cookie", "bootstrap-cookie=present; Path=/")
+        self.end_headers()
+
+    def log_message(self, _format, *_args):
+        pass
+
+
+bootstrap_server = HTTPServer(("127.0.0.1", 0), LoginBootstrapHandler)
+bootstrap_thread = threading.Thread(target=bootstrap_server.serve_forever)
+bootstrap_thread.start()
+try:
+    bootstrap_jar = CookieJar()
+    bootstrap_opener = dwx_runtime.build_opener(
+        dwx_runtime.NoRedirectHandler(),
+        dwx_runtime.HTTPCookieProcessor(bootstrap_jar),
+    )
+    bootstrap_status, bootstrap_headers, _ = dwx_runtime.request(
+        bootstrap_opener,
+        dwx_runtime.Request(
+            f"http://127.0.0.1:{bootstrap_server.server_port}/authenticate/login"
+        ),
+        5,
+    )
+finally:
+    bootstrap_server.shutdown()
+    bootstrap_thread.join()
+    bootstrap_server.server_close()
+require(
+    bootstrap_status == 302
+    and "accountId=discovered-account" in bootstrap_headers["Location"],
+    "private-console bootstrap must preserve the challenge redirect for account discovery",
+)
+require(
+    any(cookie.name == "bootstrap-cookie" for cookie in bootstrap_jar),
+    "private-console bootstrap must retain cookies from the redirect response",
+)
 
 
 representative_config = {
@@ -253,7 +317,9 @@ require("'create-vw'" in vw_tasks, "missing supported CDW API command 'create-vw
 require(
     "/dwx/api/v2/environments/" in dwx_module
     and "/llaps?start" in dwx_module
+    and "/authenticate/login?" in dwx_module
     and "/authenticate/callback/local" in dwx_module
+    and "NoRedirectHandler" in dwx_module
     and "cdw_private_dwx:" in vw_tasks,
     "Hive reduced-resource creation must use the exact DWX v2 UI route",
 )

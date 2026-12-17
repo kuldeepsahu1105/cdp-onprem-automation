@@ -1853,6 +1853,11 @@ ecs_cde_control_plane_namespace: cdp
 ecs_cde_diagnostics_log_since: 20m
 ecs_cde_diagnostics_log_tail: 300
 ecs_cde_virtual_cluster_name: "{{ ecs_cde_service_name }}-vc"
+# Runtime 7.3.1+ requires the Spark 3.5.4 catalog identifier. Private ECS
+# currently uses the Red Hat runtime image rather than the public-cloud
+# security-hardened default.
+ecs_cde_virtual_cluster_spark_version: SPARK3_5_4
+ecs_cde_virtual_cluster_spark_os_name: REDHAT
 # Try the stable base name first, then -1, -2, ... only when retained
 # completed-deletion history or another non-reusable record reserves a name.
 ecs_cde_virtual_cluster_name_attempts: 10

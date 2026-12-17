@@ -310,6 +310,8 @@
     cpu_requests: "{{ ecs_cde_virtual_cluster_cpu_requests }}"
     memory_requests: "{{ ecs_cde_virtual_cluster_memory_requests }}"
     tier: "{{ ecs_cde_virtual_cluster_tier }}"
+    spark_version: "{{ ecs_cde_virtual_cluster_spark_version }}"
+    spark_os_name: "{{ ecs_cde_virtual_cluster_spark_os_name }}"
     endpoint_tls: "{{ ecs_data_services_verify_tls | default(false) | bool }}"
     wait: false
     state: present

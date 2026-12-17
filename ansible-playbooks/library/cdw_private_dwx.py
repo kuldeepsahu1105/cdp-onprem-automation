@@ -103,10 +103,12 @@ response:
 
 import json
 import ssl
-from http.cookiejar import CookieJar
+from http.cookiejar import Cookie, CookieJar
+from http.cookies import SimpleCookie
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode
+from urllib.parse import parse_qs, quote, urlencode, urljoin, urlparse
 from urllib.request import (
+    HTTPRedirectHandler,
     HTTPCookieProcessor,
     HTTPSHandler,
     Request,
@@ -114,6 +116,11 @@ from urllib.request import (
 )
 
 from ansible.module_utils.basic import AnsibleModule
+
+
+class NoRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def build_ssl_context(validate_certs, ca_path):
@@ -125,7 +132,7 @@ def build_ssl_context(validate_certs, ca_path):
 
 
 def read_response(response):
-    return response.getcode(), response.read()
+    return response.getcode(), response.headers, response.read()
 
 
 def request(opener, request, timeout):
@@ -133,7 +140,7 @@ def request(opener, request, timeout):
         with opener.open(request, timeout=timeout) as response:
             return read_response(response)
     except HTTPError as error:
-        return error.code, error.read()
+        return error.code, error.headers, error.read()
     except (OSError, URLError) as error:
         raise RuntimeError(str(error)) from error
 
@@ -146,6 +153,42 @@ def parse_json(body):
     except (UnicodeDecodeError, json.JSONDecodeError):
         return {"message": body.decode("utf-8", errors="replace")}
     return value if isinstance(value, dict) else {"value": value}
+
+
+def ensure_session_cookie(cookie_jar, headers, base_url):
+    session_cookie = next(
+        (cookie for cookie in cookie_jar if cookie.name == "cdp-pvt-session-token"),
+        None,
+    )
+    if session_cookie is not None:
+        return True
+    for header in headers.get_all("Set-Cookie", []):
+        parsed = SimpleCookie()
+        parsed.load(header)
+        if "cdp-pvt-session-token" in parsed:
+            parsed_url = urlparse(base_url)
+            cookie_jar.set_cookie(
+                Cookie(
+                    version=0,
+                    name="cdp-pvt-session-token",
+                    value=parsed["cdp-pvt-session-token"].value,
+                    port=None,
+                    port_specified=False,
+                    domain=parsed_url.hostname,
+                    domain_specified=False,
+                    domain_initial_dot=False,
+                    path="/",
+                    path_specified=True,
+                    secure=parsed_url.scheme == "https",
+                    expires=None,
+                    discard=True,
+                    comment=None,
+                    comment_url=None,
+                    rest={},
+                )
+            )
+            return True
+    return False
 
 
 def main():
@@ -191,16 +234,57 @@ def main():
     except OSError as error:
         module.fail_json(msg=f"Unable to initialize console TLS: {error}")
     cookie_jar = CookieJar()
-    opener = build_opener(HTTPSHandler(context=context), HTTPCookieProcessor(cookie_jar))
+    opener = build_opener(
+        NoRedirectHandler(),
+        HTTPSHandler(context=context),
+        HTTPCookieProcessor(cookie_jar),
+    )
     login_redirect = f"{base_url}/commonconsole"
+    bootstrap_url = (
+        f"{base_url}/authenticate/login?"
+        f"loginRedirect={quote(login_redirect, safe='')}"
+    )
+    bootstrap_request = Request(
+        bootstrap_url,
+        headers={"Accept": "text/html,application/xhtml+xml"},
+        method="GET",
+    )
+    try:
+        bootstrap_status, bootstrap_headers, bootstrap_response = request(
+            opener,
+            bootstrap_request,
+            timeout,
+        )
+    except RuntimeError as error:
+        module.fail_json(msg=f"Private console login bootstrap failed: {error}")
+    if bootstrap_status not in (200, 302, 303):
+        module.fail_json(
+            msg=f"Private console login bootstrap returned HTTP {bootstrap_status}.",
+            status=bootstrap_status,
+            response=parse_json(bootstrap_response),
+        )
+    challenge_location = bootstrap_headers.get("Location", "")
+    challenge_query = parse_qs(urlparse(challenge_location).query)
+    login_account_id = (
+        challenge_query.get("accountId", [account_id])[0]
+        or account_id
+    )
+    challenge_referer = (
+        urljoin(base_url + "/", challenge_location)
+        if challenge_location
+        else (
+            f"{base_url}/authenticate-ui/challenge.html?"
+            f"accountId={quote(login_account_id, safe='')}"
+        )
+    )
     login_url = (
         f"{base_url}/authenticate/callback/local?"
-        f"accountId={quote(account_id, safe='')}&"
+        f"accountId={quote(login_account_id, safe='')}&"
         f"loginRedirect={quote(login_redirect, safe='')}"
     )
     login_body = urlencode(
         {
-            "accountId": account_id,
+            "accountId": login_account_id,
             "loginRedirect": login_redirect,
             "username": module.params["username"],
             "password": module.params["password"],
@@ -213,23 +297,20 @@ def main():
             "Accept": "text/html,application/xhtml+xml",
             "Content-Type": "application/x-www-form-urlencoded",
             "Origin": base_url,
-            "Referer": (
-                f"{base_url}/authenticate-ui/challenge.html?"
-                f"accountId={quote(account_id, safe='')}"
-            ),
+            "Referer": challenge_referer,
         },
         method="POST",
     )
 
     try:
-        login_status, login_response = request(opener, login_request, timeout)
+        login_status, login_headers, login_response = request(
+            opener,
+            login_request,
+            timeout,
+        )
     except RuntimeError as error:
         module.fail_json(msg=f"Private console login failed: {error}")
-    session_cookie = next(
-        (cookie for cookie in cookie_jar if cookie.name == "cdp-pvt-session-token"),
-        None,
-    )
-    if session_cookie is None:
+    if not ensure_session_cookie(cookie_jar, login_headers, base_url):
         module.fail_json(
             msg="Private console login did not return a session cookie.",
             status=login_status,
@@ -258,7 +339,7 @@ def main():
         method="POST",
     )
     try:
-        status, response_body = request(opener, operation_request, timeout)
+        status, _, response_body = request(opener, operation_request, timeout)
     except RuntimeError as error:
         module.fail_json(msg=f"Private DWX request failed: {error}")
     response = parse_json(response_body)
