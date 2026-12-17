@@ -3492,6 +3492,16 @@
   delegate_to: "{{ cm_manager_inventory_host }}"
   when: cm_agent_java_home_config.changed | default(false) | bool
 
+- name: Prepare Service Monitor auxiliary classpath
+  ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/ensure_cm_servicemonitor_aux_classpath.yml"
+  delegate_to: "{{ cm_manager_inventory_host }}"
+
+- name: Configure Service Monitor auxiliary classpath
+  ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/configure_cm_servicemonitor_aux_classpath.yml"
+  vars:
+    cm_krb_api_url: "{{ cm_cluster_module_api_url }}"
+    cm_api_uri_delegate_to: "{{ cm_cluster_module_delegate_to }}"
+
 - name: Reconcile CMS Auto-TLS client identity for service monitoring
   ansible.builtin.include_tasks: "{{ playbook_dir }}/common_tasks/configure_cm_cms_autotls_trust.yml"
   vars:
@@ -3531,6 +3541,18 @@
           or (
             cm_agent_java_home_config is defined
             and cm_agent_java_home_config is changed
+          )
+          or (
+            cm_servicemonitor_aux_jar_links is defined
+            and cm_servicemonitor_aux_jar_links is changed
+          )
+          or (
+            cm_servicemonitor_legacy_shared_jar_links is defined
+            and cm_servicemonitor_legacy_shared_jar_links is changed
+          )
+          or (
+            cm_servicemonitor_aux_classpath_put is defined
+            and cm_servicemonitor_aux_classpath_put is changed
           )
           or (
             base_cluster_pre_start_kerberos_configure_command is defined

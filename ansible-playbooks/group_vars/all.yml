@@ -996,6 +996,9 @@ cm_manager_inventory_host: "{{ groups['cldr-mngr'][0] if ('cldr-mngr' in groups 
 cm_postgres_inventory_host: "{{ postgres_inventory_host }}"
 cm_cms_hostname: "{{ hostvars[cm_manager_inventory_host].cldr_hostname | default(cm_manager_inventory_host) }}.{{ cluster_domain }}"
 cm_cms_servicemonitor_memory_bytes: 6442450944
+# Service Monitor only: mgmt.sh appends MGMT_AUX_PATH to its role classpath.
+# Keep Hadoop jars out of /opt/cloudera/cm/lib/* because Reports Manager rejects them.
+cm_cms_servicemonitor_aux_classpath_dir: /opt/cloudera/cm/servicemonitor-aux
 cm_cms_role_types:
   - SERVICEMONITOR
   - HOSTMONITOR

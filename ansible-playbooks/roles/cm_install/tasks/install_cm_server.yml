@@ -16,6 +16,9 @@
     cm_package_list: "{{ cldr_mngr_packages.server }}"
     cm_package_task_subject: Cloudera Manager Server
 
+- name: Prepare Service Monitor auxiliary classpath
+  ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/ensure_cm_servicemonitor_aux_classpath.yml"
+
 - name: Create PostgreSQL SSL directory
   ansible.builtin.file:
     path: "{{ cm_db_ssl_crt_dir }}"
