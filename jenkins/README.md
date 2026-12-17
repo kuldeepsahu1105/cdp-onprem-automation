@@ -502,7 +502,7 @@ service access, replaces `iam:*` with the explicit role/instance-profile actions
 used by the deployment, includes `iam:SimulatePrincipalPolicy` for the Jenkins
 preflight, and restricts `iam:PassRole` to EC2. Its minified document stays
 within the IAM user inline-policy character limit. Repository storage does not
-apply the policy to AWS; attach it to the actual Jenkins principal (`ygulati`)
+apply the policy to AWS; attach it to the intended Jenkins principal (`ksahu`)
 or to a group containing that user.
 
 ### Security group ingress rules
