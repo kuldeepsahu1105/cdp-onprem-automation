@@ -8,6 +8,7 @@ from pathlib import Path
 from http.cookiejar import CookieJar
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from importlib.util import module_from_spec, spec_from_file_location
+from email.message import Message
 import json
 import re
 import subprocess
@@ -133,6 +134,28 @@ require(
         )
     },
     "challenge-page login failures must be reported without returning HTML",
+)
+combined_cookie_headers = Message()
+combined_cookie_headers.add_header(
+    "Set-Cookie",
+    (
+        "bootstrap-cookie=present; Path=/, "
+        "cdp-pvt-session-token=test-token; Path=/; HttpOnly; Priority=High"
+    ),
+)
+combined_cookie_jar = CookieJar()
+require(
+    dwx_runtime.ensure_session_cookie(
+        combined_cookie_jar,
+        combined_cookie_headers,
+        "https://console-cdp.apps.example.internal",
+    )
+    and any(
+        cookie.name == "cdp-pvt-session-token"
+        and cookie.value == "test-token"
+        for cookie in combined_cookie_jar
+    ),
+    "combined or extended Set-Cookie headers must retain the DWX session token",
 )
 
 

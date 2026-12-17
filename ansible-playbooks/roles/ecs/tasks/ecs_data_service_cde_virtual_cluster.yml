@@ -1,8 +1,31 @@
 ---
+- name: CDE VC | Describe effective CDE service
+  ansible.builtin.command:
+    argv: >-
+      {{
+        ecs_data_services_cdp_cli_prefix
+        + [
+          'de',
+          'describe-service',
+          '--cluster-id',
+          ecs_cde_service.service.clusterId
+        ]
+      }}
+  environment: "{{ ecs_cdp_cli_environment }}"
+  register: ecs_cde_vc_service_description
+  changed_when: false
+  become: false
+  delegate_to: "{{ ecs_data_services_delegate_host }}"
+  connection: ssh
+
 - name: CDE VC | Resolve compatibility versions
   ansible.builtin.set_fact:
     ecs_cde_service_version_effective: >-
-      {{ ecs_cde_service.service.version | default('unknown') }}
+      {{
+        (ecs_cde_vc_service_description.stdout | from_json)
+        .get('service', {})
+        .get('version', 'unknown')
+      }}
     ecs_cde_base_runtime_version_effective: >-
       {{ cdh_version.split('.')[:3] | join('.') }}
 
@@ -337,7 +360,8 @@
     cpu_requests: "{{ ecs_cde_virtual_cluster_cpu_requests }}"
     memory_requests: "{{ ecs_cde_virtual_cluster_memory_requests }}"
     tier: "{{ ecs_cde_virtual_cluster_tier }}"
-    spark_version: "{{ ecs_cde_virtual_cluster_spark_version }}"
+    spark_version: >-
+      {{ ecs_cde_virtual_cluster_spark_version | default(omit, true) }}
     spark_os_name: "{{ ecs_cde_virtual_cluster_spark_os_name }}"
     endpoint_tls: "{{ ecs_data_services_verify_tls | default(false) | bool }}"
     wait: false

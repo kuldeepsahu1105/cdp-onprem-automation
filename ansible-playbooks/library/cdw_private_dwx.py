@@ -102,9 +102,10 @@ response:
 """
 
 import json
+import re
 import ssl
 from http.cookiejar import Cookie, CookieJar
-from http.cookies import SimpleCookie
+from http.cookies import CookieError, SimpleCookie
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, urlencode, urljoin, urlparse
 from urllib.request import (
@@ -182,16 +183,39 @@ def ensure_session_cookie(cookie_jar, headers, base_url):
     )
     if session_cookie is not None:
         return True
-    for header in headers.get_all("Set-Cookie", []):
+    set_cookie_headers = (
+        headers.get_all("Set-Cookie", [])
+        + headers.get_all("Set-Cookie2", [])
+    )
+    for header in set_cookie_headers:
         parsed = SimpleCookie()
-        parsed.load(header)
-        if "cdp-pvt-session-token" in parsed:
+        try:
+            parsed.load(header)
+        except CookieError:
+            pass
+        token = (
+            parsed["cdp-pvt-session-token"].value
+            if "cdp-pvt-session-token" in parsed
+            else ""
+        )
+        if not token:
+            token_match = re.search(
+                r"(?:^|,\s*)\s*cdp-pvt-session-token=([^;,\r\n]+)",
+                header,
+                flags=re.IGNORECASE,
+            )
+            token = (
+                token_match.group(1).strip().strip('"')
+                if token_match
+                else ""
+            )
+        if token:
             parsed_url = urlparse(base_url)
             cookie_jar.set_cookie(
                 Cookie(
                     version=0,
                     name="cdp-pvt-session-token",
-                    value=parsed["cdp-pvt-session-token"].value,
+                    value=token,
                     port=None,
                     port_specified=False,
                     domain=parsed_url.hostname,

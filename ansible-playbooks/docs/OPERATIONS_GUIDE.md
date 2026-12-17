@@ -1635,11 +1635,15 @@ FreeIPA server administrator, which is not automatically a control-plane login
 identity. Posting directly to the callback or using the wrong identity can
 return the JavaScript challenge page with HTTP 200 but no session token.
 
-CDE Virtual Cluster creation defaults to `SPARK3_5_4` with the
-`SECURITYHARDENED` image. Cloudera's Data Engineering 1.5.5 compatibility
-matrix explicitly states that CDE 1.27.0 / Data Services 1.5.5 SP4 does not
-support Runtime 7.3.4 or newer. Automation therefore stops before `createVc`
-with that compatibility explanation instead of reporting a misleading missing
+CDE Virtual Cluster creation leaves the Spark API enum empty by default so the
+private control plane selects its compatible catalog, while explicitly using
+the `SECURITYHARDENED` image. Some private-control-plane schemas reject the
+newer `SPARK3_5_4` request enum even though the backend auto-selects Spark
+3.5.4. Before creation, automation reads the detailed CDE service version with
+`de describe-service`. Cloudera's Data Engineering 1.5.5 compatibility matrix
+explicitly states that CDE 1.27.0 / Data Services 1.5.5 SP4 does not support
+Runtime 7.3.4 or newer. Automation therefore stops before `createVc` with that
+compatibility explanation instead of reporting a misleading missing
 runtime-catalog tuple. Use Runtime 7.3.2 or older, or upgrade Data Services/CDE
 to a release whose published matrix supports the configured Runtime. Catalog
 values remain configurable through `ecs_cde_virtual_cluster_spark_version` and
