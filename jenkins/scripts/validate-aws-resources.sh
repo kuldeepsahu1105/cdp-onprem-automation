@@ -82,13 +82,12 @@ validate_aws_resources() {
 
 validate_ipaserver_startstop_iam_permissions() {
   local caller_arn principal_arn account_id role_name role_arn profile_arn
-  local denied role_denied profile_denied
+  local denied role_denied pass_role_denied profile_denied
   local -a role_actions=(
     iam:CreateRole
     iam:GetRole
     iam:GetRolePolicy
     iam:ListRolePolicies
-    iam:PassRole
     iam:PutRolePolicy
     iam:TagRole
   )
@@ -143,7 +142,20 @@ validate_ipaserver_startstop_iam_permissions() {
     return 1
   fi
 
+  if ! pass_role_denied="$(aws iam simulate-principal-policy \
+    --policy-source-arn "$principal_arn" \
+    --action-names iam:PassRole \
+    --resource-arns "$role_arn" \
+    --context-entries \
+      ContextKeyName=iam:PassedToService,ContextKeyValues=ec2.amazonaws.com,ContextKeyType=string \
+    --query "EvaluationResults[?EvalDecision!='allowed'].[EvalActionName,EvalDecision]" \
+    --output text 2>/dev/null)"; then
+    printf '[validate-aws] ERROR: unable to verify iam:PassRole for %s\n' "$principal_arn" >&2
+    return 1
+  fi
+
   denied="${role_denied}${role_denied:+$'\n'}${profile_denied}"
+  denied="${denied}${denied:+$'\n'}${pass_role_denied}"
   if [[ -n "$denied" ]]; then
     printf '[validate-aws] ERROR: AWS principal lacks required Terraform IAM permissions:\n%s\n' "$denied" >&2
     printf '[validate-aws] Role target: %s\n' "$role_name" >&2

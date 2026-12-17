@@ -40,5 +40,6 @@ if AWS_SIMULATE_DENY=true validate_aws_resources >"$tmp_dir/out" 2>&1; then
   exit 1
 fi
 grep -q 'iam:CreateRole' "$tmp_dir/out"
+grep -q 'iam:PassedToService' "$REPO_ROOT/jenkins/scripts/validate-aws-resources.sh"
 
 echo "OK: Terraform IAM permissions are rejected before apply when denied"

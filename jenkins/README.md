@@ -491,6 +491,10 @@ Terraform starts. The selected AWS principal must be able to create, configure,
 tag, and pass the `{ENVIRONMENT}-ipaserver-ec2-ss` role and instance profile.
 If permission simulation itself is denied, validation stops before any AWS
 resources are changed and reports the required actions.
+The `iam:PassRole` simulation includes
+`iam:PassedToService=ec2.amazonaws.com`, allowing the deployment policy to
+scope role passing to the EC2 instance profile rather than granting global
+`iam:PassRole`.
 
 ### Security group ingress rules
 
