@@ -58,8 +58,6 @@
       - --no-align
       - --set
       - ON_ERROR_STOP=1
-      - --set
-      - "base_cluster_name={{ cdh_basecluster_name | default('') }}"
       - --port
       - "{{ postgres_port | default(5432) | string }}"
       - --dbname
@@ -72,7 +70,7 @@
               SELECT 1
               FROM clusters c
               JOIN services s ON s.cluster_id = c.cluster_id
-              WHERE c.name = :'base_cluster_name'
+              WHERE c.name = '{{ cdh_basecluster_name | default('') | replace("'", "''") }}'
             )
           )::int
           || '|'

@@ -199,6 +199,8 @@ assert "item.key in ['cdw', 'cde', 'cai']" in data_service_fallback
 assert "deployment_portal_postgres_connect_host:" in load_host_facts
 assert "hostvars['localhost']['deployment_portal_postgres_connect_host']" in load_host_facts
 assert "runuser" in deployed_services
+assert ":'base_cluster_name'" not in deployed_services
+assert "replace(\"'\", \"''\")" in deployed_services
 assert "Report optional CM database service discovery failure" in deployed_services
 assert "PGPASSWORD:" not in deployed_services
 assert "Mark ECS deployed when Cloudera Manager API confirms the service" in facts
