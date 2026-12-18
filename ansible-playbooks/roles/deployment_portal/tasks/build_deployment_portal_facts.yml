@@ -390,6 +390,32 @@
     caddy_vhost_urls: "{{ caddy_vhost_urls_external }}"
   when: caddy_vhost_enabled | default(false) | bool
 
+- name: Set Radar proxy vhost IP when general Caddy vhosts are disabled
+  ansible.builtin.set_fact:
+    caddy_vhost_ip_for_urls: >-
+      {{
+        deployment_portal_ops_private_ip
+        if deployment_portal_access_profile_effective == 'private'
+        else deployment_portal_ops_public_ip
+      }}
+  when:
+    - not (caddy_vhost_enabled | default(false) | bool)
+    - deployment_portal_ecs_present | default(false) | bool
+    - ecs_radar_enabled | default(false) | bool
+    - ecs_radar_portal_proxy_enabled | default(true) | bool
+    - deployment_portal_basic_auth_enabled | default(false) | bool
+
+- name: Build dedicated Radar proxy URL map when general Caddy vhosts are disabled
+  ansible.builtin.set_fact:
+    caddy_vhost_urls_external: "{{ lookup('template', 'caddy_vhost_urls.j2') | from_yaml }}"
+    caddy_vhost_urls_vpc: {}
+  when:
+    - not (caddy_vhost_enabled | default(false) | bool)
+    - deployment_portal_ecs_present | default(false) | bool
+    - ecs_radar_enabled | default(false) | bool
+    - ecs_radar_portal_proxy_enabled | default(true) | bool
+    - deployment_portal_basic_auth_enabled | default(false) | bool
+
 - name: Set IPA Caddy vhost hostname for HTTPD Referer mapping
   ansible.builtin.set_fact:
     ipa_caddy_public_hostname: "{{ caddy_vhost_urls.ipa.hostname | default('') }}"
@@ -403,11 +429,23 @@
     ipa_caddy_public_hostname: ""
   when: not (deployment_portal_has_ipa | bool and caddy_vhost_enabled | default(false) | bool)
 
-- name: Default empty Caddy vhost map when disabled
+- name: Keep primary Caddy vhost map empty when general vhosts are disabled
   ansible.builtin.set_fact:
     caddy_vhost_urls: {}
-    caddy_vhost_urls_external: {}
   when: not (caddy_vhost_enabled | default(false) | bool)
+
+- name: Default empty external Caddy vhost maps when all vhosts are disabled
+  ansible.builtin.set_fact:
+    caddy_vhost_urls_external: {}
+    caddy_vhost_urls_vpc: {}
+  when:
+    - not (caddy_vhost_enabled | default(false) | bool)
+    - not (
+        deployment_portal_ecs_present | default(false) | bool
+        and ecs_radar_enabled | default(false) | bool
+        and ecs_radar_portal_proxy_enabled | default(true) | bool
+        and deployment_portal_basic_auth_enabled | default(false) | bool
+      )
 
 - name: Render blackbox_exporter probe targets (after Caddy vhost URL facts)
   ansible.builtin.import_tasks: refresh_monitoring_blackbox_probe_targets.yml

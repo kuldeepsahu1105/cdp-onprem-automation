@@ -53,8 +53,8 @@ cadvisor:
   hostname: "{{ vhost(caddy_vhost_service_names.cadvisor) }}"
   url: "{{ url(vhost(caddy_vhost_service_names.cadvisor), '', use_port) }}"
 radar:
-  hostname: "{{ vhost(caddy_vhost_service_names.radar) }}"
-  url: "{{ secure_url(vhost(caddy_vhost_service_names.radar)) }}"
+  hostname: "{{ vhost(caddy_vhost_service_names.radar | default('radar')) }}"
+  url: "{{ secure_url(vhost(caddy_vhost_service_names.radar | default('radar'))) }}"
 ipa:
   hostname: "{{ vhost(caddy_vhost_service_names.ipa) }}"
   url: "{{ ipa_url(vhost(caddy_vhost_service_names.ipa)) }}"

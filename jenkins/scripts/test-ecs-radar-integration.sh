@@ -98,6 +98,8 @@ radar_portal_fact = portal_facts.split("radar_url_portal:", 1)[1].split(
     "cm_service_id:", 1
 )[0]
 assert "caddy_vhost_enabled | default(false) | bool" not in radar_portal_fact
+assert "Build dedicated Radar proxy URL map when general Caddy vhosts are disabled" in portal_facts
+assert "Keep primary Caddy vhost map empty when general vhosts are disabled" in portal_facts
 
 portal = (
     root
