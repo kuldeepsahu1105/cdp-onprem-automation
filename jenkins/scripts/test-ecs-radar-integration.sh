@@ -54,6 +54,10 @@ proxy_expression = proxy_resolution["ansible.builtin.set_fact"][
 ]
 assert "caddy_vhost_enabled | default(false) | bool" not in proxy_expression
 assert "deployment_portal_basic_auth_enabled | default(false) | bool" in proxy_expression
+prometheus_expression = radar_by_name[
+    "Radar | Resolve Prometheus endpoint"
+]["ansible.builtin.set_fact"]["ecs_radar_prometheus_url_effective"]
+assert "else '/prometheus'" in prometheus_expression
 report_access = radar_by_name["Radar | Report access"]["ansible.builtin.debug"]["msg"]
 assert "ecs_radar_portal_proxy_effective | default(false) | bool" in report_access
 health_probe = radar_by_name[

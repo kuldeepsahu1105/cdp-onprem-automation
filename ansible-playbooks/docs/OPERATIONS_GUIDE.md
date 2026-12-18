@@ -1747,7 +1747,9 @@ through the Kubernetes API Service proxy. Radar defaults to
 read-only RBAC: no Secret
 reads, Helm writes, pod exec, port-forward, self-upgrade, usage reporting, or
 MCP. A blank `ecs_radar_prometheus_url` uses the ops-host Prometheus when the
-monitoring stack is enabled, then falls back to Radar discovery when it is not.
+monitoring stack is enabled, including the `/prometheus` route prefix when
+general Caddy vhosts are disabled, then falls back to Radar discovery when it
+is not.
 
 **CDE creator identity:** Fresh private-cloud CDE creation must run with a
 human `:user:` CRN because CDE copies the workload username into a Kubernetes

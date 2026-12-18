@@ -53,7 +53,12 @@
         if ecs_radar_prometheus_url | default('') | length > 0
         else (
           'http://' ~ ecs_radar_ops_private_ip ~ ':' ~
-          (monitoring_prometheus_host_port | default(9090) | string)
+          (monitoring_prometheus_host_port | default(9090) | string) ~
+          (
+            ''
+            if caddy_vhost_enabled | default(false) | bool
+            else '/prometheus'
+          )
           if monitoring_stack_enabled | default(false) | bool
           else ''
         )
