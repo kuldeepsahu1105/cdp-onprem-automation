@@ -64,7 +64,7 @@ still active.
 8. **First Run completion** — wait for the submitted CM command, or for every service in an adopted installation to reach `STARTED`, only after CoreDNS is repaired.
 9. **Start** — `cloudera.cluster.cluster` `state: started`.
 10. **Operator CLI** — expose the RKE2 `kubectl` binary, copy a user-owned kubeconfig for `root` and the SSH user, install checksum-verified `k9s`, and verify that each user can list Kubernetes nodes.
-11. **Radar** — install the pinned official Skyhook Radar Helm chart with read-only RBAC, disabled exec/write/MCP capabilities, persistent timeline storage, and an ops-host-restricted ingress. Portal refresh publishes an authenticated HTTPS link.
+11. **Radar and OpenCost** — install pinned official charts, reuse the existing `infra-prometheus` backend, require OpenCost cost metrics, and configure Radar with read-only RBAC, disabled exec/write/MCP capabilities, persistent timeline storage, and authenticated ingress. Portal refresh publishes an authenticated HTTPS link.
 
 If the cluster already exists (`GET` returns 200), only **start** runs, then console wait and optional IAM access-key provisioning.
 
@@ -79,7 +79,8 @@ If the cluster already exists (`GET` returns 200), only **start** runs, then con
 | `ecs_deploy_enabled` | `auto` \| `true` \| `false` |
 | `ecs_deploy_on_arm64` | Default `false`; set true for Graviton ECS |
 | `ecs_radar_enabled` | Install Radar during playbook 33; playbook 38 reconciles Radar independently |
-| `ecs_radar_prometheus_url` | Optional explicit Prometheus URL; blank uses the ops-host Prometheus when monitoring is enabled, otherwise Radar discovery |
+| `ecs_opencost_enabled` | Install OpenCost for Radar Cost Insights using the existing `infra-prometheus` stack |
+| `ecs_radar_prometheus_url` | Optional explicit Prometheus URL; blank uses OpenCost's in-cluster Prometheus backend when OpenCost is enabled |
 
 ## Radar Kubernetes dashboard
 
@@ -90,8 +91,12 @@ deployed from the official `skyhook/radar` Helm chart. The default automation:
 - denies Secret browsing, Helm writes, pod exec, port-forward, self-upgrade,
   usage reporting, and MCP;
 - persists a seven-day timeline on a `1Gi` PVC;
-- restricts the direct `radar.<ecs_app_domain>` ingress to the ops host and ECS
-  master;
+- protects the direct `radar.<ecs_app_domain>` ingress with the portal Basic
+  Auth credentials;
+- installs OpenCost `2.5.36` without its UI, MCP server, or bundled Prometheus;
+- discovers the live Prometheus Operator ServiceMonitor selector, labels the
+  OpenCost ServiceMonitor accordingly, and waits for
+  `node_total_hourly_cost` before completing;
 - publishes an authenticated Caddy HTTPS vhost after portal refresh.
 
 Reconcile Radar without rerunning ECS installation:

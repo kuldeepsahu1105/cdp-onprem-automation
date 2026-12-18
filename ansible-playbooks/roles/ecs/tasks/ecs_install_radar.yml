@@ -42,8 +42,22 @@
           )
       }}
     ecs_radar_values_path: "{{ ecs_radar_values_dir }}/values.yml"
+    ecs_opencost_values_path: "{{ ecs_radar_values_dir }}/opencost-values.yml"
     ecs_radar_helm_archive: >-
       helm-v{{ ecs_radar_helm_version }}-linux-{{ ecs_radar_helm_arch }}.tar.gz
+
+- name: Radar | Resolve OpenCost Prometheus endpoint
+  ansible.builtin.set_fact:
+    ecs_opencost_prometheus_url_effective: >-
+      {{
+        ecs_opencost_prometheus_url
+        if ecs_opencost_prometheus_url | default('') | length > 0
+        else (
+          'http://' ~ ecs_opencost_prometheus_service ~ '.' ~
+          ecs_opencost_prometheus_namespace ~ '.svc:' ~
+          (ecs_opencost_prometheus_port | string)
+        )
+      }}
 
 - name: Radar | Resolve Prometheus endpoint
   ansible.builtin.set_fact:
@@ -52,15 +66,19 @@
         ecs_radar_prometheus_url
         if ecs_radar_prometheus_url | default('') | length > 0
         else (
-          'http://' ~ ecs_radar_ops_private_ip ~ ':' ~
-          (monitoring_prometheus_host_port | default(9090) | string) ~
-          (
-            ''
-            if caddy_vhost_enabled | default(false) | bool
-            else '/prometheus'
+          ecs_opencost_prometheus_url_effective
+          if ecs_opencost_enabled | default(true) | bool
+          else (
+            'http://' ~ ecs_radar_ops_private_ip ~ ':' ~
+            (monitoring_prometheus_host_port | default(9090) | string) ~
+            (
+              ''
+              if caddy_vhost_enabled | default(false) | bool
+              else '/prometheus'
+            )
+            if monitoring_stack_enabled | default(false) | bool
+            else ''
           )
-          if monitoring_stack_enabled | default(false) | bool
-          else ''
         )
       }}
 
@@ -156,6 +174,110 @@
     mode: "0700"
   become: true
   delegate_to: "{{ ecs_radar_master_host }}"
+
+- name: Radar | Discover infra-prometheus ServiceMonitor release label
+  ansible.builtin.command:
+    argv:
+      - "{{ ecs_coredns_kubectl_path }}"
+      - --kubeconfig
+      - "{{ ecs_coredns_kubeconfig_path }}"
+      - --namespace
+      - "{{ ecs_opencost_prometheus_namespace }}"
+      - get
+      - prometheus
+      - --output
+      - "jsonpath={.items[0].spec.serviceMonitorSelector.matchLabels.release}"
+  register: ecs_opencost_service_monitor_release
+  changed_when: false
+  failed_when: >-
+    ecs_opencost_service_monitor_release.rc != 0
+    or ecs_opencost_service_monitor_release.stdout | trim | length == 0
+  become: true
+  delegate_to: "{{ ecs_radar_master_host }}"
+  when: ecs_opencost_enabled | default(true) | bool
+
+- name: Radar | Render OpenCost values
+  ansible.builtin.template:
+    src: ecs_opencost_values.yml.j2
+    dest: "{{ ecs_opencost_values_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+  register: ecs_opencost_values_render
+  become: true
+  delegate_to: "{{ ecs_radar_master_host }}"
+  when: ecs_opencost_enabled | default(true) | bool
+
+- name: Radar | Install or upgrade pinned OpenCost release
+  ansible.builtin.command:
+    argv:
+      - "{{ ecs_radar_helm_install_path }}"
+      - upgrade
+      - --install
+      - "{{ ecs_opencost_release_name }}"
+      - opencost
+      - --repo
+      - "{{ ecs_opencost_chart_repository }}"
+      - --version
+      - "{{ ecs_opencost_version }}"
+      - --namespace
+      - "{{ ecs_opencost_namespace }}"
+      - --create-namespace
+      - --values
+      - "{{ ecs_opencost_values_path }}"
+      - --kubeconfig
+      - "{{ ecs_coredns_kubeconfig_path }}"
+      - --atomic
+      - --wait
+      - --timeout
+      - 10m
+  register: ecs_opencost_helm_apply
+  changed_when: >-
+    'has been installed' in ecs_opencost_helm_apply.stdout
+    or 'has been upgraded' in ecs_opencost_helm_apply.stdout
+    or ecs_opencost_values_render is changed
+  become: true
+  delegate_to: "{{ ecs_radar_master_host }}"
+  when: ecs_opencost_enabled | default(true) | bool
+
+- name: Radar | Verify OpenCost deployment rollout
+  ansible.builtin.command:
+    argv:
+      - "{{ ecs_coredns_kubectl_path }}"
+      - --kubeconfig
+      - "{{ ecs_coredns_kubeconfig_path }}"
+      - --namespace
+      - "{{ ecs_opencost_namespace }}"
+      - rollout
+      - status
+      - "deployment/{{ ecs_opencost_release_name }}"
+      - --timeout=10m
+  changed_when: false
+  become: true
+  delegate_to: "{{ ecs_radar_master_host }}"
+  when: ecs_opencost_enabled | default(true) | bool
+
+- name: Radar | Wait for OpenCost metrics in infra-prometheus
+  ansible.builtin.command:
+    argv:
+      - "{{ ecs_coredns_kubectl_path }}"
+      - --kubeconfig
+      - "{{ ecs_coredns_kubeconfig_path }}"
+      - get
+      - --raw
+      - "/api/v1/namespaces/{{ ecs_opencost_prometheus_namespace }}/services/http:{{ ecs_opencost_prometheus_service }}:{{ ecs_opencost_prometheus_port }}/proxy/api/v1/query?query=node_total_hourly_cost"
+  register: ecs_opencost_metric_query
+  changed_when: false
+  retries: 18
+  delay: 10
+  until:
+    - >-
+      ecs_opencost_metric_query.rc == 0
+      and (ecs_opencost_metric_query.stdout | from_json).status == 'success'
+      and (ecs_opencost_metric_query.stdout | from_json).data.result | length > 0
+  become: true
+  delegate_to: "{{ ecs_radar_master_host }}"
+  when: ecs_opencost_enabled | default(true) | bool
 
 - name: Radar | Reconcile ingress authentication secret
   block:

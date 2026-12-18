@@ -119,7 +119,10 @@ Module migration (optional future): `cm_service` could replace CMS REST where `c
 | `ecs_radar_portal_proxy_enabled` | `true` | Request the authenticated Caddy HTTPS vhost; it becomes effective when the portal and portal auth are enabled, independently of the optional general-vhost switch, otherwise Radar remains available through restricted `kubectl port-forward` access |
 | `ecs_radar_ingress_auth_secret` | `radar-basic-auth` | Kubernetes Secret containing the nginx ingress Basic Auth file; reconciled from the portal credentials when the authenticated proxy is effective |
 | `ecs_radar_persistence_enabled` / `ecs_radar_persistence_size` | `true` / `1Gi` | Persist the Radar timeline with SQLite on a `ReadWriteOnce` PVC |
-| `ecs_radar_prometheus_url` | `""` | Optional explicit Prometheus-compatible endpoint; empty uses the ops-host Prometheus when monitoring is enabled, otherwise Radar auto-discovery |
+| `ecs_opencost_enabled` / `ecs_opencost_version` | `true` / `2.5.36` | Install pinned OpenCost for Radar Cost Insights and require cost metrics before completing reconciliation |
+| `ecs_opencost_prometheus_namespace` / `ecs_opencost_prometheus_service` | `infra-prometheus` / `infra-prometheus-operator-prometheus` | Existing Prometheus Operator backend used by OpenCost; no additional Prometheus is installed |
+| `ecs_opencost_prometheus_url` | `""` | Optional external Prometheus-compatible URL for OpenCost; empty uses the in-cluster service above |
+| `ecs_radar_prometheus_url` | `""` | Optional explicit Prometheus-compatible endpoint; empty uses the OpenCost backend when OpenCost is enabled, otherwise the ops-host Prometheus or Radar discovery |
 | `ecs_radar_helm_version` | `3.19.4` | Checksum-pinned Helm client installed on the ECS master for Radar reconciliation |
 | `ecs_cde_creator_crn` | empty | Optional human `:user:` CRN for fresh CDE creation; defaults to the current-run LDAP admin CRN, then the existing IAM user matching `ecs_ldap_admin_email` |
 | `ecs_cde_virtual_cluster_spark_version` | `3.5.4` | Spark version used to select a security-hardened private `/dex` runtime catalog |

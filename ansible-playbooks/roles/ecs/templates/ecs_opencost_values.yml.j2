@@ -1,0 +1,33 @@
+clusterName: "{{ ecs_opencost_cluster_domain }}"
+
+plugins:
+  enabled: false
+
+service:
+  enabled: true
+  type: ClusterIP
+
+opencost:
+  mcp:
+    enabled: false
+  exporter:
+    defaultClusterId: "{{ ecs_cluster_name }}"
+  prometheus:
+    external:
+      enabled: {{ (ecs_opencost_prometheus_url | default('') | length > 0) | bool | lower }}
+      url: "{{ ecs_opencost_prometheus_url_effective }}"
+    internal:
+      enabled: {{ (ecs_opencost_prometheus_url | default('') | length == 0) | bool | lower }}
+      serviceName: "{{ ecs_opencost_prometheus_service }}"
+      namespaceName: "{{ ecs_opencost_prometheus_namespace }}"
+      port: {{ ecs_opencost_prometheus_port }}
+      scheme: http
+  ui:
+    enabled: false
+  metrics:
+    serviceMonitor:
+      enabled: true
+      additionalLabels:
+        release: "{{ ecs_opencost_service_monitor_release.stdout | trim }}"
+      scrapeInterval: 30s
+      scrapeTimeout: 10s

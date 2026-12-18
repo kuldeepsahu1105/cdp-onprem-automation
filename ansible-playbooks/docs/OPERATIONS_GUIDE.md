@@ -1746,10 +1746,60 @@ continues without failing ECS completion and reports the restricted
 through the Kubernetes API Service proxy. Radar defaults to
 read-only RBAC: no Secret
 reads, Helm writes, pod exec, port-forward, self-upgrade, usage reporting, or
-MCP. A blank `ecs_radar_prometheus_url` uses the ops-host Prometheus when the
-monitoring stack is enabled, including the `/prometheus` route prefix when
-general Caddy vhosts are disabled, then falls back to Radar discovery when it
-is not.
+MCP. By default, the same reconciliation installs pinned OpenCost without its
+UI, MCP server, or bundled Prometheus. OpenCost uses the existing
+`infra-prometheus` Operator service and receives the live ServiceMonitor
+selector label. Reconciliation waits until `node_total_hourly_cost` is
+queryable before installing Radar against that same in-cluster backend, so Cost
+Insights does not report success with an empty data source. Set
+`ecs_opencost_enabled: false` to opt out. With OpenCost disabled, a blank
+`ecs_radar_prometheus_url` uses the ops-host Prometheus when monitoring is
+enabled, including the `/prometheus` route prefix when general Caddy vhosts are
+disabled, then falls back to Radar discovery.
+
+**Radar and Cost Insights verification/recovery:** The implemented flow covers
+the failures encountered during deployment:
+
+- A direct Radar ingress `403` must not be repaired with source-IP allowlisting.
+  RKE2 ingress can SNAT both Caddy and browser traffic to the same cluster IP.
+  The automation creates `radar-basic-auth` from the portal credentials and
+  configures nginx Basic Auth instead.
+- A loopback HTTPS probe must preserve the Radar hostname for TLS SNI. Use the
+  portal task's `curl --resolve` pattern rather than probing
+  `https://127.0.0.1:9443/`.
+- The ops-host Prometheus root may return `404`; its routed endpoint is
+  `/prometheus`. OpenCost-enabled reconciliation instead uses the verified
+  in-cluster `infra-prometheus-operator-prometheus` service directly.
+- A healthy Prometheus connection alone does not populate Cost Insights.
+  `node_total_hourly_cost` must exist in the PromQL backend. Playbook **38**
+  discovers the live Prometheus `serviceMonitorSelector`, installs pinned
+  OpenCost, and fails if that metric remains empty.
+
+Verify the reconciled resources from an ECS master:
+
+```bash
+K=/var/lib/rancher/rke2/bin/kubectl
+C=/etc/rancher/rke2/rke2.yaml
+
+sudo "$K" --kubeconfig "$C" -n opencost get pods,service,servicemonitor
+sudo "$K" --kubeconfig "$C" -n radar get pods,service,ingress
+sudo "$K" --kubeconfig "$C" get --raw \
+  '/api/v1/namespaces/infra-prometheus/services/http:infra-prometheus-operator-prometheus:9090/proxy/api/v1/query?query=node_total_hourly_cost'
+```
+
+The Prometheus response must have `status: "success"` and a non-empty
+`data.result`. If the result is empty, inspect the ServiceMonitor label and
+Prometheus target before changing Radar:
+
+```bash
+sudo "$K" --kubeconfig "$C" -n infra-prometheus get prometheus \
+  -o 'jsonpath={.items[0].spec.serviceMonitorSelector.matchLabels.release}{"\n"}'
+sudo "$K" --kubeconfig "$C" -n opencost get servicemonitor opencost \
+  -o 'jsonpath={.metadata.labels.release}{"\n"}'
+```
+
+Both labels must match. Re-run `38_setup_ecs_radar.yml` to reconcile OpenCost,
+wait for cost metrics, and update Radar atomically.
 
 **CDE creator identity:** Fresh private-cloud CDE creation must run with a
 human `:user:` CRN because CDE copies the workload username into a Kubernetes

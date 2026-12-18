@@ -17,6 +17,14 @@ assert group_vars["ecs_radar_version"] == "1.22.2"
 assert group_vars["ecs_radar_helm_version"] == "3.19.4"
 assert group_vars["ecs_radar_ingress_hostname"] == "radar.{{ ecs_app_domain }}"
 assert group_vars["ecs_radar_ingress_auth_secret"] == "radar-basic-auth"
+assert group_vars["ecs_opencost_enabled"] is True
+assert group_vars["ecs_opencost_version"] == "2.5.36"
+assert group_vars["ecs_opencost_cluster_domain"] == "cluster.local"
+assert group_vars["ecs_opencost_prometheus_namespace"] == "infra-prometheus"
+assert (
+    group_vars["ecs_opencost_prometheus_service"]
+    == "infra-prometheus-operator-prometheus"
+)
 
 setup = yaml.safe_load(
     (root / "ansible-playbooks/roles/ecs/tasks/setup_cluster.yml").read_text()
@@ -37,7 +45,13 @@ for name in (
     "Radar | Resolve authenticated portal proxy availability",
     "Radar | Report port-forward fallback when portal proxy is unavailable",
     "Radar | Install checksum-verified Helm binary",
+    "Radar | Resolve OpenCost Prometheus endpoint",
     "Radar | Resolve Prometheus endpoint",
+    "Radar | Discover infra-prometheus ServiceMonitor release label",
+    "Radar | Render OpenCost values",
+    "Radar | Install or upgrade pinned OpenCost release",
+    "Radar | Verify OpenCost deployment rollout",
+    "Radar | Wait for OpenCost metrics in infra-prometheus",
     "Radar | Reconcile ingress authentication secret",
     "Radar | Render read-only Helm values",
     "Radar | Install or upgrade pinned Helm release",
@@ -58,6 +72,17 @@ prometheus_expression = radar_by_name[
     "Radar | Resolve Prometheus endpoint"
 ]["ansible.builtin.set_fact"]["ecs_radar_prometheus_url_effective"]
 assert "else '/prometheus'" in prometheus_expression
+assert "ecs_opencost_prometheus_url_effective" in prometheus_expression
+opencost_install = radar_by_name[
+    "Radar | Install or upgrade pinned OpenCost release"
+]["ansible.builtin.command"]["argv"]
+assert "--version" in opencost_install
+assert "{{ ecs_opencost_version }}" in opencost_install
+assert "--atomic" in opencost_install
+metric_probe = radar_by_name[
+    "Radar | Wait for OpenCost metrics in infra-prometheus"
+]["ansible.builtin.command"]["argv"]
+assert any("node_total_hourly_cost" in arg for arg in metric_probe)
 report_access = radar_by_name["Radar | Report access"]["ansible.builtin.debug"]["msg"]
 assert "ecs_radar_portal_proxy_effective | default(false) | bool" in report_access
 health_probe = radar_by_name[
@@ -82,6 +107,20 @@ for required in (
     "nginx.ingress.kubernetes.io/auth-secret",
 ):
     assert required in values
+
+opencost_values = (
+    root / "ansible-playbooks/roles/ecs/templates/ecs_opencost_values.yml.j2"
+).read_text()
+for required in (
+    'clusterName: "{{ ecs_opencost_cluster_domain }}"',
+    "mcp:",
+    "enabled: false",
+    'url: "{{ ecs_opencost_prometheus_url_effective }}"',
+    'serviceName: "{{ ecs_opencost_prometheus_service }}"',
+    "serviceMonitor:",
+    'release: "{{ ecs_opencost_service_monitor_release.stdout | trim }}"',
+):
+    assert required in opencost_values
 
 caddy = (
     root / "ansible-playbooks/templates/deployment_portal_Caddyfile_vhosts.inc.j2"

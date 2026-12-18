@@ -1514,7 +1514,18 @@ ecs_radar_persistence_enabled: true
 ecs_radar_persistence_size: 1Gi
 ecs_radar_timeline_retention: 168h
 ecs_radar_timeline_max_size: 800Mi
-# Empty lets Radar auto-discover an in-cluster Prometheus-compatible service.
+# OpenCost feeds Radar Cost Insights using the existing ECS infra-prometheus stack.
+ecs_opencost_enabled: true
+ecs_opencost_version: "2.5.36"
+ecs_opencost_chart_repository: https://opencost.github.io/opencost-helm-chart
+ecs_opencost_namespace: opencost
+ecs_opencost_release_name: opencost
+ecs_opencost_cluster_domain: cluster.local
+ecs_opencost_prometheus_namespace: infra-prometheus
+ecs_opencost_prometheus_service: infra-prometheus-operator-prometheus
+ecs_opencost_prometheus_port: 9090
+ecs_opencost_prometheus_url: ""
+# Empty uses OpenCost's in-cluster Prometheus backend when OpenCost is enabled.
 ecs_radar_prometheus_url: ""
 ecs_radar_values_dir: /etc/radar
 ecs_radar_helm_version: "3.19.4"
