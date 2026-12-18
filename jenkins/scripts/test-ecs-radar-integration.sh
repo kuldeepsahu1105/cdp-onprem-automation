@@ -50,7 +50,7 @@ proxy_resolution = radar_by_name[
 proxy_expression = proxy_resolution["ansible.builtin.set_fact"][
     "ecs_radar_portal_proxy_effective"
 ]
-assert "caddy_vhost_enabled | default(false) | bool" in proxy_expression
+assert "caddy_vhost_enabled | default(false) | bool" not in proxy_expression
 assert "deployment_portal_basic_auth_enabled | default(false) | bool" in proxy_expression
 report_access = radar_by_name["Radar | Report access"]["ansible.builtin.debug"]["msg"]
 assert "ecs_radar_portal_proxy_effective | default(false) | bool" in report_access
@@ -83,11 +83,21 @@ assert "basic_auth" in caddy
 assert "deployment_portal_basic_auth_enabled | default(false) | bool" in caddy
 assert "reverse_proxy http://{{ ecs_radar_ingress_hostname }}" in caddy
 
+main_caddy = (
+    root / "ansible-playbooks/templates/deployment_portal_Caddyfile.j2"
+).read_text()
+assert "not (caddy_vhost_enabled | default(false) | bool)" in main_caddy
+assert "caddy_vhost_urls_external.radar.hostname" in main_caddy
+assert "reverse_proxy http://{{ ecs_radar_ingress_hostname }}" in main_caddy
+
 portal_facts = (
     root
     / "ansible-playbooks/roles/deployment_portal/tasks/build_deployment_portal_facts.yml"
 ).read_text()
-assert "caddy_vhost_enabled | default(false) | bool" in portal_facts
+radar_portal_fact = portal_facts.split("radar_url_portal:", 1)[1].split(
+    "cm_service_id:", 1
+)[0]
+assert "caddy_vhost_enabled | default(false) | bool" not in radar_portal_fact
 
 portal = (
     root
@@ -95,6 +105,7 @@ portal = (
 ).read_text()
 assert "Radar" in portal
 assert "Authenticated Kubernetes operations" in portal
+assert "else ctx.ecs.radar_url_direct" not in portal
 
 standalone = (
     root / "ansible-playbooks/38_setup_ecs_radar.yml"

@@ -939,7 +939,6 @@
             if (
               deployment_portal_radar_deployed | default(false) | bool
               and ecs_radar_portal_proxy_enabled | default(true) | bool
-              and caddy_vhost_enabled | default(false) | bool
               and deployment_portal_basic_auth_enabled | default(false) | bool
               and caddy_vhost_urls_external.radar is defined
             )

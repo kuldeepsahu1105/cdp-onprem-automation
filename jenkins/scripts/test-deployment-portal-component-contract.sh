@@ -115,7 +115,7 @@ for component in (
 assert "ctx.data_services.links | default([])" in index
 assert "ctx.ecs.links | default([])" in index
 assert "ctx.base_cluster.links | default([])" in index
-assert "ctx.ecs.radar_url_direct" in index
+assert "else ctx.ecs.radar_url_direct" not in index
 assert "Kubernetes UI (Radar)" in index
 assert index == legacy_index
 assert "deployment_portal_data_service_links" in sanitized_links

@@ -1732,9 +1732,11 @@ On **ipaserver**, remove or fix a stale **`zz-ipa-caddy-proxy.conf`** (SUBSTITUT
 **Radar Kubernetes dashboard:** Playbook **33** installs Radar after ECS and
 playbook **38** reconciles it independently. The direct
 `http://radar.<ecs_app_domain>` ingress is restricted to the ops host and ECS
-master. When the deployment portal, Caddy vhosts, and portal authentication are
-all enabled, the normal operator URL is the authenticated Caddy HTTPS vhost
-shown by the portal after playbook **35**. Otherwise Radar installation
+master. When the deployment portal and portal authentication are enabled, the normal
+operator URL is the authenticated Caddy HTTPS vhost shown by the portal after
+playbook **35**. Radar's dedicated vhost is rendered even when the optional
+general `caddy_vhost_enabled` switch is off; the portal never publishes the
+source-IP-restricted direct ingress as a browser link. Otherwise Radar installation
 continues without failing ECS completion and reports the restricted
 `kubectl port-forward` access method. Installation verifies `/api/health`
 through the Kubernetes API Service proxy; it does not probe the source-IP
