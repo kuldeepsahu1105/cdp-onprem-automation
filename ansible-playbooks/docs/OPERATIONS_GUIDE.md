@@ -1736,12 +1736,14 @@ master. When the deployment portal and portal authentication are enabled, the no
 operator URL is the authenticated Caddy HTTPS vhost shown by the portal after
 playbook **35**. Radar's dedicated vhost is rendered even when the optional
 general `caddy_vhost_enabled` switch is off; the portal never publishes the
-source-IP-restricted direct ingress as a browser link. Otherwise Radar installation
+source-IP-restricted direct ingress as a browser link. Nginx requires the same
+Basic Auth credentials as the portal. This avoids
+relying on client-IP allowlisting because RKE2 ingress can SNAT requests to a
+cluster address that is identical for Caddy and direct clients.
+Otherwise Radar installation
 continues without failing ECS completion and reports the restricted
 `kubectl port-forward` access method. Installation verifies `/api/health`
-through the Kubernetes API Service proxy; it does not probe the source-IP
-whitelisted ingress from the ECS master because ingress NAT can legitimately
-present a different source address and return a false `403`. Radar defaults to
+through the Kubernetes API Service proxy. Radar defaults to
 read-only RBAC: no Secret
 reads, Helm writes, pod exec, port-forward, self-upgrade, usage reporting, or
 MCP. A blank `ecs_radar_prometheus_url` uses the ops-host Prometheus when the

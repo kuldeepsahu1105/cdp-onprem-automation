@@ -1509,6 +1509,7 @@ ecs_radar_release_name: radar
 ecs_radar_ingress_class: nginx
 ecs_radar_ingress_hostname: "radar.{{ ecs_app_domain }}"
 ecs_radar_portal_proxy_enabled: true
+ecs_radar_ingress_auth_secret: radar-basic-auth
 ecs_radar_persistence_enabled: true
 ecs_radar_persistence_size: 1Gi
 ecs_radar_timeline_retention: 168h

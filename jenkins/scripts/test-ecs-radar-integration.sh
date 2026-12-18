@@ -16,6 +16,7 @@ assert group_vars["ecs_radar_enabled"] is True
 assert group_vars["ecs_radar_version"] == "1.22.2"
 assert group_vars["ecs_radar_helm_version"] == "3.19.4"
 assert group_vars["ecs_radar_ingress_hostname"] == "radar.{{ ecs_app_domain }}"
+assert group_vars["ecs_radar_ingress_auth_secret"] == "radar-basic-auth"
 
 setup = yaml.safe_load(
     (root / "ansible-playbooks/roles/ecs/tasks/setup_cluster.yml").read_text()
@@ -37,6 +38,7 @@ for name in (
     "Radar | Report port-forward fallback when portal proxy is unavailable",
     "Radar | Install checksum-verified Helm binary",
     "Radar | Resolve Prometheus endpoint",
+    "Radar | Reconcile ingress authentication secret",
     "Radar | Render read-only Helm values",
     "Radar | Install or upgrade pinned Helm release",
     "Radar | Verify deployment rollout",
@@ -72,6 +74,8 @@ for required in (
     "disableExec: true",
     "enabled: false",
     "nginx.ingress.kubernetes.io/whitelist-source-range",
+    "nginx.ingress.kubernetes.io/auth-type: basic",
+    "nginx.ingress.kubernetes.io/auth-secret",
 ):
     assert required in values
 
@@ -82,6 +86,7 @@ assert "caddy_vhost_urls.radar.hostname" in caddy
 assert "basic_auth" in caddy
 assert "deployment_portal_basic_auth_enabled | default(false) | bool" in caddy
 assert "reverse_proxy http://{{ ecs_radar_ingress_hostname }}" in caddy
+assert "header_up Host {{ ecs_radar_ingress_hostname }}" in caddy
 
 main_caddy = (
     root / "ansible-playbooks/templates/deployment_portal_Caddyfile.j2"

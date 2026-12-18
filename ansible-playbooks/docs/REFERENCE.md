@@ -115,8 +115,9 @@ Module migration (optional future): `cm_service` could replace CMS REST where `c
 | `ecs_console_host_prefix` | `console-cdp` | DNS label for ECS management console (`https://<prefix>.<ecs_app_domain>`) |
 | `ecs_radar_enabled` | `true` | Install Skyhook Radar as a read-only Kubernetes dashboard after ECS converges; playbook **38** reconciles it independently |
 | `ecs_radar_version` | `1.22.2` | Pinned official Radar Helm chart and application version |
-| `ecs_radar_ingress_hostname` | `radar.<ecs_app_domain>` | Internal RKE2 ingress restricted to the ops host and ECS master |
+| `ecs_radar_ingress_hostname` | `radar.<ecs_app_domain>` | Internal RKE2 ingress protected by the portal Basic Auth credentials when the proxy is effective; otherwise source-IP restricted |
 | `ecs_radar_portal_proxy_enabled` | `true` | Request the authenticated Caddy HTTPS vhost; it becomes effective when the portal and portal auth are enabled, independently of the optional general-vhost switch, otherwise Radar remains available through restricted `kubectl port-forward` access |
+| `ecs_radar_ingress_auth_secret` | `radar-basic-auth` | Kubernetes Secret containing the nginx ingress Basic Auth file; reconciled from the portal credentials when the authenticated proxy is effective |
 | `ecs_radar_persistence_enabled` / `ecs_radar_persistence_size` | `true` / `1Gi` | Persist the Radar timeline with SQLite on a `ReadWriteOnce` PVC |
 | `ecs_radar_prometheus_url` | `""` | Optional explicit Prometheus-compatible endpoint; empty uses the ops-host Prometheus when monitoring is enabled, otherwise Radar auto-discovery |
 | `ecs_radar_helm_version` | `3.19.4` | Checksum-pinned Helm client installed on the ECS master for Radar reconciliation |

@@ -152,6 +152,57 @@
   become: true
   delegate_to: "{{ ecs_radar_master_host }}"
 
+- name: Radar | Reconcile ingress authentication secret
+  block:
+    - name: Radar | Hash portal password for ingress authentication
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - passwd
+          - -apr1
+          - -stdin
+        stdin: "{{ deployment_portal_basic_auth_password }}"
+      register: ecs_radar_ingress_password_hash
+      changed_when: false
+      no_log: true
+
+    - name: Radar | Render temporary ingress authentication secret
+      ansible.builtin.copy:
+        dest: "{{ ecs_radar_values_dir }}/ingress-auth-secret.yml"
+        mode: "0600"
+        content: |
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: {{ ecs_radar_ingress_auth_secret }}
+            namespace: {{ ecs_radar_namespace }}
+          type: Opaque
+          stringData:
+            auth: "{{ deployment_portal_basic_auth_user }}:{{ ecs_radar_ingress_password_hash.stdout | trim }}"
+      no_log: true
+
+    - name: Radar | Apply ingress authentication secret
+      ansible.builtin.command:
+        argv:
+          - "{{ ecs_coredns_kubectl_path }}"
+          - --kubeconfig
+          - "{{ ecs_coredns_kubeconfig_path }}"
+          - apply
+          - --filename
+          - "{{ ecs_radar_values_dir }}/ingress-auth-secret.yml"
+      register: ecs_radar_ingress_auth_apply
+      changed_when: >-
+        ' created' in ecs_radar_ingress_auth_apply.stdout
+        or ' configured' in ecs_radar_ingress_auth_apply.stdout
+  always:
+    - name: Radar | Remove temporary ingress authentication secret
+      ansible.builtin.file:
+        path: "{{ ecs_radar_values_dir }}/ingress-auth-secret.yml"
+        state: absent
+  when: ecs_radar_portal_proxy_effective | bool
+  become: true
+  delegate_to: "{{ ecs_radar_master_host }}"
+
 - name: Radar | Render read-only Helm values
   ansible.builtin.template:
     src: ecs_radar_values.yml.j2
@@ -232,12 +283,14 @@
   ansible.builtin.debug:
     msg: >-
       Radar {{ ecs_radar_version }} is healthy in namespace
-      {{ ecs_radar_namespace }}. Direct ingress is restricted to
-      {{ ecs_radar_ops_private_ip }}/32 and {{ ecs_radar_master_private_ip }}/32.
+      {{ ecs_radar_namespace }}.
       {% if ecs_radar_portal_proxy_effective | default(false) | bool %}
+      Direct ingress requires the portal Basic Auth credentials.
       Re-run 35_refresh_deployment_portal.yml (or the wrapper's portal refresh)
       to publish the authenticated Caddy link.
       {% else %}
+      Direct ingress is restricted to {{ ecs_radar_ops_private_ip }}/32 and
+      {{ ecs_radar_master_private_ip }}/32.
       Access with kubectl -n {{ ecs_radar_namespace }} port-forward
       service/{{ ecs_radar_release_name }} 9280:9280.
       {% endif %}

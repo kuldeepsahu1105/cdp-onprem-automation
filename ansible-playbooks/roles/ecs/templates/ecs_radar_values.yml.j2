@@ -59,8 +59,14 @@ ingress:
   className: "{{ ecs_radar_ingress_class }}"
   annotations:
     nginx.ingress.kubernetes.io/ssl-redirect: "false"
+{% if ecs_radar_portal_proxy_effective | default(false) | bool %}
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/auth-secret: "{{ ecs_radar_ingress_auth_secret }}"
+    nginx.ingress.kubernetes.io/auth-realm: "Radar authentication required"
+{% else %}
     nginx.ingress.kubernetes.io/whitelist-source-range: >-
       {{ ecs_radar_ops_private_ip }}/32,{{ ecs_radar_master_private_ip }}/32
+{% endif %}
     nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
     nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
   hosts:
