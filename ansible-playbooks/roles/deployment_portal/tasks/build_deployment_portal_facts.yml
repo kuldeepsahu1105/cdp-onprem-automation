@@ -219,6 +219,13 @@
   when:
     - deployment_portal_ecs_service_id | default('') is match('^[0-9]+$')
 
+- name: Mark ECS deployed when Cloudera Manager API confirms the service
+  ansible.builtin.set_fact:
+    deployment_portal_ecs_service_deployed: true
+  when:
+    - deployment_portal_ecs_cm_service.status | default(0) == 200
+    - deployment_portal_ecs_cm_service.json.name | default('') == 'ecs'
+
 - name: Mark base cluster deployed when ECS is confirmed
   ansible.builtin.set_fact:
     deployment_portal_base_cluster_deployed: true

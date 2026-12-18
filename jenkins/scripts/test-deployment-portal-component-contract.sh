@@ -198,8 +198,10 @@ assert "deployment_portal_ecs_ds_catalog_cache_effective" not in data_service_fa
 assert "item.key in ['cdw', 'cde', 'cai']" in data_service_fallback
 assert "deployment_portal_postgres_connect_host:" in load_host_facts
 assert "hostvars['localhost']['deployment_portal_postgres_connect_host']" in load_host_facts
-assert "become_user: postgres" in deployed_services
+assert "runuser" in deployed_services
+assert "Report optional CM database service discovery failure" in deployed_services
 assert "PGPASSWORD:" not in deployed_services
+assert "Mark ECS deployed when Cloudera Manager API confirms the service" in facts
 assert live_stats_payload == legacy_live_stats_payload
 assert "cm_api_available: true" in live_stats_payload
 assert "json['items']" in live_stats_payload

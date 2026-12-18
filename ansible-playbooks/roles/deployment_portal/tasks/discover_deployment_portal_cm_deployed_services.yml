@@ -48,6 +48,10 @@
 - name: Query CM database for deployed base and ECS services
   ansible.builtin.command:
     argv:
+      - runuser
+      - --user
+      - postgres
+      - --
       - "{{ deployment_portal_postgres_psql_path }}"
       - --no-psqlrc
       - --tuples-only
@@ -86,13 +90,21 @@
   changed_when: false
   failed_when: false
   become: true
-  become_user: postgres
   connection: ssh
   delegate_to: "{{ deployment_portal_postgres_inv }}"
-  no_log: true
   when:
     - deployment_portal_postgres_inv | default('') | length > 0
     - deployment_portal_postgres_psql_path | length > 0
+
+- name: Report optional CM database service discovery failure
+  ansible.builtin.debug:
+    msg: >-
+      CM database service discovery did not complete on
+      {{ deployment_portal_postgres_inv | default('unknown') }}:
+      rc={{ deployment_portal_cm_service_inventory_query.rc | default('not-run') }},
+      stderr={{ deployment_portal_cm_service_inventory_query.stderr | default('') | trim | default('none', true) }}.
+      CM API and configured-link fallbacks remain active.
+  when: deployment_portal_cm_service_inventory_query.rc | default(1) != 0
 
 - name: Normalize deployed CM service inventory query
   ansible.builtin.set_fact:
