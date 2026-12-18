@@ -49,6 +49,10 @@ load_host_facts = (
     root
     / "ansible-playbooks/roles/deployment_portal/tasks/deployment_portal_load_host_facts.yml"
 ).read_text()
+deployed_services = (
+    root
+    / "ansible-playbooks/roles/deployment_portal/tasks/discover_deployment_portal_cm_deployed_services.yml"
+).read_text()
 model_registry = (
     root / "ansible-playbooks/roles/ecs/tasks/ecs_data_service_model_registry.yml"
 ).read_text()
@@ -194,6 +198,8 @@ assert "deployment_portal_ecs_ds_catalog_cache_effective" not in data_service_fa
 assert "item.key in ['cdw', 'cde', 'cai']" in data_service_fallback
 assert "deployment_portal_postgres_connect_host:" in load_host_facts
 assert "hostvars['localhost']['deployment_portal_postgres_connect_host']" in load_host_facts
+assert "become_user: postgres" in deployed_services
+assert "PGPASSWORD:" not in deployed_services
 assert live_stats_payload == legacy_live_stats_payload
 assert "cm_api_available: true" in live_stats_payload
 assert "json['items']" in live_stats_payload

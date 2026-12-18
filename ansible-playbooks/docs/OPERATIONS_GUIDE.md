@@ -376,6 +376,8 @@ flowchart LR
 
 Runtime and ECS/Data Services portal links remain deployment-aware. PostgreSQL CM-database discovery is preferred; when it is unavailable, portal refresh uses the CM services API before URL gating. A numeric ECS CM service ID proves ECS deployment, and a non-empty base-cluster services response proves Runtime deployment, preventing transient database discovery failures from removing valid deployed-service URLs.
 
+The optional CM database discovery query executes on the PostgreSQL inventory host through its local Unix socket as the `postgres` OS user. It does not depend on PostgreSQL accepting a TCP connection to the host's private IP, and it does not place the SCM database password in the command environment.
+
 After ECS deployment is confirmed, the portal always renders the ECS control-plane entry points for Data Warehouse (`/dw/`), Data Engineering (`/dex/`), and AI Workbench (`/ml/`). A cached Data Services catalog replaces these generic control-plane URLs with discovered service/instance URLs when available, but cache presence is not required for the links to appear. Kubernetes Workloads and Longhorn use the numeric CM ECS service path, while Hue is generated from the deployed Runtime service configuration.
 
 Radar deployment detection runs after both PostgreSQL and CM API ECS discovery, so a portal-only refresh cannot skip the Kubernetes probe merely because database discovery was unavailable. Confirmed ECS deployment also confirms the prerequisite Runtime base cluster for portal URL rendering.

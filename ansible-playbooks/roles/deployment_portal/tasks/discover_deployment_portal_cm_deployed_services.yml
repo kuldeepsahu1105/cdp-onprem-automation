@@ -56,12 +56,8 @@
       - ON_ERROR_STOP=1
       - --set
       - "base_cluster_name={{ cdh_basecluster_name | default('') }}"
-      - --host
-      - "{{ deployment_portal_postgres_connect_host }}"
       - --port
       - "{{ postgres_port | default(5432) | string }}"
-      - --username
-      - "{{ scm_db_user | default('scm') }}"
       - --dbname
       - "{{ scm_db_name | default('scm') }}"
       - --command
@@ -86,19 +82,16 @@
             ),
             ''
           );
-  environment:
-    PGPASSWORD: "{{ scm_db_password | default('') }}"
   register: deployment_portal_cm_service_inventory_query
   changed_when: false
   failed_when: false
   become: true
+  become_user: postgres
   connection: ssh
   delegate_to: "{{ deployment_portal_postgres_inv }}"
   no_log: true
   when:
     - deployment_portal_postgres_inv | default('') | length > 0
-    - deployment_portal_postgres_connect_host | default('') | length > 0
-    - scm_db_password | default('') | length > 0
     - deployment_portal_postgres_psql_path | length > 0
 
 - name: Normalize deployed CM service inventory query
