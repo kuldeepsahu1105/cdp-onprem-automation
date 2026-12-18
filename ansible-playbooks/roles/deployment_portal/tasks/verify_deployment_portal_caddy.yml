@@ -36,6 +36,35 @@
   delay: 3
   until: portal_local_curl is succeeded
 
+- name: Wait for Caddy HTTPS port required by secure portal routes
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ deployment_portal_ipa_https_port | int }}"
+    timeout: 120
+    state: started
+  when: deployment_portal_caddy_https_effective | default(false) | bool
+
+- name: Verify authenticated Radar proxy through local Caddy HTTPS
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:{{ deployment_portal_ipa_https_port }}/"
+    method: GET
+    headers:
+      Host: "{{ caddy_vhost_urls_external.radar.hostname }}"
+    url_username: "{{ deployment_portal_basic_auth_user }}"
+    url_password: "{{ deployment_portal_basic_auth_password }}"
+    force_basic_auth: true
+    validate_certs: false
+    status_code: 200
+    return_content: false
+  register: deployment_portal_radar_proxy_verify
+  retries: 5
+  delay: 3
+  until: deployment_portal_radar_proxy_verify is succeeded
+  when:
+    - deployment_portal_caddy_https_effective | default(false) | bool
+    - deployment_portal_context.ecs.radar_enabled | default(false) | bool
+    - caddy_vhost_urls_external.radar.hostname | default('') | length > 0
+
 - name: Show Caddy logs when local portal check failed
   ansible.builtin.command:
     cmd: docker logs --tail 100 {{ deployment_portal_caddy_container }}

@@ -171,10 +171,12 @@ assert "Resolve whether the portal renders an IPA HTTPS listener" in facts
 assert "and caddy_vhost_enabled | default(false) | bool" in facts
 assert "and deployment_portal_has_ipa | bool" in facts
 assert "deployment_portal_ipa_https_effective:" in load_host_facts
-assert portal_sync.count("when: deployment_portal_ipa_https_effective | bool") >= 7
-assert "Remove stale exported Caddy root CA when IPA HTTPS is inactive" in portal_sync
-assert compose.count("deployment_portal_ipa_https_effective | default(false) | bool") == 3
-assert "deployment_portal_ipa_https_effective | default(false) | bool" in operator_access
+assert "Resolve whether Caddy requires an HTTPS listener" in facts
+assert "deployment_portal_caddy_https_effective:" in load_host_facts
+assert portal_sync.count("when: deployment_portal_caddy_https_effective | bool") >= 7
+assert "Remove stale exported Caddy root CA when Caddy HTTPS is inactive" in portal_sync
+assert compose.count("deployment_portal_caddy_https_effective | default(false) | bool") == 3
+assert "deployment_portal_caddy_https_effective | default(false) | bool" in operator_access
 assert "postgres_exporter:" in monitoring_compose
 assert "DATA_SOURCE_NAME: ${POSTGRES_EXPORTER_DATA_SOURCE_NAME}" in monitoring_compose
 assert "POSTGRES_EXPORTER_DATA_SOURCE_NAME=" in monitoring_env

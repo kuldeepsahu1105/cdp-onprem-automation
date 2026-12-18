@@ -28,7 +28,7 @@
       ]
       + (
           [deployment_portal_ipa_https_port | default(9443) | int]
-          if (deployment_portal_ipa_https_effective | default(false) | bool)
+          if (deployment_portal_caddy_https_effective | default(false) | bool)
           else []
         )
       | unique

@@ -195,6 +195,20 @@
         and (groups[ecs_cluster_master_group] | default([]) | length > 0)
       }}
 
+- name: Resolve whether Caddy requires an HTTPS listener
+  ansible.builtin.set_fact:
+    deployment_portal_caddy_https_effective: >-
+      {{
+        deployment_portal_ipa_https_effective | bool
+        or (
+          deployment_portal_enabled | default(true) | bool
+          and deployment_portal_ecs_present | bool
+          and ecs_radar_enabled | default(false) | bool
+          and ecs_radar_portal_proxy_enabled | default(true) | bool
+          and deployment_portal_basic_auth_enabled | default(false) | bool
+        )
+      }}
+
 - name: Set base cluster master FQDN for service links
   ansible.builtin.set_fact:
     deployment_portal_base_master_fqdn: >-

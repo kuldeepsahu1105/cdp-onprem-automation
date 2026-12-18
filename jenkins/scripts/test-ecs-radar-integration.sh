@@ -90,6 +90,14 @@ assert "not (caddy_vhost_enabled | default(false) | bool)" in main_caddy
 assert "caddy_vhost_urls_external.radar.hostname" in main_caddy
 assert "reverse_proxy http://{{ ecs_radar_ingress_hostname }}" in main_caddy
 
+portal_verify = (
+    root
+    / "ansible-playbooks/roles/deployment_portal/tasks/verify_deployment_portal_caddy.yml"
+).read_text()
+assert "Wait for Caddy HTTPS port required by secure portal routes" in portal_verify
+assert "Verify authenticated Radar proxy through local Caddy HTTPS" in portal_verify
+assert "caddy_vhost_urls_external.radar.hostname" in portal_verify
+
 portal_facts = (
     root
     / "ansible-playbooks/roles/deployment_portal/tasks/build_deployment_portal_facts.yml"
