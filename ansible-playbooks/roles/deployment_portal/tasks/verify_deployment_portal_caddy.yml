@@ -45,21 +45,49 @@
   when: deployment_portal_caddy_https_effective | default(false) | bool
 
 - name: Verify authenticated Radar proxy through local Caddy HTTPS
-  ansible.builtin.uri:
-    url: "https://127.0.0.1:{{ deployment_portal_ipa_https_port }}/"
-    method: GET
-    headers:
-      Host: "{{ caddy_vhost_urls_external.radar.hostname }}"
-    url_username: "{{ deployment_portal_basic_auth_user }}"
-    url_password: "{{ deployment_portal_basic_auth_password }}"
-    force_basic_auth: true
-    validate_certs: false
-    status_code: 200
-    return_content: false
-  register: deployment_portal_radar_proxy_verify
-  retries: 5
-  delay: 3
-  until: deployment_portal_radar_proxy_verify is succeeded
+  block:
+    - name: Create temporary curl credentials for Radar proxy verification
+      ansible.builtin.tempfile:
+        state: file
+        suffix: radar-netrc
+      register: deployment_portal_radar_netrc
+
+    - name: Write temporary curl credentials for Radar proxy verification
+      ansible.builtin.copy:
+        dest: "{{ deployment_portal_radar_netrc.path }}"
+        mode: "0600"
+        content: |
+          machine {{ caddy_vhost_urls_external.radar.hostname }}
+          login {{ deployment_portal_basic_auth_user }}
+          password {{ deployment_portal_basic_auth_password }}
+      no_log: true
+
+    - name: Probe authenticated Radar proxy with matching TLS SNI
+      ansible.builtin.command:
+        argv:
+          - curl
+          - --silent
+          - --show-error
+          - --fail
+          - --insecure
+          - --netrc-file
+          - "{{ deployment_portal_radar_netrc.path }}"
+          - --resolve
+          - "{{ caddy_vhost_urls_external.radar.hostname }}:{{ deployment_portal_ipa_https_port }}:127.0.0.1"
+          - --output
+          - /dev/null
+          - "https://{{ caddy_vhost_urls_external.radar.hostname }}:{{ deployment_portal_ipa_https_port }}/"
+      register: deployment_portal_radar_proxy_verify
+      changed_when: false
+      retries: 5
+      delay: 3
+      until: deployment_portal_radar_proxy_verify.rc == 0
+  always:
+    - name: Remove temporary Radar proxy curl credentials
+      ansible.builtin.file:
+        path: "{{ deployment_portal_radar_netrc.path | default('') }}"
+        state: absent
+      when: deployment_portal_radar_netrc.path | default('') | length > 0
   when:
     - deployment_portal_caddy_https_effective | default(false) | bool
     - deployment_portal_context.ecs.radar_enabled | default(false) | bool
