@@ -2299,12 +2299,17 @@ ansible-playbook -i inventory.ini 98_cleanup_cluster_services.yml \
   -e cleanup_cluster_services_confirm_input=DELETE-CLUSTER-SERVICE-DATA
 ```
 
-The playbook first submits the selected cluster stop command, polls its CM
-command ID to successful completion, deletes the cluster registration, and
-requires an explicit follow-up HTTP 404. It then stops the preserved agent,
-removes explicitly allowlisted service configuration, data, logs, runtime state,
-and discovered service-specific `/tmp` traces, recreates the agent process
-directory, and restarts the agent.
+Base-cluster reset submits the cluster stop command, polls its CM command ID to
+successful completion, deletes the registration, and requires an explicit
+follow-up HTTP 404. Targeted ECS reset is recovery-oriented because an
+incomplete First Run may leave CM services marked running even though required
+Kubernetes workloads do not exist. It aborts active ECS commands, deletes the
+incomplete CM services directly (non-Docker services first and Docker last),
+verifies that the service list is empty, and then deletes the ECS registration.
+Normal full cleanup (`99_cleanup.yml`) retains stop-before-delete behavior. The
+playbook then stops the preserved agent, removes explicitly allowlisted service
+configuration, data, logs, runtime state, and discovered service-specific
+`/tmp` traces, recreates the agent process directory, and restarts the agent.
 
 Base-node cleanup includes the traditional reinstall-conflict locations
 `/hadoop-ozone`, the OM/SCM/Recon metadata leaves below
@@ -2323,6 +2328,112 @@ Docker and containerd library roots. Standalone etcd/k3s library roots outside
 the RKE2/Rancher tree are not removed. Parcel and CSD content remain.
 PostgreSQL is not modified by base/ECS cleanup. The preserved agent UUID retains
 the host identity; it does not recreate deleted clusters or roles.
+
+### Manual incomplete ECS registration recovery from IPAServer
+
+Use this only after an ECS First Run failed and CM's stop command repeatedly
+references Kubernetes workloads that were never created, such as
+`yunikorn-admission-controller not found`. Prefer the automated
+`ECS_CLEANUP` stage; this manual sequence mirrors its CM API recovery when an
+operator needs to interrupt a stuck command immediately.
+
+1. Stop the Jenkins build so it does not submit competing CM operations.
+2. In CM, open **Running Commands** and abort the stuck ECS stop/delete command,
+   or abort it through the API below.
+3. Run the commands on IPAServer using the manager's private FQDN or private IP.
+   Do not use the manager public EIP from inside the VPC.
+
+Set the endpoint, cluster name, and a protected temporary credential file:
+
+```bash
+export CM='https://cldr-mngr.cldr.internal.arpa:7183/api/v58'
+export CLUSTER='e2etestkona-ecs-cluster'
+
+cat >/tmp/cm-auth.yml <<'EOF'
+cm_user: admin
+cm_pass: REPLACE_WITH_CM_ADMIN_PASSWORD
+EOF
+chmod 600 /tmp/cm-auth.yml
+```
+
+List active cluster commands:
+
+```bash
+ansible localhost -i localhost, -c local \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.yml \
+  -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }}/commands method=GET user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true'
+```
+
+For each result whose `active` value is `true`, set its command ID and abort it:
+
+```bash
+export CMD_ID=12345
+
+ansible localhost -i localhost, -c local \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.yml \
+  -a 'url={{ lookup("env","CM") }}/commands/{{ lookup("env","CMD_ID") }}/abort method=POST user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=200,400,404'
+```
+
+List the cluster's CM services:
+
+```bash
+ansible localhost -i localhost, -c local \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.yml \
+  -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }}/services method=GET user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true'
+```
+
+For a complete cluster, stop each returned service and poll the returned command
+ID before deletion:
+
+```bash
+export SERVICE=ecs
+
+ansible localhost -i localhost, -c local \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.yml \
+  -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }}/services/{{ lookup("env","SERVICE") }}/commands/stop method=POST user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=200'
+```
+
+Set `CMD_ID` to the returned command ID and repeat this query until `active` is
+`false`:
+
+```bash
+export CMD_ID=12345
+
+ansible localhost -i localhost, -c local \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.yml \
+  -a 'url={{ lookup("env","CM") }}/commands/{{ lookup("env","CMD_ID") }} method=GET user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=200,404'
+```
+
+If the ECS service stop repeats a missing-workload error, abort that command.
+The CM service DELETE endpoint—and the pinned `cloudera.cluster.service`
+module's `state=absent` path—does not require a prior service stop. Delete all
+non-Docker services first and the Docker service last, using the exact service
+names returned by the list request:
+
+```bash
+export SERVICE=ecs
+
+ansible localhost -i localhost, -c local \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.yml \
+  -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }}/services/{{ lookup("env","SERVICE") }} method=DELETE user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=200,404'
+```
+
+After the service-list request returns an empty `items` array, delete the empty
+cluster registration:
+
+```bash
+ansible localhost -i localhost, -c local \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.yml \
+  -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }} method=DELETE user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=200,404'
+
+rm -f /tmp/cm-auth.yml
+unset CM CLUSTER CMD_ID SERVICE
+```
+
+Do not delete Kubernetes resources manually before removing the CM service and
+cluster registrations. After the registration is absent, run the automated ECS
+cleanup to execute the parcel-provided RKE2 kill/uninstall helpers and remove
+the allowlisted node state before reinstalling ECS.
 
 Base, ECS, and E2E cleanup preserve service-owned `/var/lib` directories by
 default. Set `cleanup_remove_service_lib_dirs=true` for playbook 99, or pass
