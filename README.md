@@ -467,6 +467,20 @@ export INVENTORY=inventory.ini
 export ECS_GROUP='ecs-masters:ecs-workers'
 ```
 
+If the repository and inventory are not present on IPAServer, use Ansible's
+inline inventory instead. List every ECS master and worker hostname or IP,
+without spaces, and retain the trailing comma:
+
+```bash
+export ECS_NODES='ecs-master-1,ecs-master-2,ecs-worker-1,ecs-worker-2'
+export INVENTORY="${ECS_NODES},"
+export ECS_GROUP=all
+```
+
+Add `--private-key /path/to/key` to each command if SSH does not already use
+the correct key. Add `-u <ssh-user>` and retain `-b` when the current user
+cannot connect directly as root.
+
 Refuse cleanup when any destructive target is a mount point:
 
 ```bash
