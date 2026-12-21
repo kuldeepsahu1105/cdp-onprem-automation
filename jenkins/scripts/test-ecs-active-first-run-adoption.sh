@@ -29,6 +29,13 @@ assert playbook.index("common_tasks/configure_resolv_conf.yml") < playbook.index
 )
 assert "ecs_reconcile_coredns.yml" in phased
 assert "ecs_coredns_first_run_bootstrap: true" in phased
+bootstrap_text = (
+    role_tasks / "ecs_stage_coredns_bootstrap.yml"
+).read_text()
+assert "ecs_coredns_bootstrap_helm_values" in bootstrap_text
+assert "ecs_coredns_bootstrap_helm_config" in bootstrap_text
+assert "to_nice_yaml(indent=2, sort_keys=false)" in bootstrap_text
+assert "{% for reverse_zone" not in bootstrap_text
 dns_preflight = setup_by_name[
     "Resolve ECS console DNS from every ECS node before First Run"
 ]

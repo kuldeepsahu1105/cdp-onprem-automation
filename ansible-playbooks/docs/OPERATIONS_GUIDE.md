@@ -495,6 +495,10 @@ the ConfigMap containing `Corefile`, the deployment that mounts it, and the
 Service selecting that deployment. The configured RKE2 names are preferences,
 not hard requirements, so Helm/chart naming changes do not cause repeated
 `NotFound` retries.
+The pre-First-Run `rke2-coredns` `HelmChartConfig` is built from structured
+Ansible data and YAML-serialized at both document levels. This prevents a
+malformed embedded `valuesContent` document from blocking the RKE2 CoreDNS
+Helm install and cascading into Istio/ztunnel DNS timeouts.
 If ECS First Run fails before or during this discovery, automation prints
 `kube-system` plus `istio-ingress` resources, gateway deployment details, and
 recent events. An AppArmor deprecation warning is informational; a Helm

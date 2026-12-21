@@ -82,6 +82,76 @@
         | list
       }}
 
+- name: Initialize ECS CoreDNS bootstrap identity zones
+  ansible.builtin.set_fact:
+    ecs_coredns_bootstrap_identity_zones:
+      - zone: "{{ cluster_domain }}"
+
+- name: Add ECS CoreDNS bootstrap reverse zones
+  ansible.builtin.set_fact:
+    ecs_coredns_bootstrap_identity_zones: >-
+      {{
+        ecs_coredns_bootstrap_identity_zones
+        + [{'zone': item}]
+      }}
+  loop: "{{ ecs_coredns_bootstrap_reverse_zones }}"
+
+- name: Build ECS CoreDNS bootstrap Helm values
+  ansible.builtin.set_fact:
+    ecs_coredns_bootstrap_helm_values:
+      servers:
+        - zones:
+            - zone: "."
+          use_tcp: true
+          port: 53
+          plugins:
+            - name: errors
+            - name: health
+              configBlock: "lameduck 10s"
+            - name: ready
+            - name: kubernetes
+              parameters: "cluster.local in-addr.arpa ip6.arpa"
+              configBlock: |-
+                pods insecure
+                fallthrough in-addr.arpa ip6.arpa
+                ttl 30
+            - name: prometheus
+              parameters: "0.0.0.0:9153"
+            - name: forward
+              parameters: ". /etc/resolv.conf"
+            - name: cache
+              parameters: "30"
+            - name: loop
+            - name: reload
+            - name: loadbalance
+        - zones: "{{ ecs_coredns_bootstrap_identity_zones }}"
+          port: 53
+          plugins:
+            - name: errors
+            - name: cache
+              parameters: "30"
+            - name: forward
+              parameters: >-
+                . {{ ecs_coredns_bootstrap_forwarders | join(' ') }}
+      nodelocal:
+        extraClusterDomains:
+          - "{{ cluster_domain }}"
+
+- name: Build ECS CoreDNS bootstrap HelmChartConfig
+  ansible.builtin.set_fact:
+    ecs_coredns_bootstrap_helm_config:
+      apiVersion: helm.cattle.io/v1
+      kind: HelmChartConfig
+      metadata:
+        name: rke2-coredns
+        namespace: kube-system
+      spec:
+        valuesContent: >-
+          {{
+            ecs_coredns_bootstrap_helm_values
+            | to_nice_yaml(indent=2, sort_keys=false)
+          }}
+
 - name: Create RKE2 server manifest directory before First Run
   ansible.builtin.file:
     path: "{{ ecs_rke2_server_manifests_dir }}"
@@ -99,55 +169,11 @@
     owner: root
     group: root
     mode: "0644"
-    content: |
-      apiVersion: helm.cattle.io/v1
-      kind: HelmChartConfig
-      metadata:
-        name: rke2-coredns
-        namespace: kube-system
-      spec:
-        valuesContent: |-
-          servers:
-            - zones:
-                - zone: .
-              use_tcp: true
-              port: 53
-              plugins:
-                - name: errors
-                - name: health
-                  configBlock: |-
-                    lameduck 10s
-                - name: ready
-                - name: kubernetes
-                  parameters: cluster.local in-addr.arpa ip6.arpa
-                  configBlock: |-
-                    pods insecure
-                    fallthrough in-addr.arpa ip6.arpa
-                    ttl 30
-                - name: prometheus
-                  parameters: 0.0.0.0:9153
-                - name: forward
-                  parameters: ". /etc/resolv.conf"
-                - name: cache
-                  parameters: "30"
-                - name: loop
-                - name: reload
-                - name: loadbalance
-            - zones:
-                - zone: "{{ cluster_domain }}"
-          {% for reverse_zone in ecs_coredns_bootstrap_reverse_zones %}
-                - zone: "{{ reverse_zone }}"
-          {% endfor %}
-              port: 53
-              plugins:
-                - name: errors
-                - name: cache
-                  parameters: "30"
-                - name: forward
-                  parameters: ". {{ ecs_coredns_bootstrap_forwarders | join(' ') }}"
-          nodelocal:
-            extraClusterDomains:
-              - "{{ cluster_domain }}"
+    content: >-
+      {{
+        ecs_coredns_bootstrap_helm_config
+        | to_nice_yaml(indent=2, sort_keys=false)
+      }}
   become: true
   delegate_to: "{{ groups[ecs_cluster_master_group][0] }}"
   connection: ssh
