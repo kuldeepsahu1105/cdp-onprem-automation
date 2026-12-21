@@ -706,6 +706,37 @@ variables:
 unset INVENTORY ECS_GROUP
 ```
 
+For the current standard `pvcecs-*` topology, the following standalone
+IPAServer commands provide the final no-inventory `ECS_INSTALL` gate:
+
+```bash
+export ECS_NODES='pvcecs-master,pvcecs-worker1,pvcecs-worker2,pvcecs-worker3,pvcecs-worker4,pvcecs-worker5,pvcecs-worker6,pvcecs-worker7'
+
+ansible all -i "${ECS_NODES}," -u root -b \
+  -m ansible.builtin.shell -a \
+  'systemctl reset-failed rke2-server rke2-agent 2>/dev/null || true
+for s in rke2-server rke2-agent; do
+  systemctl is-active --quiet "$s" && { echo "ACTIVE:$s"; exit 1; }
+  test -z "$(systemctl show "$s" -p FragmentPath --value 2>/dev/null || true)" || exit 1
+done
+test -z "$(ps -eo comm= | grep -x rke2 || true)"
+test ! -e /var/lib/rancher/rke2
+test ! -e /var/lib/rke2
+systemctl is-active --quiet cloudera-scm-agent
+echo "READY FOR ECS INSTALL"'
+
+ansible all -i "${ECS_NODES}," -u root -b \
+  -m ansible.builtin.shell -a \
+  'stale=$(iptables-save | grep -E "KUBE-|CALI-|CNI-|RKE2|FLANNEL" || true); test -z "$stale" || { echo "$stale"; exit 1; }; echo "IPTABLES CLEAN"'
+```
+
+Run `ECS_INSTALL` only when all eight nodes print both:
+
+```text
+READY FOR ECS INSTALL
+IPTABLES CLEAN
+```
+
 Source: [Cloudera 1.5.5 — Manually uninstalling Cloudera Embedded Container Service from a cluster](https://docs.cloudera.com/cdp-private-cloud-data-services/1.5.5/installation-ecs/topics/cdppvc-installation-ecs-uninstall-pvc.html).
 
 The expanded procedure, including graceful service-stop and command polling, is
