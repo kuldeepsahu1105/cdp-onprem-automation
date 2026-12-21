@@ -4,15 +4,23 @@ set -euo pipefail
 REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 TASKS="$REPO_ROOT/ansible-playbooks/roles/cdh_base_cluster/tasks/setup_base_cluster.yml"
 SPEC="$REPO_ROOT/ansible-playbooks/roles/cdh_base_cluster/templates/base_cluster_cluster_spec.j2"
+GROUP_VARS="$REPO_ROOT/ansible-playbooks/group_vars/all.yml"
+CANARY="$REPO_ROOT/ansible-playbooks/roles/cdh_base_cluster/tasks/repair_hive_servicemonitor_canary.yml"
 
-python3 - "$TASKS" "$SPEC" <<'PY'
+python3 - "$TASKS" "$SPEC" "$GROUP_VARS" "$CANARY" <<'PY'
 from pathlib import Path
 import sys
+import yaml
 
 tasks = Path(sys.argv[1]).read_text()
 spec = Path(sys.argv[2]).read_text()
+group_vars = yaml.safe_load(Path(sys.argv[3]).read_text())
+canary = Path(sys.argv[4]).read_text()
 
 assert tasks.count("cdh_version_normalized is version('7.3.3.0', '>=')") == 2
+assert group_vars["cdh_version"] == "7.3.5"
+assert "version('7.3.4" not in tasks
+assert "version('7.3.4" not in spec
 assert "{ service: iceberg, dependency: hdfs }" in tasks
 assert "{ service: iceberg, dependency: hive }" in tasks
 assert "{ service: iceberg, dependency: yarn }" in tasks
@@ -50,6 +58,9 @@ assert "Configure Hive Iceberg catalog compatibility" in tasks
 assert "hive_metastore_config_safety_valve" in tasks
 assert "base_cluster_hive_metastore_safety_valve_current" in tasks
 assert "regex_replace(" in tasks
+assert "import_tasks: repair_hive_servicemonitor_canary.yml" in tasks
+assert "Service Monitor HiveConf classloader failure" in canary
+assert "base_cluster_hive_canary_repair_marker_path" in canary
 
-print("OK: Runtime 7.3.3+ creates the supported Iceberg Replication service")
+print("OK: Runtime 7.3.3+ retains forward-compatible Iceberg and Hive repairs")
 PY

@@ -217,11 +217,13 @@
 
 - name: Resolve Iceberg Replication service support
   ansible.builtin.set_fact:
+    # Keep 7.3.4-era Iceberg/HMS fixes enabled for every later Runtime release.
     base_cluster_iceberg_replication_supported: >-
       {{ cdh_version_normalized is version('7.3.3.0', '>=') }}
 
 - name: Resolve Iceberg REST catalog metering support
   ansible.builtin.set_fact:
+    # Metering is part of the same forward-compatible 7.3.3+ topology.
     base_cluster_metering_v2_supported: >-
       {{ cdh_version_normalized is version('7.3.3.0', '>=') }}
 
