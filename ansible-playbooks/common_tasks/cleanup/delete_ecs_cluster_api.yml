@@ -45,6 +45,86 @@
         else ecs_cluster_before_delete
       }}
 
+- name: Read active ECS cluster commands before cleanup
+  ansible.builtin.uri:
+    url: "{{ cm_krb_api_url }}/clusters/{{ cleanup_ecs_cluster_api_name | urlencode }}/commands"
+    method: GET
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: yes
+    validate_certs: no
+    status_code: [200]
+    follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
+  register: cleanup_ecs_active_commands_response
+  changed_when: false
+  when:
+    - cleanup_ecs_cluster_api_lookup.status == 200
+    - cleanup_ecs_abort_active_commands | default(false) | bool
+
+- name: Resolve active ECS cluster commands before cleanup
+  ansible.builtin.set_fact:
+    cleanup_ecs_active_commands: >-
+      {{
+        cleanup_ecs_active_commands_response.json.items | default([])
+        | selectattr('active', 'defined')
+        | selectattr('active', 'equalto', true)
+        | list
+      }}
+  when:
+    - cleanup_ecs_cluster_api_lookup.status == 200
+    - cleanup_ecs_abort_active_commands | default(false) | bool
+
+- name: Abort active ECS cluster commands before direct deletion
+  ansible.builtin.uri:
+    url: "{{ cm_krb_api_url }}/commands/{{ item.id }}/abort"
+    method: POST
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: yes
+    validate_certs: no
+    status_code: [200, 400, 404]
+    follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
+  loop: "{{ cleanup_ecs_active_commands | default([]) }}"
+  loop_control:
+    label: "{{ item.name | default(item.id | string) }}"
+  register: cleanup_ecs_aborted_commands
+  when:
+    - cleanup_ecs_abort_active_commands | default(false) | bool
+
+- name: Wait for aborted ECS cluster commands to stop
+  ansible.builtin.uri:
+    url: "{{ cm_krb_api_url }}/commands/{{ item.id }}"
+    method: GET
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: yes
+    validate_certs: no
+    status_code: [200, 404]
+    follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
+  loop: "{{ cleanup_ecs_active_commands | default([]) }}"
+  loop_control:
+    label: "{{ item.name | default(item.id | string) }}"
+  register: cleanup_ecs_aborted_command_status
+  retries: 30
+  delay: 2
+  until: >-
+    cleanup_ecs_aborted_command_status.status | int == 404
+    or not (cleanup_ecs_aborted_command_status.json.active | default(false) | bool)
+  when:
+    - cleanup_ecs_abort_active_commands | default(false) | bool
+
+- name: Report direct deletion of incomplete ECS cluster
+  ansible.builtin.debug:
+    msg: >-
+      Skipping the normal ECS stop command for recovery cleanup.
+      Active CM commands were aborted before deleting the incomplete cluster registration.
+  when:
+    - cleanup_ecs_cluster_api_lookup.status == 200
+    - not (cleanup_ecs_stop_before_delete | default(true) | bool)
+
 - name: Stop ECS cluster services via API
   ansible.builtin.uri:
     url: "{{ cm_krb_api_url }}/clusters/{{ cleanup_ecs_cluster_api_name | urlencode }}/commands/stop"
@@ -59,6 +139,7 @@
   register: stop_ecs_cluster
   when:
     - cleanup_ecs_cluster_api_lookup.status == 200
+    - cleanup_ecs_stop_before_delete | default(true) | bool
     - cleanup_ecs_cluster_api_lookup.json.clusterState | default('') != 'STOPPED'
 
 - name: Require ECS cluster stop command ID

@@ -170,6 +170,9 @@
 
     - name: Delete ECS cluster through CM
       ansible.builtin.include_tasks: common_tasks/cleanup/delete_ecs_cluster_api.yml
+      vars:
+        cleanup_ecs_abort_active_commands: true
+        cleanup_ecs_stop_before_delete: false
       when: hostvars['localhost']['cleanup_cluster_services_ecs'] | bool
 
     - name: Require ECS cluster deletion

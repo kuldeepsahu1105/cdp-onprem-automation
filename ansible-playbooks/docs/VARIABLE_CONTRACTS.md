@@ -67,6 +67,8 @@ Standalone external verify (no sync): `verify_deployment_portal_external_from_co
 
 Cleanup playbooks set **`cm_api_prefer_https: true`** and force endpoint rediscovery. This probes **:7183** first while retaining HTTP fallback for clusters where Auto-TLS was never enabled. Before any mutation, `resolve_cleanup_cm_api_endpoint.yml` probes the versioned `/clusters` collection; it adopts an HTTP redirect only when the target is HTTPS on the same manager, expected TLS port, and identical API path. Cleanup mutations then use the verified `cm_krb_api_url` and `cm_api_uri_delegate_to`.
 
+Targeted ECS rebuild cleanup (`98_cleanup_cluster_services.yml`, ECS scope) is recovery for an incomplete First Run. It aborts active cluster commands and deletes the ECS registration directly instead of submitting CM's normal cluster stop command, because that command can retry forever against workloads that First Run never created. Full E2E cleanup retains stop-before-delete behavior.
+
 **Mutation protocol selection:** `resolve_cm_krb_api_url_from_facts.yml`
 selects HTTPS only from observed runtime state (`cm_api_use_https`,
 `cm_api_https_active`, or `cm_autotls_api_enabled`). Requested configuration

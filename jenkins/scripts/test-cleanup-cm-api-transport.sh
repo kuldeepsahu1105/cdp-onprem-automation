@@ -33,6 +33,13 @@ for playbook in (targeted_cleanup, full_cleanup):
 assert "url: \"{{ cm_krb_api_url }}/clusters/" in ecs_cleanup
 assert 'delegate_to: "{{ cm_api_uri_delegate_to }}"' in ecs_cleanup
 assert "url: \"{{ cm_api_url }}/clusters/" not in ecs_cleanup
+assert "cleanup_ecs_abort_active_commands: true" in targeted_cleanup
+assert "cleanup_ecs_stop_before_delete: false" in targeted_cleanup
+assert "/commands/{{ item.id }}/abort" in ecs_cleanup
+assert "cleanup_ecs_stop_before_delete | default(true) | bool" in ecs_cleanup
+assert ecs_cleanup.index("Abort active ECS cluster commands before direct deletion") < ecs_cleanup.index(
+    "Delete ECS cluster via API"
+)
 assert "status_code: [200, 301, 302, 303]" in cleanup_endpoint
 assert "cleanup_cm_api_probe.location | urlsplit('scheme') == 'https'" in cleanup_endpoint
 assert "cleanup_cm_api_probe.location | urlsplit('hostname') == cm_krb_api_url | urlsplit('hostname')" in cleanup_endpoint
