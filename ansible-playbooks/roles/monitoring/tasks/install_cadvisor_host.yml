@@ -4,27 +4,11 @@
 # Imported from enroll_monitoring_exporters.yml when monitoring_cadvisor_host_enabled.
 
 - name: Resolve container runtime CLI for host cAdvisor
-  ansible.builtin.command:
-    argv:
-      - bash
-      - -lc
-      - >-
-        for candidate in
-        "$(command -v docker 2>/dev/null || true)"
-        /opt/cloudera/parcels/ECS/docker/docker
-        /usr/bin/docker;
-        do
-          if test -n "$candidate" && test -x "$candidate" && "$candidate" info >/dev/null 2>&1;
-          then
-            printf 'docker|%s\n' "$candidate";
-            exit 0;
-          fi;
-        done;
-        podman_bin="$(command -v podman 2>/dev/null || true)";
-        if test -n "$podman_bin" && "$podman_bin" info >/dev/null 2>&1;
-        then
-          printf 'podman|%s\n' "$podman_bin";
-        fi
+  ansible.builtin.script:
+    cmd: >-
+      {{ playbook_dir }}/../scripts/lib/resolve_cadvisor_runtime.sh
+      {{ monitoring_cadvisor_host_container | quote }}
+    executable: bash
   register: _cadvisor_docker_bin_cmd
   changed_when: false
   failed_when: false
