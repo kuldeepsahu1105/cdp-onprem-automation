@@ -31,7 +31,7 @@ ansible_ssh_common_args: "-o StrictHostKeyChecking=no"
 # "auto" pins the minor release detected before the first full DNF update.
 rhel_release_pin: auto
 
-java_version: "17"
+java_version: "21"
 python_version: "3.11"
 postgresql_version: 17
 postgres_force_restart: false
@@ -283,7 +283,7 @@ ssl_key_file: "server.key"
 # -----------------------------------------------------------------------------
 # 04. Cloudera Manager, Runtime, parcel, and CSD repositories
 # -----------------------------------------------------------------------------
-cm_version: "7.13.4.0"
+cm_version: "7.13.5.0"
 # Archive path under .../p/cm7/. Three-part releases gain .0; historical
 # four-part hotfix builds 1-99 use patch/<version>; .0 and high-build releases
 # such as 7.13.2.20000 use the direct version directory.
@@ -299,7 +299,7 @@ cm_repo_version_path: >-
   {{ cm_normalized }}
   {%- endif -%}
 
-cdh_version: "7.3.4.1"
+cdh_version: "7.3.5"
 cdh_version_normalized: >-
   {{
     '7.3.4.1'
@@ -1886,8 +1886,9 @@ ecs_cde_virtual_cluster_name: "{{ ecs_cde_service_name }}-vc"
 # than the legacy createVc sparkVersion enum contract.
 ecs_cde_virtual_cluster_spark_version: "3.5.4"
 ecs_cde_virtual_cluster_runtime_catalog_id: ""
-# CDE 1.27 catalogs currently stop at Runtime 7.3.3 while Runtime 7.3.4 is
-# wire-compatible. Permit only that exact one-patch, same-major/minor fallback.
+# Permit only an exact one-patch, same-major/minor runtime-catalog fallback.
+# If the available catalog trails Runtime 7.3.5 by more than one patch, pin a
+# compatible catalog or upgrade Data Services instead of widening this guard.
 ecs_cde_virtual_cluster_allow_next_patch_catalog: true
 # Try the stable base name first, then -1, -2, ... only when retained
 # completed-deletion history or another non-reusable record reserves a name.

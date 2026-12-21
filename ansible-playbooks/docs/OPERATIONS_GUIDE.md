@@ -930,12 +930,10 @@ runtime as `/usr/bin/java`. Installing OpenJDK alone is insufficient on an
 image that already has a newer Java alternative selected. CM installation
 revalidates the active major before installing or starting CM packages.
 
-For CM 7.13.4 with Runtime 7.3.4, keep the default `java_version: "17"`.
-Starting Service Monitor on an unsupported newer JVM can leave the Hive
-Metastore canary `CONCERNING` with `HiveConf` `IllegalAccessError` /
-`NoClassDefFoundError` errors while HMS itself remains operational. On an
-affected host, rerun `06_prereq_setup.yml`, then rerun the base-cluster phase
-so the management service restart launches Service Monitor on Java 17.
+The default release combination is CM 7.13.5.0 with Runtime 7.3.5 and
+`java_version: "21"`. On an affected older deployment that still requires Java
+17, override `java_version`, rerun `06_prereq_setup.yml`, then rerun the
+base-cluster phase so the management service restarts on the selected JVM.
 
 ### 5. Run Phase 2 (identity + DNS)
 
@@ -988,7 +986,7 @@ CSD JARs for DataViz / NiFi / NiFi Registry are listed in `scm_csds_effective` d
 **Example `REMOTE_PARCEL_REPO_URLS` (defaults in `group_vars/all.yml`, public archive, `cm_parcel_repo_include_latest: false`):**
 
 ```text
-https://archive.cloudera.com/p/cdh7/7.3.4.1/parcels/
+https://archive.cloudera.com/p/cdh7/7.3.5.0/parcels/
 https://archive.cloudera.com/p/cdp-pvc-ds/1.5.5-h40000/parcels/
 https://archive.cloudera.com/p/cdv/8.0.7/parcels/
 https://archive.cloudera.com/p/cfm2/2.1.7.3004/redhat9/yum/tars/parcel
@@ -1829,11 +1827,12 @@ resource fields to `/dex/api/v1/cluster/<clusterId>/instance`. Configure the
 requested Spark version with `ecs_cde_virtual_cluster_spark_version`, or pin an
 exact catalog through `ecs_cde_virtual_cluster_runtime_catalog_id`.
 
-The CDE 1.27 catalog bundled with this release declares support through Runtime
-7.3.3 while the deployment default is Runtime 7.3.4. The
+The deployment default is Runtime 7.3.5. The
 `ecs_cde_virtual_cluster_allow_next_patch_catalog` compatibility switch permits
-only this exact one-patch, same-major/minor fallback. It does not permit larger
-or cross-line Runtime mismatches.
+only an exact one-patch, same-major/minor fallback. If the installed Data
+Services catalog trails by more than one patch, pin a compatible catalog with
+`ecs_cde_virtual_cluster_runtime_catalog_id` or upgrade Data Services; the
+automation does not permit larger or cross-line Runtime mismatches.
 
 **Bare metal / private network (no public IP):** Set `deployment_environment: baremetal` (or `deployment_portal_access_profile: private`). The portal index shows only private-network URLs — typically `http://<ops-fqdn>:81/` when `deployment_portal_prefer_fqdn_urls: true`, or `http://<management-ip>:81/` otherwise. pgAdmin stays on port `5050` on the same ops host; database is **cldr-mngr** PostgreSQL. Caddy lab hostnames use the ops management IP (often `caddy_vhost_dns_mode: flat` with IPA/AD DNS).
 
@@ -2080,7 +2079,7 @@ YAML example (`.tfvars.yaml`):
 ```yaml
 aws_region: ap-southeast-1
 environment: development
-cm_version: "7.13.4.0"
+cm_version: "7.13.5.0"
 instance_groups:
   cldr_mngr:
     count: 1

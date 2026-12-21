@@ -7,11 +7,18 @@ service:
   enabled: true
   type: ClusterIP
 
+extraVolumes:
+  - name: opencost-configs
+    emptyDir: {}
+
 opencost:
   mcp:
     enabled: false
   exporter:
     defaultClusterId: "{{ ecs_cluster_name }}"
+    extraVolumeMounts:
+      - name: opencost-configs
+        mountPath: /var/configs
   prometheus:
     external:
       enabled: {{ (ecs_opencost_prometheus_url | default('') | length > 0) | bool | lower }}

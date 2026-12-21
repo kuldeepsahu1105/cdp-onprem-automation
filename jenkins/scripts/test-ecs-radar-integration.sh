@@ -119,6 +119,8 @@ for required in (
     'serviceName: "{{ ecs_opencost_prometheus_service }}"',
     "serviceMonitor:",
     'release: "{{ ecs_opencost_service_monitor_release.stdout | trim }}"',
+    "name: opencost-configs",
+    "mountPath: /var/configs",
 ):
     assert required in opencost_values
 

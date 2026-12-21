@@ -53,7 +53,7 @@ mirror_rhel = (
 mirror_apt = (
     root / "ansible-playbooks/roles/cm_install/tasks/mirror_internal_cm_apt.yml"
 ).read_text()
-assert 'cdh_version: "7.3.4.1"' in group_vars
+assert 'cdh_version: "7.3.5"' in group_vars
 assert "if cdh_version == '7.3.4'" in group_vars
 assert 'cdh_repo_version_path: "{{ cdh_version_normalized }}"' in group_vars
 assert "cdh_repo_version_path }}/parcels/" in group_vars

@@ -123,10 +123,10 @@ ansible-playbook -i inventory.ini 31_setup_base_cluster.yml \
 
 | Variable | Default | Notes |
 |---|---|---|
-| `cm_version` | `7.13.4.0` | Cloudera Manager |
-| `cdh_version` | `7.3.4.1` | CDH Runtime parcel |
+| `cm_version` | `7.13.5.0` | Cloudera Manager |
+| `cdh_version` | `7.3.5` | CDH Runtime release; archive path normalizes to `7.3.5.0` |
 | `cdh_parcel_os_suffix` | `auto` | `noble`, `jammy`, `el8`, `el9`, or `auto` from worker OS |
-| `java_version` | `17` | OpenJDK |
+| `java_version` | `21` | OpenJDK |
 | `python_version` | `3.11` | System Python |
 | `postgresql_version` | `17` | Configured deployment version; overrides stable defaults |
 | `identity_provider` | `auto` | FreeIPA if `[ipaserver]` in inventory; AD if `ad_kdc_host` set |
