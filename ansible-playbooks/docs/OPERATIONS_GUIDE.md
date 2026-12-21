@@ -151,11 +151,12 @@ This issue was reproduced with:
 - OpenJDK 17
 
 `/opt/cloudera/cm/lib/*` is the parent application classpath shared by CMS
-roles. The same CM installation also creates a `CDHUrlClassLoader` over
-`/opt/cloudera/cm/lib/cdh7` for the version-matched Runtime client. Package-owned
-top-level links for `hive-common` and `hive-standalone-metastore` caused
-parent-first loading to split Hive and Hadoop classes between those two
-classloaders. Java 17 first rejected the split `HiveConf` nest with
+roles. Service Monitor creates a `CDHUrlClassLoader` for the version-matched
+Runtime client using the CM Runtime bootstrap and active parcel client jars.
+Package-owned top-level links for `hive-common` and
+`hive-standalone-metastore` caused parent-first loading to split Hive and
+Hadoop classes between those two classloaders. Java 17 first rejected the split
+`HiveConf` nest with
 `IllegalAccessError`; after only `hive-common` was excluded,
 `HiveMetaStoreClient` still loaded from the parent and failed with:
 
@@ -174,10 +175,10 @@ The reconciliation is not limited to those version strings. Immediately after
 the CM packages are installed, before CM or Service Monitor starts, automation
 discovers package-owned top-level symlinks that provide `HiveConf.class` and
 `HiveMetaStoreClient.class`. It renames a link only when a matching provider
-exists under `/opt/cloudera/cm/lib/cdh7`, so the Runtime child loader remains
-the single owner of that Hive class family. Playbook **31** repeats the same
-check before its CMS restart decision, restarts CMS when a restored link
-changes, and still requires a fresh `HIVEMETASTORE_CANARY_HEALTH=GOOD` result.
+exists in the CM Runtime bootstrap directory or active CDH parcel. Playbook
+**31** repeats the check after Runtime activation but before its CMS restart
+decision, restarts CMS when a restored link changes, and still requires a fresh
+`HIVEMETASTORE_CANARY_HEALTH=GOOD` result.
 Reruns recognize both the automation suffix and the manual suffixes below; if
 package reinstallation restores an active duplicate link, automation removes
 that duplicate while preserving the disabled rollback link.

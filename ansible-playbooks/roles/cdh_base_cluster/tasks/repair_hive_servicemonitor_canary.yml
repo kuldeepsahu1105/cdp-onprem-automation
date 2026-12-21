@@ -288,8 +288,9 @@
             echo "${jar_file} -> $(readlink -f "${jar_file}")"
           fi
         done
-      echo "cdh7_providers=${wanted}"
-      find /opt/cloudera/cm/lib/cdh7 -maxdepth 1 -type f -name '*.jar' -print0 \
+      echo "runtime_providers=${wanted}"
+      find -L /opt/cloudera/cm/lib/cdh7 /opt/cloudera/parcels/CDH/jars \
+        -maxdepth 1 -type f -iname '*hive*.jar' -print0 2>/dev/null \
       | while IFS= read -r -d '' jar_file; do
           if unzip -Z1 "${jar_file}" 2>/dev/null | grep -Fx "${wanted}" >/dev/null; then
             echo "${jar_file}"

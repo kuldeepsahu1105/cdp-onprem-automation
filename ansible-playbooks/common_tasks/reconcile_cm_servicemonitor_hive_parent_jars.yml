@@ -1,8 +1,8 @@
 ---
-# Service Monitor uses a child loader over /opt/cloudera/cm/lib/cdh7 for Runtime
-# clients. Package-owned top-level Hive links can split one Hive class family
-# across the parent and child loaders, so exclude only duplicates that have a
-# matching child-loader provider.
+# Service Monitor uses a child loader for Runtime client jars. Package-owned
+# top-level Hive links can split one Hive class family across the parent and
+# child loaders, so exclude only duplicates that have a matching provider in
+# the CM Runtime bootstrap directory or active Runtime parcel.
 
 - name: Reconcile Service Monitor Hive parent-classloader providers
   ansible.builtin.shell: |
@@ -12,26 +12,37 @@
 
     disable_provider() {
       local wanted="$1"
-      local child_provider_count=0
+      local runtime_provider_count=0
+      local runtime_provider_root_count=0
       local provider_found=0
       local jar_file target disabled disabled_target matching_disabled
+      local -a runtime_provider_roots=()
 
-      if ! test -d /opt/cloudera/cm/lib/cdh7; then
-        echo "child_classpath_missing=/opt/cloudera/cm/lib/cdh7"
+      if test -d /opt/cloudera/cm/lib/cdh7; then
+        runtime_provider_roots+=(/opt/cloudera/cm/lib/cdh7)
+        runtime_provider_root_count=$((runtime_provider_root_count + 1))
+      fi
+      if test -d /opt/cloudera/parcels/CDH/jars; then
+        runtime_provider_roots+=(/opt/cloudera/parcels/CDH/jars)
+        runtime_provider_root_count=$((runtime_provider_root_count + 1))
+      fi
+      if test "${runtime_provider_root_count}" -eq 0; then
+        echo "runtime_classpath_missing=${wanted}"
         return 0
       fi
 
       while IFS= read -r -d '' jar_file; do
         unzip -Z1 "${jar_file}" 2>/dev/null \
           | grep -Fx "${wanted}" >/dev/null || continue
-        child_provider_count=$((child_provider_count + 1))
-        echo "child_provider=${jar_file} class=${wanted}"
+        runtime_provider_count=$((runtime_provider_count + 1))
+        echo "runtime_provider=${jar_file} class=${wanted}"
       done < <(
-        find -L /opt/cloudera/cm/lib/cdh7 -maxdepth 1 -type f -name '*.jar' -print0
+        find -L "${runtime_provider_roots[@]}" -maxdepth 1 \
+          -type f -iname '*hive*.jar' -print0
       )
 
-      if test "${child_provider_count}" -eq 0; then
-        echo "child_provider_missing=${wanted}"
+      if test "${runtime_provider_count}" -eq 0; then
+        echo "runtime_provider_missing=${wanted}"
         return 0
       fi
 
