@@ -391,7 +391,7 @@ run_phase_cdh() {
     cm_extra=(-e "cm_repo_username=$cm_user" -e "cm_repo_password=$cm_pass")
   fi
   run_playbook 31_setup_base_cluster.yml "${cm_extra[@]}"
-  _maybe_sync_deployment_portal_access
+  _maybe_refresh_deployment_portal "portal,ipa,identity,cdh,monitoring"
   ui_phase_footer "$_phase"
 }
 
@@ -457,7 +457,9 @@ _portal_refresh_explicitly_enabled() {
 }
 
 _portal_actions_selected() {
-  _portal_refresh_explicitly_enabled || _pipeline_stage_selected "PORTAL"
+  _portal_refresh_explicitly_enabled \
+    || _pipeline_stage_selected "PORTAL" \
+    || [[ "$DEPLOY_PHASE" == "all" || "$DEPLOY_PHASE" == "full" ]]
 }
 
 # Sync credentials/access metadata only; deployed portal services remain untouched.
@@ -466,6 +468,14 @@ _maybe_sync_deployment_portal_access() {
     return 0
   fi
   _run_deployment_portal_access_sync
+}
+
+_maybe_refresh_deployment_portal() {
+  local milestones="${1:-portal,ipa,identity,cdh,monitoring,ecs}"
+  if ! _portal_actions_selected; then
+    return 0
+  fi
+  _run_deployment_portal_refresh "$milestones"
 }
 
 _run_deployment_portal_refresh() {
@@ -552,12 +562,11 @@ _run_ecs_data_services() {
   fi
   ds_extra+=(-e ecs_data_services_deploy_enabled=true)
   run_playbook 34_setup_ecs_data_services.yml "${ds_extra[@]}"
-  _maybe_sync_deployment_portal_access
 }
 
 _run_ecs_post_install() {
   run_playbook 34_setup_ecs_post_install.yml
-  _maybe_sync_deployment_portal_access
+  _maybe_refresh_deployment_portal "portal,ipa,identity,cdh,monitoring,ecs"
 }
 
 run_phase_6() {
@@ -571,6 +580,7 @@ run_phase_7() {
   local _phase="7 — ECS data services (playbook 34)"
   ui_phase_header "$_phase"
   _run_ecs_data_services
+  _maybe_refresh_deployment_portal "portal,ipa,identity,cdh,monitoring,ecs"
   ui_phase_footer "$_phase"
 }
 
@@ -621,6 +631,9 @@ run_phase_5() {
   else
     # Preserve standalone/backward-compatible phase-5 behavior.
     _run_ecs_data_services
+  fi
+  if ! _pipeline_stage_selected "ECS_POST_INSTALL_TASKS"; then
+    _maybe_refresh_deployment_portal "portal,ipa,identity,cdh,monitoring,ecs"
   fi
   ui_phase_footer "$_phase"
 }

@@ -38,6 +38,7 @@
 {% set panel_chevron %}<span class="panel-chevron" aria-hidden="true"><svg class="chevron-icon" viewBox="0 0 16 16" width="14" height="14" focusable="false"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>{% endset %}
 {% set ls = ctx.live_stats | default({}) %}
 {% set ls_poll_prom = ls.poll.prometheus_query_path | default('') if ls.poll is defined else '' %}
+{% set ls_prom_up = ls.poll.prometheus_targets_up if (ls.poll is defined and ls.poll.prometheus_targets_up is not none) else '—' %}
 {% set oa = ctx.operator_access | default({}) %}
 {% from 'deployment_portal_ssh_command.inc.j2' import portal_ssh_ec2_key_basename %}
 {% set ssh_key_filename = oa.ssh_connect_key_filename | default(portal_ssh_ec2_key_basename(), true) %}
@@ -1141,13 +1142,13 @@
         {% if mon_on %}
         <div class="kpi kpi-accent" data-kpi="prom-up">
           <div class="kpi-label">Prometheus UP</div>
-          <div class="kpi-val" id="kpi-prom-up">—</div>
-          <div class="kpi-sub" data-kpi-sub="prom-detail">{% if ls_poll_prom | length > 0 %}live poll{% else %}enable path routes{% endif %}</div>
+          <div class="kpi-val" id="kpi-prom-up">{{ ls_prom_up }}</div>
+          <div class="kpi-sub" data-kpi-sub="prom-detail">{% if ls_poll_prom | length > 0 %}live poll{% elif ls_prom_up != '—' %}portal refresh snapshot{% else %}Prometheus unavailable{% endif %}</div>
         </div>
         {% endif %}
         <div class="kpi kpi-info" data-kpi="parcels">
           <div class="kpi-label">Parcels</div>
-          <div class="kpi-val" id="kpi-parcels">{{ ls.parcels | default([]) | length }}</div>
+          <div class="kpi-val" id="kpi-parcels">{% if ls.cm_api_available | default(false) %}{{ ls.parcels | default([]) | length }}{% else %}—{% endif %}</div>
           <div class="kpi-sub">ACTIVATED</div>
         </div>
       </div>
@@ -1155,12 +1156,12 @@
         {% if ls.cm_api_available | default(false) %}
         Service health, host heartbeats, and parcels are captured from the Cloudera Manager API during <code>35_refresh_deployment_portal.yml</code> (not live in the browser).
         {% else %}
-        Portal refresh does not query the Cloudera Manager API — these counts are inventory-only. Use Cloudera Manager or Grafana for live service health.
+        Cloudera Manager was unavailable during the last portal refresh — unknown service and parcel counts are shown as <code>—</code>, not zero.
         {% endif %}
         {% if mon_on and ls_poll_prom | length > 0 %}
         Prometheus target count refreshes every 60s on the ops-host portal URL (same origin, path <code>/prometheus</code>).
         {% elif mon_on %}
-        Open the portal via the ops host port (not the portal-only lab vhost) for in-browser Prometheus polls.
+        Prometheus target health is captured during portal refresh; open the ops-host portal URL for additional in-browser polling.
         {% endif %}
       </p>
       {% if ls.clusters | default([]) | length > 0 %}
@@ -2068,13 +2069,22 @@
       if (!data) return;
       var hosts = data.hosts || {};
       var clusters = data.clusters || [];
-      setText('kpi-services-good', sumClusters(clusters, 'services_started_good') || sumClusters(clusters, 'services_good'));
-      setText('kpi-services-warn', sumClusters(clusters, 'services_concerning'));
-      setText('kpi-services-bad', sumClusters(clusters, 'services_bad'));
-      setText('kpi-parcels', (data.parcels || []).length);
+      if (data.cm_api_available) {
+        setText('kpi-services-good', sumClusters(clusters, 'services_started_good') || sumClusters(clusters, 'services_good'));
+        setText('kpi-services-warn', sumClusters(clusters, 'services_concerning'));
+        setText('kpi-services-bad', sumClusters(clusters, 'services_bad'));
+        setText('kpi-parcels', (data.parcels || []).length);
+      } else {
+        setText('kpi-services-good', null);
+        setText('kpi-services-warn', null);
+        setText('kpi-services-bad', null);
+        setText('kpi-parcels', null);
+      }
+      var snapshotProm = data.poll && data.poll.prometheus_targets_up;
+      if (snapshotProm !== undefined && snapshotProm !== null) setText('kpi-prom-up', snapshotProm);
       var updated = document.getElementById('live-stats-updated');
       if (updated && data.collected_at) {
-        updated.textContent = 'CM snapshot ' + data.collected_at + (data.source === 'cm_api' ? '' : ' (inventory fallback)');
+        updated.textContent = (data.source === 'cm_api' ? 'CM snapshot ' : 'Inventory snapshot ') + data.collected_at;
       }
       var hb = document.querySelector('[data-kpi-sub="hosts-heartbeat"]');
       if (hb && hosts.total !== undefined) {

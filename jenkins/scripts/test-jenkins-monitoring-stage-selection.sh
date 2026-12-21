@@ -165,7 +165,7 @@ assert "ecs_data_services_sync_portal_routes=true" in pvc_setup
 assert "run_playbook 33_setup_ecs_cluster.yml" in pvc_setup
 assert "run_playbook 34_setup_ecs_data_services.yml" in pvc_setup
 assert "_run_ecs_post_install()" in pvc_setup
-assert "_run_ecs_post_install() {\n  run_playbook 34_setup_ecs_post_install.yml\n  _maybe_sync_deployment_portal_access" in pvc_setup
+assert "_run_ecs_post_install() {\n  run_playbook 34_setup_ecs_post_install.yml\n  _maybe_refresh_deployment_portal" in pvc_setup
 
 jenkinsfile = Path(sys.argv[1]).read_text()
 assert "ANSIBLE PHASE START:" in jenkinsfile

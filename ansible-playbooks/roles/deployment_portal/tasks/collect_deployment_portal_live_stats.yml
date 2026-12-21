@@ -1,10 +1,63 @@
 ---
-# Portal index KPIs from inventory only — no Cloudera Manager API calls (CM verify is playbook 25+).
+# Portal index KPIs from optional read-only CM and Prometheus queries.
+
+- name: Resolve portal ops host for live monitoring stats
+  ansible.builtin.set_fact:
+    deployment_portal_live_ops_host: >-
+      {{
+        groups[deployment_portal_host_group_effective][0]
+        if (
+          deployment_portal_host_group_effective | default('') in groups
+          and groups[deployment_portal_host_group_effective] | default([]) | length > 0
+        )
+        else ''
+      }}
+
+- name: Register portal ops host with SSH connection for delegated live stats
+  ansible.builtin.add_host:
+    name: "{{ deployment_portal_live_ops_host }}"
+    ansible_connection: "{{ hostvars[deployment_portal_live_ops_host].ansible_connection | default('ssh') }}"
+  changed_when: false
+  when: deployment_portal_live_ops_host | length > 0
+
+- name: Query healthy Prometheus targets from portal ops host
+  ansible.builtin.uri:
+    url: >-
+      http://127.0.0.1:{{ monitoring_prometheus_host_port | default(9090) }}/api/v1/query?query={{
+      'count(up == 1)' | urlencode }}
+    method: GET
+    return_content: true
+    status_code: [200]
+    timeout: 5
+  delegate_to: "{{ deployment_portal_live_ops_host }}"
+  register: _portal_live_prometheus_targets
+  changed_when: false
+  failed_when: false
+  when: deployment_portal_live_ops_host | length > 0
+
+- name: Resolve healthy Prometheus target count
+  ansible.builtin.set_fact:
+    _portal_live_prometheus_targets_up: >-
+      {{
+        (
+          _portal_live_prometheus_targets.json.data.result[0].value[1]
+          | int
+        )
+        if (
+          _portal_live_prometheus_targets is defined
+          and
+          _portal_live_prometheus_targets.status | default(0) | int == 200
+          and _portal_live_prometheus_targets.json.status | default('') == 'success'
+          and _portal_live_prometheus_targets.json.data.result | default([]) | length > 0
+        )
+        else none
+      }}
 
 - name: Set Prometheus poll path for portal live stats
   ansible.builtin.set_fact:
     _portal_live_poll_meta:
       snapshot_json: live-stats.json
+      prometheus_targets_up: "{{ _portal_live_prometheus_targets_up }}"
       prometheus_query_path: >-
         {{
           '/prometheus/api/v1/query'
@@ -102,6 +155,93 @@
         | default({})
       }}
 
+- name: Default portal live CM API query execution to controller
+  ansible.builtin.set_fact:
+    deployment_portal_live_cm_api_delegate_to: localhost
+
+- name: Resolve CM manager inventory host for delegated portal live stats
+  ansible.builtin.set_fact:
+    deployment_portal_live_cm_manager_host: >-
+      {{
+        groups['cldr-mngr'][0]
+        if ('cldr-mngr' in groups and groups['cldr-mngr'] | default([]) | length > 0)
+        else ''
+      }}
+
+- name: Register CM manager with SSH connection for delegated portal live stats
+  ansible.builtin.add_host:
+    name: "{{ deployment_portal_live_cm_manager_host }}"
+    ansible_connection: "{{ hostvars[deployment_portal_live_cm_manager_host].ansible_connection | default('ssh') }}"
+  changed_when: false
+  when:
+    - deployment_portal_live_cm_api_probe.item | default('') | length == 0
+    - deployment_portal_live_cm_manager_host | length > 0
+
+- name: Probe CM API from manager when controller cannot reach it
+  ansible.builtin.uri:
+    url: "{{ item }}/api/version"
+    method: GET
+    user: "{{ cm_admin_user | default('admin', true) }}"
+    password: "{{ cm_admin_pass | default('admin', true) }}"
+    force_basic_auth: true
+    return_content: true
+    follow_redirects: none
+    validate_certs: false
+    status_code: [200, 401, 403]
+    timeout: 5
+  loop: >-
+    {{
+      (
+        [
+          'https://' ~ deployment_portal_cm_private_ip ~ ':' ~ (cm_https_port | default(7183) | string),
+          'http://' ~ deployment_portal_cm_private_ip ~ ':' ~ (cm_http_port | default(7180) | string)
+        ]
+        if deployment_portal_cm_private_ip | default('') | length > 0
+        else []
+      )
+      + [
+        'https://127.0.0.1:' ~ (cm_https_port | default(7183) | string),
+        'http://127.0.0.1:' ~ (cm_http_port | default(7180) | string)
+      ]
+      | unique
+      | list
+    }}
+  delegate_to: "{{ deployment_portal_live_cm_manager_host }}"
+  register: deployment_portal_live_cm_api_manager_probes
+  changed_when: false
+  failed_when: false
+  no_log: true
+  when:
+    - deployment_portal_live_cm_api_probe.item | default('') | length == 0
+    - deployment_portal_live_cm_manager_host | length > 0
+    - cm_admin_user | default('admin', true) | length > 0
+    - cm_admin_pass | default('admin', true) | length > 0
+
+- name: Select manager-local CM API response for portal live stats
+  ansible.builtin.set_fact:
+    deployment_portal_live_cm_api_probe: >-
+      {{
+        (
+          deployment_portal_live_cm_api_manager_probes.results
+          | default([])
+          | selectattr('status', 'defined')
+          | selectattr('status', 'equalto', 200)
+          | list
+          | first
+        )
+        | default({})
+      }}
+  when:
+    - deployment_portal_live_cm_api_probe.item | default('') | length == 0
+    - deployment_portal_live_cm_api_manager_probes is defined
+
+- name: Keep portal live CM API queries on manager after delegated discovery
+  ansible.builtin.set_fact:
+    deployment_portal_live_cm_api_delegate_to: "{{ deployment_portal_live_cm_manager_host }}"
+  when:
+    - deployment_portal_live_cm_api_probe.item | default('') | length > 0
+    - deployment_portal_live_cm_api_manager_probes is defined
+
 - name: Resolve CM API base and version for portal live stats
   ansible.builtin.set_fact:
     deployment_portal_live_cm_api_base_url: >-
@@ -136,6 +276,7 @@
   changed_when: false
   failed_when: false
   no_log: true
+  delegate_to: "{{ deployment_portal_live_cm_api_delegate_to }}"
   when:
     - deployment_portal_live_cm_api_base_url | length > 0
     - deployment_portal_live_cm_api_version | length > 0
@@ -157,6 +298,7 @@
   changed_when: false
   failed_when: false
   no_log: true
+  delegate_to: "{{ deployment_portal_live_cm_api_delegate_to }}"
   when:
     - deployment_portal_live_cm_api_base_url | length > 0
     - deployment_portal_live_cm_api_version | length > 0
@@ -186,6 +328,7 @@
   changed_when: false
   failed_when: false
   no_log: true
+  delegate_to: "{{ deployment_portal_live_cm_api_delegate_to }}"
   when:
     - deployment_portal_live_cm_api_base_url | length > 0
     - deployment_portal_live_cm_api_version | length > 0
@@ -215,6 +358,7 @@
   changed_when: false
   failed_when: false
   no_log: true
+  delegate_to: "{{ deployment_portal_live_cm_api_delegate_to }}"
   when:
     - deployment_portal_live_cm_api_base_url | length > 0
     - deployment_portal_live_cm_api_version | length > 0

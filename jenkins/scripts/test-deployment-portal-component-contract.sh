@@ -94,6 +94,7 @@ live_stats_payload = (
 legacy_live_stats_payload = (
     root / "ansible-playbooks/templates/deployment_portal_live_stats_payload.j2"
 ).read_text()
+pvc_setup = (root / "ansible-playbooks/pvc_setup.sh").read_text()
 postgres_dashboard_path = (
     root / "ansible-playbooks/files/grafana_dashboards/postgres_cm_database.json"
 )
@@ -212,6 +213,16 @@ assert "json['items']" in live_stats_payload
 assert ".json.items" not in live_stats_payload
 assert "rescue:" in live_stats
 assert "keeping the inventory-only" in live_stats
+assert "Query healthy Prometheus targets from portal ops host" in live_stats
+assert "prometheus_targets_up:" in live_stats
+assert "Probe CM API from manager when controller cannot reach it" in live_stats
+assert 'delegate_to: "{{ deployment_portal_live_cm_api_delegate_to }}"' in live_stats
+assert "if (data.cm_api_available)" in index
+assert "unknown service and parcel counts are shown as <code>—</code>, not zero" in index
+assert "_maybe_refresh_deployment_portal" in pvc_setup
+assert '[[ "$DEPLOY_PHASE" == "all" || "$DEPLOY_PHASE" == "full" ]]' in pvc_setup
+assert '_maybe_refresh_deployment_portal "portal,ipa,identity,cdh,monitoring"' in pvc_setup
+assert pvc_setup.count('_maybe_refresh_deployment_portal "portal,ipa,identity,cdh,monitoring,ecs"') >= 3
 assert "deployment_portal_postgres_psql_path" in (
     root
     / "ansible-playbooks/roles/deployment_portal/tasks/discover_deployment_portal_cm_deployed_services.yml"
