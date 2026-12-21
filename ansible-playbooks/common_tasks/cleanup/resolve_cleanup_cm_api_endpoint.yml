@@ -1,0 +1,47 @@
+---
+- name: Probe CM cluster collection before cleanup mutations
+  ansible.builtin.uri:
+    url: "{{ cm_krb_api_url }}/clusters"
+    method: GET
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: yes
+    validate_certs: no
+    status_code: [200, 301, 302, 303]
+    follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
+  register: cleanup_cm_api_probe
+  changed_when: false
+
+- name: Validate CM cleanup HTTPS redirect
+  ansible.builtin.assert:
+    that:
+      - cleanup_cm_api_probe.location | urlsplit('scheme') == 'https'
+      - cleanup_cm_api_probe.location | urlsplit('hostname') == cm_krb_api_url | urlsplit('hostname')
+      - cleanup_cm_api_probe.location | urlsplit('port') | int == cm_https_port | default(7183) | int
+      - cleanup_cm_api_probe.location | urlsplit('path') == (cm_krb_api_url ~ '/clusters') | urlsplit('path')
+    fail_msg: >-
+      Refusing cleanup because CM redirected the API probe to an unexpected endpoint:
+      {{ cleanup_cm_api_probe.location | default('missing Location header') }}.
+  when: cleanup_cm_api_probe.status | int in [301, 302, 303]
+
+- name: Adopt validated CM cleanup HTTPS endpoint
+  ansible.builtin.set_fact:
+    cm_krb_api_url: >-
+      {{ cleanup_cm_api_probe.location | regex_replace('/clusters/?$', '') }}
+    cm_api_https_active: true
+  when: cleanup_cm_api_probe.status | int in [301, 302, 303]
+
+- name: Verify resolved CM cleanup API endpoint
+  ansible.builtin.uri:
+    url: "{{ cm_krb_api_url }}/clusters"
+    method: GET
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: yes
+    validate_certs: no
+    status_code: [200]
+    follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
+  register: cleanup_cm_api_verified
+  changed_when: false

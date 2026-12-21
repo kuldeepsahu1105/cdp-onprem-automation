@@ -152,6 +152,9 @@
     - name: Select mutation-safe Cloudera Manager API endpoint
       ansible.builtin.import_tasks: common_tasks/resolve_cm_krb_api_url_from_facts.yml
 
+    - name: Verify Cloudera Manager cleanup API endpoint
+      ansible.builtin.import_tasks: common_tasks/cleanup/resolve_cleanup_cm_api_endpoint.yml
+
     - name: Delete base cluster through CM
       ansible.builtin.include_tasks: common_tasks/cleanup/delete_base_cluster_api.yml
       when: hostvars['localhost']['cleanup_cluster_services_base'] | bool
