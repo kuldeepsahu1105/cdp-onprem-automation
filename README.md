@@ -486,6 +486,17 @@ ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.shell -a \
 
 Expected: every host prints `ECS cleanup helpers: present`.
 
+Remove the ECS registry container and image before stopping the bundled Docker
+runtime. Cloudera 1.5.5 documents image `registry:2.8.3`; the final command also
+removes the older `registry:2` tag when present:
+
+```bash
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.shell -a \
+  'set -e; d=/opt/cloudera/parcels/ECS/docker/docker; test -x "$d"; "$d" container stop registry 2>/dev/null || true; "$d" container rm -v registry 2>/dev/null || true; "$d" image rm registry:2.8.3 2>/dev/null || true; "$d" image rm registry:2 2>/dev/null || true; echo "ECS registry: removed"'
+```
+
+Expected: every host prints `ECS registry: removed`.
+
 Stop the CM agent and all known ECS runtimes:
 
 ```bash
@@ -502,6 +513,26 @@ ansible "$ECS_GROUP" -i "$INVENTORY" -b \
 ansible "$ECS_GROUP" -i "$INVENTORY" -b \
   -m ansible.builtin.command \
   -a '/opt/cloudera/parcels/ECS/bin/rke2-killall.sh'
+```
+
+Cloudera requires all NFS disks to be unmounted before RKE2 uninstall. First
+list them and confirm the output contains only ECS-related mounts:
+
+```bash
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.shell -a \
+  'findmnt -rn -t nfs,nfs4 -o TARGET,SOURCE,FSTYPE || true'
+```
+
+If the output is correct, unmount those NFS targets:
+
+```bash
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.shell -a \
+  'set -e; findmnt -rn -t nfs,nfs4 -o TARGET | sort -r | while IFS= read -r p; do test -z "$p" || umount "$p"; done; test -z "$(findmnt -rn -t nfs,nfs4 -o TARGET)"; echo "NFS mounts: unmounted"'
+```
+
+Expected: every host prints `NFS mounts: unmounted`. Then uninstall RKE2:
+
+```bash
 ansible "$ECS_GROUP" -i "$INVENTORY" -b \
   -m ansible.builtin.command \
   -a '/opt/cloudera/parcels/ECS/bin/rke2-uninstall.sh'
@@ -527,7 +558,19 @@ done
 ```
 
 Expected: each path reports `CHANGED` when present or `SUCCESS` when already
-absent. Restore and restart the preserved CM agent:
+absent.
+
+On MIG-capable GPU nodes, Cloudera 1.5.5 also requires NVIDIA CDI/runtime
+cleanup. If `ecs-gpu-nodes` is not an inventory group, replace it with the
+applicable ECS host pattern:
+
+```bash
+ansible 'ecs-gpu-nodes' -i "$INVENTORY" -b -m ansible.builtin.shell -a \
+  'rm -rf /etc/cdi/* /var/run/cdi/* /usr/local/nvidia/toolkit; rm -f /etc/nvidia-container-runtime/config.toml; echo "MIG runtime state: removed"'
+```
+
+Skip this command when there are no MIG-capable nodes. Restore and restart the
+preserved CM agent:
 
 ```bash
 ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.systemd \
@@ -548,11 +591,31 @@ ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.shell -a \
 ```
 
 Expected on every ECS node: `runtime services: inactive` and
-`ingress ports: free`. Then remove local variables:
+`ingress ports: free`.
+
+Cloudera's final uninstall steps reset all iptables tables to ACCEPT, flush
+every rule, reboot every ECS host, and inspect iptables before reinstalling.
+**This removes unrelated firewall policy too. Run it only on dedicated ECS
+nodes after confirming that host-wide firewall reset is acceptable:**
+
+```bash
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.shell -a \
+  'set -e; for spec in "filter INPUT FORWARD OUTPUT" "raw PREROUTING OUTPUT" "mangle PREROUTING INPUT FORWARD OUTPUT POSTROUTING" "security INPUT FORWARD OUTPUT" "nat PREROUTING INPUT OUTPUT POSTROUTING"; do set -- $spec; table=$1; shift; for chain in "$@"; do iptables -t "$table" -P "$chain" ACCEPT; done; iptables -t "$table" -F; iptables -t "$table" -X; done; echo "iptables: reset"'
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.reboot \
+  -a 'reboot_timeout=900'
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.command \
+  -a 'iptables -L -n -v'
+```
+
+Expected: every reset prints `iptables: reset`, every node reconnects after
+reboot, and `iptables -L` shows only the built-in chains with no stale ECS
+rules. Then remove local variables:
 
 ```bash
 unset INVENTORY ECS_GROUP
 ```
+
+Source: [Cloudera 1.5.5 — Manually uninstalling Cloudera Embedded Container Service from a cluster](https://docs.cloudera.com/cdp-private-cloud-data-services/1.5.5/installation-ecs/topics/cdppvc-installation-ecs-uninstall-pvc.html).
 
 The expanded procedure, including graceful service-stop and command polling, is
 in [Manual incomplete ECS registration recovery from IPAServer](ansible-playbooks/docs/OPERATIONS_GUIDE.md#manual-incomplete-ecs-registration-recovery-from-ipaserver).
