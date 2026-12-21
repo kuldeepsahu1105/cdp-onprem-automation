@@ -345,6 +345,99 @@ CM, agents, supervisor state, parcels/CSDs, and service state; it clears
 configured database schema objects while retaining database containers and
 roles unless PostgreSQL removal is explicitly enabled.
 
+### Manual incomplete ECS cleanup from IPAServer
+
+Use this only when ECS First Run is incomplete and CM stop repeatedly reports a
+missing Kubernetes workload. Stop the Jenkins build first. Run from IPAServer
+against the manager's private FQDN/IP; never use its public EIP from inside the
+VPC.
+
+Create a protected temporary credential file:
+
+```bash
+export CM='https://cldr-mngr.cldr.internal.arpa:7183/api/v58'
+export CLUSTER='e2etestkona-ecs-cluster'
+
+read -rsp 'CM admin password: ' CM_PASS; echo
+CM_PASS="$CM_PASS" python3 -c \
+  'import json, os; print(json.dumps({"cm_user":"admin","cm_pass":os.environ["CM_PASS"]}))' \
+  >/tmp/cm-auth.json
+chmod 600 /tmp/cm-auth.json
+unset CM_PASS
+```
+
+List active commands:
+
+```bash
+ansible localhost -i localhost, -c local \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.json \
+  -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }}/commands method=GET user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true'
+```
+
+Expected: `status: 200`. Continue when `json.items` is empty. If a command has
+`active: true`, abort it using its numeric ID:
+
+```bash
+export CMD_ID=12345
+ansible localhost -i localhost, -c local \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.json \
+  -a 'url={{ lookup("env","CM") }}/commands/{{ lookup("env","CMD_ID") }}/abort method=POST user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=200,400,404'
+```
+
+Expected: `status: 200`; `400` or `404` is acceptable when the command finished
+between listing and aborting.
+
+List services:
+
+```bash
+ansible localhost -i localhost, -c local \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.json \
+  -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }}/services method=GET user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true'
+```
+
+Expected for the known partial-install case: `status: 200`, an `ecs` service in
+`STARTED`/`BAD_HEALTH`, and a `docker` service in `STOPPED`. Delete every
+non-Docker service first, then Docker last:
+
+```bash
+export SERVICE=ecs
+ansible localhost -i localhost, -c local \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.json \
+  -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }}/services/{{ lookup("env","SERVICE") }} method=DELETE user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=200,404'
+
+export SERVICE=docker
+ansible localhost -i localhost, -c local \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.json \
+  -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }}/services/{{ lookup("env","SERVICE") }} method=DELETE user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=200,404'
+```
+
+Expected: `status: 200` with the deleted service body, or `404` when it is
+already absent. Run the service-list command again and require
+`"items": []`. Then delete and verify the empty cluster registration:
+
+```bash
+ansible localhost -i localhost, -c local \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.json \
+  -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }} method=DELETE user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=200,404'
+
+ansible localhost -i localhost, -c local \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.json \
+  -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }} method=GET user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=404'
+```
+
+Expected: cluster DELETE returns `200` or an already-absent `404`; the final GET
+must return `status: 404`. Remove the credential file, then run automated
+`ECS_CLEANUP` to execute RKE2 kill/uninstall and node-state cleanup before
+reinstalling:
+
+```bash
+rm -f /tmp/cm-auth.json
+unset CM CLUSTER CMD_ID SERVICE
+```
+
+The expanded procedure, including graceful service-stop and command polling, is
+in [Manual incomplete ECS registration recovery from IPAServer](ansible-playbooks/docs/OPERATIONS_GUIDE.md#manual-incomplete-ecs-registration-recovery-from-ipaserver).
+
 ## Documentation
 
 Choose the shortest document that matches the task:
