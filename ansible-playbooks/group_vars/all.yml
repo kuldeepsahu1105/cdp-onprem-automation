@@ -1470,6 +1470,8 @@ ecs_coredns_configmap_name: rke2-coredns-rke2-coredns
 ecs_coredns_deployment_name: rke2-coredns-rke2-coredns
 ecs_coredns_service_name: rke2-coredns-rke2-coredns
 ecs_coredns_namespace: kube-system
+ecs_coredns_resource_discovery_retries: 12
+ecs_coredns_resource_discovery_delay: 5
 # Required when ECS pods use the node-local DNS cache. Reconcile a dedicated
 # cluster-domain server block before environment creation and after First Run.
 ecs_node_local_dns_reconcile: true

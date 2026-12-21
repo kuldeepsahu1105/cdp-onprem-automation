@@ -58,10 +58,15 @@ assert phased.index("ecs_install_control_plane.yml") < phased.index(
 coredns_tasks = yaml.safe_load(
     (role_tasks / "ecs_reconcile_coredns.yml").read_text()
 )
+coredns_text = (role_tasks / "ecs_reconcile_coredns.yml").read_text()
 coredns_by_name = {task.get("name"): task for task in coredns_tasks}
 assert "Build verified ECS node-local identity-domain forwarding policy" in (
     coredns_by_name
 )
+assert "ecs_resolve_coredns_resources.yml" in coredns_text
+read_corefile = coredns_by_name["Read ECS CoreDNS Corefile"]
+assert "until" not in read_corefile
+assert "retries" not in read_corefile
 
 active_read = setup_by_name["Read active ECS cluster commands"]
 assert active_read["ansible.builtin.uri"]["url"].endswith(
@@ -179,6 +184,12 @@ assert "First Run diagnostics | Read node TCP listeners" in diagnostic_names
 assert "First Run diagnostics | Read node runtime process state" in (
     diagnostic_names
 )
+assert "First Run diagnostics | Read Istio ingress resources" in diagnostic_names
+assert (
+    "First Run diagnostics | Describe Istio ingress gateway deployment"
+    in diagnostic_names
+)
+assert "First Run diagnostics | Read recent Istio ingress events" in diagnostic_names
 
 
 def assert_no_no_log(value):

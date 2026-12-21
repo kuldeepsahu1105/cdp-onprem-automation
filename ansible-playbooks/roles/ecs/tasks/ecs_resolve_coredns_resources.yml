@@ -1,0 +1,53 @@
+---
+- name: Discover installed ECS CoreDNS resources
+  block:
+    - name: Query installed ECS CoreDNS topology
+      ansible.builtin.script:
+        cmd: >-
+          {{ playbook_dir }}/../scripts/lib/resolve_ecs_coredns_resources.py
+          --kubectl {{ ecs_coredns_kubectl_path | quote }}
+          --kubeconfig {{ ecs_coredns_kubeconfig_path | quote }}
+          --namespace {{ ecs_coredns_namespace | quote }}
+          --preferred-configmap {{ ecs_coredns_configmap_name | quote }}
+          --preferred-deployment {{ ecs_coredns_deployment_name | quote }}
+          --preferred-service {{ ecs_coredns_service_name | quote }}
+        executable: python3
+      register: ecs_coredns_resource_discovery
+      changed_when: false
+      become: true
+      delegate_to: "{{ groups[ecs_cluster_master_group] | first }}"
+      connection: ssh
+      until: ecs_coredns_resource_discovery.rc == 0
+      retries: "{{ ecs_coredns_resource_discovery_retries | default(12) }}"
+      delay: "{{ ecs_coredns_resource_discovery_delay | default(5) }}"
+  rescue:
+    - name: Collect ECS First Run diagnostics after CoreDNS discovery failure
+      ansible.builtin.import_tasks: ecs_first_run_failure_diagnostics.yml
+      when: ecs_coredns_first_run_bootstrap | default(false) | bool
+
+    - name: Fail with ECS CoreDNS discovery details
+      ansible.builtin.fail:
+        msg: >-
+          ECS CoreDNS resources could not be discovered from the installed
+          Kubernetes topology. {{
+          ansible_failed_result.stderr
+          | default(ansible_failed_result.msg | default('unknown discovery failure'))
+          }}. During First Run, inspect the kube-system and istio-ingress
+          diagnostics printed immediately above.
+
+- name: Parse installed ECS CoreDNS resources
+  ansible.builtin.set_fact:
+    ecs_coredns_resources_discovered: >-
+      {{ ecs_coredns_resource_discovery.stdout | from_json }}
+
+- name: Select installed ECS CoreDNS ConfigMap
+  ansible.builtin.set_fact:
+    ecs_coredns_configmap_name: "{{ ecs_coredns_resources_discovered.configmap }}"
+
+- name: Select installed ECS CoreDNS deployment
+  ansible.builtin.set_fact:
+    ecs_coredns_deployment_name: "{{ ecs_coredns_resources_discovered.deployment }}"
+
+- name: Select installed ECS CoreDNS service
+  ansible.builtin.set_fact:
+    ecs_coredns_service_name: "{{ ecs_coredns_resources_discovered.service }}"

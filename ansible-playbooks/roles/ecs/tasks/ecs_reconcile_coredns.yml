@@ -565,6 +565,9 @@
     - ecs_coredns_validated_direct_forwarders | length == 0
     - ecs_coredns_validated_node_forwarders | length > 0
 
+- name: Resolve installed ECS CoreDNS resources
+  ansible.builtin.import_tasks: ecs_resolve_coredns_resources.yml
+
 - name: Read ECS CoreDNS Corefile
   ansible.builtin.command:
     argv:
@@ -583,9 +586,6 @@
   become: true
   delegate_to: "{{ groups[ecs_cluster_master_group][0] }}"
   connection: ssh
-  until: ecs_coredns_corefile.rc == 0
-  retries: "{{ ecs_control_plane_wait_retries | default(40) }}"
-  delay: "{{ ecs_control_plane_wait_delay | default(15) }}"
 
 - name: Build verified ECS CoreDNS forwarding policy
   ansible.builtin.command:

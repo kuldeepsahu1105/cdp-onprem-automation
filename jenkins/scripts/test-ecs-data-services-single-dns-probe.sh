@@ -56,6 +56,8 @@ assert group_vars["ecs_node_local_dns_reconcile"] is True
 assert group_vars["ecs_node_local_dns_configmap_name"] == "node-local-dns"
 assert group_vars["ecs_node_local_dns_daemonset_name"] == "node-local-dns"
 assert config["ecs_coredns_forwarders"] == []
+assert group_vars["ecs_coredns_resource_discovery_retries"] == 12
+assert group_vars["ecs_coredns_resource_discovery_delay"] == 5
 
 coredns_reconcile_path = path.parent / "ecs_reconcile_coredns.yml"
 coredns_reconcile_tasks = yaml.safe_load(coredns_reconcile_path.read_text())
@@ -63,6 +65,7 @@ coredns_tasks_by_name = {
     task.get("name"): task for task in coredns_reconcile_tasks
 }
 assert "Require literal IP ECS CoreDNS upstreams" in coredns_tasks_by_name
+assert "ecs_resolve_coredns_resources.yml" in coredns_reconcile_path.read_text()
 direct_forwarders = coredns_tasks_by_name[
     "Resolve direct ECS CoreDNS forwarder candidates"
 ]["ansible.builtin.set_fact"]["ecs_coredns_direct_forwarder_candidates"]

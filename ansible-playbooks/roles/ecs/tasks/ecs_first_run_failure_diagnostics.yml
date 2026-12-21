@@ -51,6 +51,58 @@
   changed_when: false
   failed_when: false
 
+- name: First Run diagnostics | Read Istio ingress resources
+  ansible.builtin.command:
+    argv:
+      - "{{ ecs_coredns_kubectl_path }}"
+      - --kubeconfig
+      - "{{ ecs_coredns_kubeconfig_path }}"
+      - --namespace
+      - istio-ingress
+      - get
+      - all
+      - --output
+      - wide
+  become: true
+  delegate_to: "{{ groups[ecs_cluster_master_group][0] }}"
+  register: ecs_first_run_istio_ingress_resources
+  changed_when: false
+  failed_when: false
+
+- name: First Run diagnostics | Describe Istio ingress gateway deployment
+  ansible.builtin.command:
+    argv:
+      - "{{ ecs_coredns_kubectl_path }}"
+      - --kubeconfig
+      - "{{ ecs_coredns_kubeconfig_path }}"
+      - --namespace
+      - istio-ingress
+      - describe
+      - deployment
+      - istio-ingressgateway
+  become: true
+  delegate_to: "{{ groups[ecs_cluster_master_group][0] }}"
+  register: ecs_first_run_istio_ingress_deployment
+  changed_when: false
+  failed_when: false
+
+- name: First Run diagnostics | Read recent Istio ingress events
+  ansible.builtin.command:
+    argv:
+      - "{{ ecs_coredns_kubectl_path }}"
+      - --kubeconfig
+      - "{{ ecs_coredns_kubeconfig_path }}"
+      - --namespace
+      - istio-ingress
+      - get
+      - events
+      - --sort-by=.lastTimestamp
+  become: true
+  delegate_to: "{{ groups[ecs_cluster_master_group][0] }}"
+  register: ecs_first_run_istio_ingress_events
+  changed_when: false
+  failed_when: false
+
 - name: First Run diagnostics | Read node TCP listeners
   ansible.builtin.command:
     argv:
@@ -110,6 +162,12 @@
       - "{{ ecs_first_run_ingress_daemonset | to_nice_json }}"
       - "recent kube-system events (rc={{ ecs_first_run_kube_system_events.rc | default('unavailable') }}):"
       - "{{ ecs_first_run_kube_system_events | to_nice_json }}"
+      - "istio-ingress resources (rc={{ ecs_first_run_istio_ingress_resources.rc | default('unavailable') }}):"
+      - "{{ ecs_first_run_istio_ingress_resources | to_nice_json }}"
+      - "istio-ingress gateway deployment (rc={{ ecs_first_run_istio_ingress_deployment.rc | default('unavailable') }}):"
+      - "{{ ecs_first_run_istio_ingress_deployment | to_nice_json }}"
+      - "recent istio-ingress events (rc={{ ecs_first_run_istio_ingress_events.rc | default('unavailable') }}):"
+      - "{{ ecs_first_run_istio_ingress_events | to_nice_json }}"
       - "node TCP listeners:"
       - "{{ ecs_first_run_node_listeners.results | default([]) | to_nice_json }}"
       - "node RKE2/containerd processes:"

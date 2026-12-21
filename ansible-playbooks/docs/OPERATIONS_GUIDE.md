@@ -490,6 +490,15 @@ Automation does not create validation directories, stage certificates, or
 mutate the workspace TLS secret on that rerun.
 
 ECS install owns authoritative FreeIPA records and CoreDNS reconciliation.
+CoreDNS resource names are discovered from the installed Kubernetes topology:
+the ConfigMap containing `Corefile`, the deployment that mounts it, and the
+Service selecting that deployment. The configured RKE2 names are preferences,
+not hard requirements, so Helm/chart naming changes do not cause repeated
+`NotFound` retries.
+If ECS First Run fails before or during this discovery, automation prints
+`kube-system` plus `istio-ingress` resources, gateway deployment details, and
+recent events. An AppArmor deprecation warning is informational; a Helm
+`timed out waiting for the condition` requires the ingress pod/event details.
 Playbook 33 and its phased installer perform that reconciliation. Playbook 34
 does not rewrite CoreDNS or create Kubernetes DNS probe pods during Data
 Services post-install. If the optional `node-local-dns` ConfigMap exists, its root

@@ -149,6 +149,9 @@
     ecs_data_services_dns_verification_records: >-
       {{ ecs_data_services_critical_dns_records }}
 
+- name: Critical DNS | Resolve installed ECS CoreDNS resources
+  ansible.builtin.import_tasks: ecs_resolve_coredns_resources.yml
+
 - name: Critical DNS | Read ECS CoreDNS configuration
   ansible.builtin.command:
     argv:
