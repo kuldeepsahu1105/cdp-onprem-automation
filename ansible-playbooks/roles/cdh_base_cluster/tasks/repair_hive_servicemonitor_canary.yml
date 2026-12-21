@@ -282,10 +282,11 @@
       org/apache/hadoop/conf/Configuration.class
     do
       echo "top_level_providers=${wanted}"
-      find /opt/cloudera/cm/lib -maxdepth 1 -type l -name '*.jar' -print0 \
+      find /opt/cloudera/cm/lib -maxdepth 1 \( -type f -o -type l \) \
+        -name '*.jar' -print0 \
       | while IFS= read -r -d '' jar_file; do
           if unzip -Z1 "${jar_file}" 2>/dev/null | grep -Fx "${wanted}" >/dev/null; then
-            echo "${jar_file} -> $(readlink -f "${jar_file}")"
+            echo "${jar_file} package=$(rpm -qf --qf '%{NAME}' "${jar_file}" 2>/dev/null || true)"
           fi
         done
       echo "runtime_providers=${wanted}"

@@ -175,8 +175,10 @@ Reports Manager reject Hadoop jars on their launch classpaths.
 The reconciliation is not limited to those version strings. Immediately after
 the CM packages are installed, before CM or Service Monitor starts, automation
 discovers package-owned top-level symlinks that provide `HiveConf.class` and
-`HiveMetaStoreClient.class`. It renames a link only when a matching provider
-exists in the CM Runtime bootstrap or active CDH parcel, or when CM's versioned
+`HiveMetaStoreClient.class`. CM 7.13.5 installs these providers as regular
+`cloudera-manager-daemons` package files; older releases may use symlinks. It
+renames a provider only when a matching provider exists in the CM Runtime
+bootstrap or active CDH parcel, or when CM's versioned
 `cdh7-hive-client-*-shaded.jar` confirms the Runtime Hive client bridge.
 Manager-only CM hosts are not required to have an activated
 `/opt/cloudera/parcels/CDH` directory. Playbook **31** repeats the check before

@@ -3,7 +3,8 @@
 # top-level Hive links can split one Hive class family across the parent and
 # child loaders. Manager-only hosts do not necessarily have an activated CDH
 # parcel, so require either an exact Runtime provider or the CM-provided shaded
-# Hive client bridge before excluding package-owned parent providers.
+# Hive client bridge before excluding package-owned parent providers. CM 7.13.5
+# installs these providers as regular files; older packages may use symlinks.
 
 - name: Reconcile Service Monitor Hive parent-classloader providers
   ansible.builtin.shell: |
@@ -17,7 +18,7 @@
       local runtime_provider_root_count=0
       local runtime_hive_client_bridge_count=0
       local provider_found=0
-      local jar_file target disabled disabled_target matching_disabled
+      local jar_file disabled matching_disabled original_path package_owner
       local -a runtime_provider_roots=()
 
       if test -d /opt/cloudera/cm/lib/cdh7; then
@@ -59,18 +60,27 @@
       while IFS= read -r -d '' disabled; do
         unzip -Z1 "${disabled}" 2>/dev/null \
           | grep -Fx "${wanted}" >/dev/null || continue
-        disabled_target="$(readlink -f "${disabled}")"
-        case "${disabled_target}" in
-          /opt/cloudera/cm/common_jars/*) ;;
+        case "${disabled}" in
+          *.jar"${suffix}")
+            original_path="${disabled%${suffix}}"
+            ;;
+          *.jar.disabled-*parent)
+            original_path="${disabled%%.disabled-*parent}"
+            ;;
           *)
-            echo "Refusing non-package disabled provider ${disabled} -> ${disabled_target}" >&2
+            echo "Refusing unexpected disabled provider name ${disabled}" >&2
             exit 1
             ;;
         esac
+        package_owner="$(rpm -qf --qf '%{NAME}' "${original_path}" 2>/dev/null || true)"
+        if test "${package_owner}" != "cloudera-manager-daemons"; then
+          echo "Refusing disabled provider not owned by cloudera-manager-daemons: ${disabled}" >&2
+          exit 1
+        fi
         provider_found=1
-        echo "existing_disabled_provider=${disabled} -> ${disabled_target}"
+        echo "existing_disabled_provider=${disabled} package=${package_owner}"
       done < <(
-        find /opt/cloudera/cm/lib -maxdepth 1 -type l \
+        find /opt/cloudera/cm/lib -maxdepth 1 \( -type f -o -type l \) \
           \( -name "*.jar${suffix}" -o -name '*.jar.disabled-*parent' \) \
           -print0
       )
@@ -79,22 +89,26 @@
         unzip -Z1 "${jar_file}" 2>/dev/null \
           | grep -Fx "${wanted}" >/dev/null || continue
         provider_found=1
-        target="$(readlink -f "${jar_file}")"
-        case "${target}" in
-          /opt/cloudera/cm/common_jars/*) ;;
-          *)
-            echo "Refusing non-package Hive provider ${jar_file} -> ${target}" >&2
-            exit 1
-            ;;
-        esac
+        package_owner="$(rpm -qf --qf '%{NAME}' "${jar_file}" 2>/dev/null || true)"
+        if test "${package_owner}" != "cloudera-manager-daemons"; then
+          echo "Refusing Hive provider not owned by cloudera-manager-daemons: ${jar_file}" >&2
+          exit 1
+        fi
 
         matching_disabled=""
         while IFS= read -r -d '' disabled; do
-          test "$(readlink -f "${disabled}")" = "${target}" || continue
+          if test -L "${jar_file}" && test -L "${disabled}"; then
+            test "$(readlink -f "${disabled}")" = "$(readlink -f "${jar_file}")" \
+              || continue
+          elif test -f "${jar_file}" && test -f "${disabled}"; then
+            cmp -s "${jar_file}" "${disabled}" || continue
+          else
+            continue
+          fi
           matching_disabled="${disabled}"
           break
         done < <(
-          find /opt/cloudera/cm/lib -maxdepth 1 -type l \
+          find /opt/cloudera/cm/lib -maxdepth 1 \( -type f -o -type l \) \
             \( -name "*.jar${suffix}" -o -name '*.jar.disabled-*parent' \) \
             -print0
         )
@@ -112,10 +126,11 @@
         fi
 
         mv "${jar_file}" "${disabled}"
-        echo "disabled_provider=${jar_file} -> ${target}"
+        echo "disabled_provider=${jar_file} package=${package_owner}"
         changed=1
       done < <(
-        find /opt/cloudera/cm/lib -maxdepth 1 -type l -name '*.jar' -print0
+        find /opt/cloudera/cm/lib -maxdepth 1 \( -type f -o -type l \) \
+          -name '*.jar' -print0
       )
 
       if test "${provider_found}" -eq 0; then
