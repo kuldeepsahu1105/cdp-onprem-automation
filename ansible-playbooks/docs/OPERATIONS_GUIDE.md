@@ -354,6 +354,11 @@ flowchart LR
 
 2. **ECS container hosts** — playbook **`enroll_monitoring_exporters.yml`** imports `common_tasks/install_cadvisor_host.yml`, which runs the same image as a **standalone Docker or Podman container** (`monitoring_cadvisor_host_container`, default `cldr-host-cadvisor`) on every host in **`monitoring_cadvisor_host_groups`** (default: `ecs-masters` and `ecs-workers`). Host publish port **`monitoring_cadvisor_cluster_port`** (default **19180** → container **8080**) avoids common CDP/YARN ports such as **8088**. Optional runtime paths are mounted only when present; privileged mode and `/dev/kmsg` provide cgroup visibility. On a greenfield run, MONITORING precedes ECS installation, so readiness requires cAdvisor identity plus the root cgroup (`id="/"`) rather than a named workload container that does not exist yet. Prometheus job **`cadvisor_host`** adds one static target per successfully enrolled host at `<private_ip>:19180` with `instance` and `inventory_group` labels (`cadvisor_scope: host`). Verify: `curl -s http://127.0.0.1:19180/metrics | grep 'container_cpu_usage_seconds_total.*id="/"'` on an ECS host; check Prometheus **Status → Targets** for `job="cadvisor_host"` and the Grafana **cAdvisor — Cluster Containers** dashboard. The dashboards group by both `name` and cgroup `id`, so baseline and runtime-created cgroups remain visible even when Podman/containerd does not emit a Docker-style `name` label. When both runtimes are available, enrollment adopts the runtime already running `cldr-host-cadvisor` before applying the normal Docker-first preference. This prevents a MONITORING rerun after ECS installation from starting a duplicate Docker container against the Podman-owned port.
 
+After the monitoring containers and Caddy routes are synchronized, playbook
+32 queries Prometheus again before rendering `live-stats.json`. A successful
+post-sync query replaces the pre-deploy snapshot; a failed query retains the
+last known target count instead of overwriting it with unavailable data.
+
 **Monitoring coverage — which exporter runs where (all inventory groups):**
 
 | Inventory group | Host metrics (`node_exporter` :19100) | Process metrics (`process_exporter` :19256) | Docker/container metrics (`cAdvisor`) | HTTP/TCP uptime (`blackbox_exporter`) |

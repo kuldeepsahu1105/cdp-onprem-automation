@@ -299,6 +299,66 @@
       register: caddy_recreate_after_monitoring
       failed_when: caddy_recreate_after_monitoring.rc != 0
 
+    - name: Query healthy Prometheus targets after monitoring sync
+      ansible.builtin.uri:
+        url: >-
+          http://127.0.0.1:{{ monitoring_prometheus_host_port | default(9090) }}/api/v1/query?query={{
+          'count(up == 1)' | urlencode }}
+        method: GET
+        return_content: true
+        status_code: [200]
+        timeout: 5
+      register: _monitoring_post_sync_prometheus_targets
+      changed_when: false
+      failed_when: false
+      retries: 12
+      delay: 5
+      until:
+        - _monitoring_post_sync_prometheus_targets.status | default(0) | int == 200
+        - _monitoring_post_sync_prometheus_targets.json.status | default('') == 'success'
+
+    - name: Resolve healthy Prometheus target count after monitoring sync
+      ansible.builtin.set_fact:
+        _monitoring_post_sync_prometheus_targets_up: >-
+          {{
+            (
+              _monitoring_post_sync_prometheus_targets.json.data.result[0].value[1]
+              | int
+            )
+            if (
+              _monitoring_post_sync_prometheus_targets.status | default(0) | int == 200
+              and _monitoring_post_sync_prometheus_targets.json.status | default('') == 'success'
+              and _monitoring_post_sync_prometheus_targets.json.data.result
+                  | default([])
+                  | length > 0
+            )
+            else none
+          }}
+
+    - name: Refresh portal snapshot with post-sync Prometheus targets
+      ansible.builtin.set_fact:
+        deployment_portal_live_stats: >-
+          {{
+            deployment_portal_live_stats
+            | combine(
+                {
+                  'collected_at': ansible_date_time.iso8601,
+                  'poll': (
+                    deployment_portal_live_stats.get('poll', {})
+                    | combine(
+                        {
+                          'prometheus_targets_up': _monitoring_post_sync_prometheus_targets_up,
+                          'prometheus_targets_stale': false,
+                          'prometheus_targets_collected_at': ansible_date_time.iso8601
+                        }
+                      )
+                  )
+                },
+                recursive=true
+              )
+          }}
+      when: _monitoring_post_sync_prometheus_targets_up is not none
+
     - name: Refresh deployment index after monitoring sync
       ansible.builtin.template:
         src: deployment_portal_index.html.j2

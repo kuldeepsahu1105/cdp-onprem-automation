@@ -214,6 +214,14 @@ assert ".json.items" not in live_stats_payload
 assert "rescue:" in live_stats
 assert "keeping the inventory-only" in live_stats
 assert "Query healthy Prometheus targets from portal ops host" in live_stats
+monitoring_sync = (
+    root
+    / "ansible-playbooks/roles/deployment_portal/tasks/sync_deployment_portal_monitoring.yml"
+).read_text()
+assert "Query healthy Prometheus targets after monitoring sync" in monitoring_sync
+assert "Refresh portal snapshot with post-sync Prometheus targets" in monitoring_sync
+assert "'prometheus_targets_stale': false" in monitoring_sync
+assert "when: _monitoring_post_sync_prometheus_targets_up is not none" in monitoring_sync
 assert "prometheus_targets_up:" in live_stats
 assert "Read previous portal live stats from ops host" in live_stats
 assert "prometheus_targets_stale:" in live_stats
