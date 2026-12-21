@@ -435,6 +435,125 @@ rm -f /tmp/cm-auth.json
 unset CM CLUSTER CMD_ID SERVICE
 ```
 
+#### Backend ECS node cleanup after CM returns 404
+
+Deleting CM services and the cluster registration is not sufficient. The ECS
+nodes still contain RKE2, container runtime, CNI, Longhorn, Kubernetes, and
+persistent ECS storage state. The preferred cleanup is the guarded playbook:
+
+```bash
+cd ansible-playbooks
+ansible-playbook -i inventory.ini 98_cleanup_cluster_services.yml \
+  -e cleanup_cluster_services_scope_input=ecs \
+  -e cleanup_cluster_services_execute_input=true \
+  -e cleanup_cluster_services_remove_service_lib_dirs_input=true \
+  -e cleanup_cluster_services_confirm_input=DELETE-CLUSTER-SERVICE-DATA
+```
+
+Expected: CM cluster lookup returns `404` and is skipped; every ECS node runs
+the parcel-provided `rke2-killall.sh` twice and `rke2-uninstall.sh`; runtime
+services remain inactive; ingress ports 80/443 are free; the CM agent is
+restarted. Do not start ECS installation until this completes successfully.
+
+If the playbook cannot be used, the following Ansible ad-hoc sequence mirrors
+its durable backend cleanup for the repository defaults. **It permanently
+deletes the listed storage paths.** Adjust the paths first if
+`ecs_docker_data_path`, `ecs_lso_data_path`, or
+`ecs_longhorn_data_path` were overridden.
+
+```bash
+cd ansible-playbooks
+export INVENTORY=inventory.ini
+export ECS_GROUP='ecs-masters:ecs-workers'
+```
+
+Refuse cleanup when any destructive target is a mount point:
+
+```bash
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.shell -a \
+  'set -e; for p in /mnt/docker /ecs/local-storage /ecs/longhorn-storage /var/lib/cni /var/lib/containerd /var/lib/docker /var/lib/docker_server /var/lib/kubelet /var/lib/longhorn /var/lib/rancher /var/lib/rke2; do if findmnt --mountpoint "$p" >/dev/null 2>&1; then echo "MOUNTED:$p"; exit 1; fi; done; echo "mount preflight: clear"'
+```
+
+Expected: every host prints `mount preflight: clear`. Stop immediately if any
+host prints `MOUNTED:<path>`.
+
+Require the parcel cleanup helpers:
+
+```bash
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.shell -a \
+  'set -e; test -x /opt/cloudera/parcels/ECS/bin/rke2-killall.sh; test -x /opt/cloudera/parcels/ECS/bin/rke2-uninstall.sh; echo "ECS cleanup helpers: present"'
+```
+
+Expected: every host prints `ECS cleanup helpers: present`.
+
+Stop the CM agent and all known ECS runtimes:
+
+```bash
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.shell -a \
+  'set -e; systemctl stop cloudera-scm-agent; for s in rke2-server rke2-agent k3s k3s-agent containerd docker; do if systemctl list-unit-files "$s.service" --no-legend 2>/dev/null | grep -q "^$s.service"; then systemctl disable --now "$s"; fi; done'
+```
+
+Run the parcel kill helper twice, then uninstall RKE2:
+
+```bash
+ansible "$ECS_GROUP" -i "$INVENTORY" -b \
+  -m ansible.builtin.command \
+  -a '/opt/cloudera/parcels/ECS/bin/rke2-killall.sh'
+ansible "$ECS_GROUP" -i "$INVENTORY" -b \
+  -m ansible.builtin.command \
+  -a '/opt/cloudera/parcels/ECS/bin/rke2-killall.sh'
+ansible "$ECS_GROUP" -i "$INVENTORY" -b \
+  -m ansible.builtin.command \
+  -a '/opt/cloudera/parcels/ECS/bin/rke2-uninstall.sh'
+```
+
+Expected: every command succeeds on every ECS host. Remove only the same
+allowlisted durable paths used by playbook 98:
+
+```bash
+for path in \
+  /etc/rancher /etc/cni \
+  /var/log/rancher /var/log/pods /var/log/containers /var/log/kube-audit \
+  /run/k3s /run/rke2 /var/run/netns \
+  /var/run/cloudera-scm-agent/process \
+  /root/.kube /root/.helm /root/.cache/helm \
+  /var/lib/cni /var/lib/containerd /var/lib/docker /var/lib/docker_server \
+  /var/lib/kubelet /var/lib/longhorn /var/lib/rancher /var/lib/rke2 \
+  /mnt/docker /ecs/local-storage /ecs/longhorn-storage
+do
+  ansible "$ECS_GROUP" -i "$INVENTORY" -b \
+    -m ansible.builtin.file -a "path=$path state=absent"
+done
+```
+
+Expected: each path reports `CHANGED` when present or `SUCCESS` when already
+absent. Restore and restart the preserved CM agent:
+
+```bash
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.systemd \
+  -a 'daemon_reload=true'
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.file \
+  -a 'path=/var/run/cloudera-scm-agent/process state=directory owner=cloudera-scm group=cloudera-scm mode=0755'
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.systemd \
+  -a 'name=cloudera-scm-agent state=restarted enabled=true'
+```
+
+Verify runtimes remain inactive and ingress ports are released:
+
+```bash
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.shell -a \
+  'set -e; for s in rke2-server rke2-agent k3s k3s-agent containerd docker; do if systemctl is-active --quiet "$s"; then echo "ACTIVE:$s"; exit 1; fi; done; echo "runtime services: inactive"'
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.shell -a \
+  'listeners=$(ss -H -ltnp | grep -E ":(80|443)[[:space:]]" || true); test -z "$listeners" || { echo "$listeners"; exit 1; }; echo "ingress ports: free"'
+```
+
+Expected on every ECS node: `runtime services: inactive` and
+`ingress ports: free`. Then remove local variables:
+
+```bash
+unset INVENTORY ECS_GROUP
+```
+
 The expanded procedure, including graceful service-stop and command polling, is
 in [Manual incomplete ECS registration recovery from IPAServer](ansible-playbooks/docs/OPERATIONS_GUIDE.md#manual-incomplete-ecs-registration-recovery-from-ipaserver).
 
