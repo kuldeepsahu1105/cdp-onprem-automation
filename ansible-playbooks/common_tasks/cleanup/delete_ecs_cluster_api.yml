@@ -116,11 +116,86 @@
   when:
     - cleanup_ecs_abort_active_commands | default(false) | bool
 
+- name: Read ECS services before direct cluster deletion
+  ansible.builtin.uri:
+    url: "{{ cm_krb_api_url }}/clusters/{{ cleanup_ecs_cluster_api_name | urlencode }}/services"
+    method: GET
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: yes
+    validate_certs: no
+    status_code: [200]
+    follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
+  register: cleanup_ecs_services_response
+  changed_when: false
+  when:
+    - cleanup_ecs_cluster_api_lookup.status == 200
+    - not (cleanup_ecs_stop_before_delete | default(true) | bool)
+
+- name: Order incomplete ECS services for direct deletion
+  ansible.builtin.set_fact:
+    cleanup_ecs_services_for_deletion: >-
+      {{
+        (
+          cleanup_ecs_services_response.json.get('items', [])
+          | rejectattr('type', 'equalto', 'DOCKER')
+          | list
+        )
+        + (
+          cleanup_ecs_services_response.json.get('items', [])
+          | selectattr('type', 'equalto', 'DOCKER')
+          | list
+        )
+      }}
+  when:
+    - cleanup_ecs_cluster_api_lookup.status == 200
+    - not (cleanup_ecs_stop_before_delete | default(true) | bool)
+
+- name: Delete incomplete ECS services without stop commands
+  ansible.builtin.uri:
+    url: >-
+      {{ cm_krb_api_url }}/clusters/{{ cleanup_ecs_cluster_api_name | urlencode
+      }}/services/{{ item.name | urlencode }}
+    method: DELETE
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: yes
+    validate_certs: no
+    status_code: [200, 404]
+    follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
+  loop: "{{ cleanup_ecs_services_for_deletion | default([]) }}"
+  loop_control:
+    label: "{{ item.type | default('service') }}:{{ item.name }}"
+  register: cleanup_ecs_deleted_services
+  when:
+    - not (cleanup_ecs_stop_before_delete | default(true) | bool)
+
+- name: Confirm incomplete ECS services are absent
+  ansible.builtin.uri:
+    url: "{{ cm_krb_api_url }}/clusters/{{ cleanup_ecs_cluster_api_name | urlencode }}/services"
+    method: GET
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: yes
+    validate_certs: no
+    status_code: [200]
+    follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
+  register: cleanup_ecs_services_after_delete
+  changed_when: false
+  failed_when: cleanup_ecs_services_after_delete.json.get('items', []) | length > 0
+  when:
+    - cleanup_ecs_cluster_api_lookup.status == 200
+    - not (cleanup_ecs_stop_before_delete | default(true) | bool)
+
 - name: Report direct deletion of incomplete ECS cluster
   ansible.builtin.debug:
     msg: >-
       Skipping the normal ECS stop command for recovery cleanup.
-      Active CM commands were aborted before deleting the incomplete cluster registration.
+      Active CM commands were aborted and incomplete services were removed
+      before deleting the empty cluster registration.
   when:
     - cleanup_ecs_cluster_api_lookup.status == 200
     - not (cleanup_ecs_stop_before_delete | default(true) | bool)

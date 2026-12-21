@@ -39,7 +39,14 @@ assert "/commands/{{ item.id }}/abort" in ecs_cleanup
 assert "cleanup_ecs_active_commands_response.json.get('items', [])" in ecs_cleanup
 assert "cleanup_ecs_active_commands_response.json.items" not in ecs_cleanup
 assert "cleanup_ecs_stop_before_delete | default(true) | bool" in ecs_cleanup
+assert "/services/{{ item.name | urlencode }}" in ecs_cleanup
+assert "cleanup_ecs_services_response.json.get('items', [])" in ecs_cleanup
+assert "rejectattr('type', 'equalto', 'DOCKER')" in ecs_cleanup
+assert "selectattr('type', 'equalto', 'DOCKER')" in ecs_cleanup
 assert ecs_cleanup.index("Abort active ECS cluster commands before direct deletion") < ecs_cleanup.index(
+    "Delete ECS cluster via API"
+)
+assert ecs_cleanup.index("Delete incomplete ECS services without stop commands") < ecs_cleanup.index(
     "Delete ECS cluster via API"
 )
 assert "status_code: [200, 301, 302, 303]" in cleanup_endpoint
