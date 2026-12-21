@@ -472,14 +472,40 @@ inline inventory instead. List every ECS master and worker hostname or IP,
 without spaces, and retain the trailing comma:
 
 ```bash
-export ECS_NODES='ecs-master-1,ecs-master-2,ecs-worker-1,ecs-worker-2'
+export ECS_NODES='pvcecs-master,pvcecs-worker1,pvcecs-worker2,pvcecs-worker3,pvcecs-worker4,pvcecs-worker5,pvcecs-worker6,pvcecs-worker7'
 export INVENTORY="${ECS_NODES},"
 export ECS_GROUP=all
+```
+
+For an environment generated with the repository's standard `pvcecs-*`
+hostnames, the same list can be built from `/etc/hosts`:
+
+```bash
+export ECS_NODES="$(
+  awk '$3 ~ /^pvcecs-(master|worker[0-9]+)$/ { print $3 }' /etc/hosts |
+    paste -sd, -
+)"
+test -n "$ECS_NODES"
+export INVENTORY="${ECS_NODES},"
+export ECS_GROUP=all
+printf 'ECS nodes: %s\n' "$ECS_NODES"
 ```
 
 Add `--private-key /path/to/key` to each command if SSH does not already use
 the correct key. Add `-u <ssh-user>` and retain `-b` when the current user
 cannot connect directly as root.
+
+Verify that every selected ECS host is reachable before running cleanup:
+
+```bash
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.ping
+ansible "$ECS_GROUP" -i "$INVENTORY" -b \
+  -m ansible.builtin.command -a 'hostname -f'
+```
+
+Expected: all eight hosts return `SUCCESS`, and the hostname command reports
+`pvcecs-master` plus `pvcecs-worker1` through `pvcecs-worker7`. Do not continue
+if any expected ECS node is missing or unreachable.
 
 Refuse cleanup when any destructive target is a mount point:
 
