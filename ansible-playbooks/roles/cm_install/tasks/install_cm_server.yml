@@ -16,6 +16,10 @@
     cm_package_list: "{{ cldr_mngr_packages.server }}"
     cm_package_task_subject: Cloudera Manager Server
 
+- name: Reconcile Service Monitor Hive classpath before CM startup
+  ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/reconcile_cm_servicemonitor_hive_parent_jars.yml"
+  when: cm_servicemonitor_reconcile_hive_parent_classpath | default(true) | bool
+
 - name: Create PostgreSQL SSL directory
   ansible.builtin.file:
     path: "{{ cm_db_ssl_crt_dir }}"

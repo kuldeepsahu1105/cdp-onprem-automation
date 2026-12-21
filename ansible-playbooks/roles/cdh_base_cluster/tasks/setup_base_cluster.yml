@@ -3509,6 +3509,11 @@
     - base_cluster_enable_autotls | default(true) | bool
     - autotls_enabled | default(true) | bool
 
+- name: Reconcile Service Monitor Hive parent classpath before CMS health checks
+  ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/reconcile_cm_servicemonitor_hive_parent_jars.yml"
+  delegate_to: "{{ cm_manager_inventory_host }}"
+  when: cm_servicemonitor_reconcile_hive_parent_classpath | default(true) | bool
+
 - name: Determine whether Cloudera Management Service restart is required
   ansible.builtin.set_fact:
     base_cluster_cms_restart_required: >-
@@ -3533,6 +3538,10 @@
           or (
             cm_agent_java_home_config is defined
             and cm_agent_java_home_config is changed
+          )
+          or (
+            cm_servicemonitor_hive_parent_jar_repair is defined
+            and cm_servicemonitor_hive_parent_jar_repair is changed
           )
           or (
             base_cluster_pre_start_kerberos_configure_command is defined

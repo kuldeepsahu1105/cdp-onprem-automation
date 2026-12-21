@@ -1057,7 +1057,8 @@ cm_cms_smon_listen_wait_timeout_seconds: 120
 # and Hadoop classes together. Restart CMS only when those links change.
 base_cluster_verify_hive_metastore_canary: true
 base_cluster_restart_cms_for_hive_canary: true
-base_cluster_repair_hive_servicemonitor_classpath: true
+cm_servicemonitor_reconcile_hive_parent_classpath: true
+base_cluster_repair_hive_servicemonitor_classpath: "{{ cm_servicemonitor_reconcile_hive_parent_classpath }}"
 base_cluster_hive_canary_wait_retries: 18
 base_cluster_hive_canary_wait_delay: 20
 base_cluster_hive_canary_repair_marker_path: /var/lib/cloudera-scm-agent/.ansible-hive-canary-classpath-repair

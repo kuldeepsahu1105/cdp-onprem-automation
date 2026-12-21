@@ -168,17 +168,19 @@ The HMS process and metastore database were healthy. Adding Hadoop jars to
 `/opt/cloudera/cm/lib` or `MGMT_AUX_PATH` is not a fix: Service Monitor and
 Reports Manager reject Hadoop jars on their launch classpaths.
 
-#### Automated recovery
+#### Preventive reconciliation and recovery
 
-The recovery is not limited to those version strings. It discovers the
-installed CM NEVRA, active Runtime parcel, and package-owned top-level symlinks
-that actually provide `HiveConf.class` and `HiveMetaStoreClient.class`. It
-renames only those links so they no longer end in `.jar`, leaves
-`/opt/cloudera/cm/lib/cdh7` untouched, restarts CMS only when a link changes,
-and requires a fresh `HIVEMETASTORE_CANARY_HEALTH=GOOD` result. Reruns recognize
-both the automation suffix and the manual suffixes below; if package
-reinstallation restores an active duplicate link, automation removes that
-duplicate while preserving the disabled rollback link.
+The reconciliation is not limited to those version strings. Immediately after
+the CM packages are installed, before CM or Service Monitor starts, automation
+discovers package-owned top-level symlinks that provide `HiveConf.class` and
+`HiveMetaStoreClient.class`. It renames a link only when a matching provider
+exists under `/opt/cloudera/cm/lib/cdh7`, so the Runtime child loader remains
+the single owner of that Hive class family. Playbook **31** repeats the same
+check before its CMS restart decision, restarts CMS when a restored link
+changes, and still requires a fresh `HIVEMETASTORE_CANARY_HEALTH=GOOD` result.
+Reruns recognize both the automation suffix and the manual suffixes below; if
+package reinstallation restores an active duplicate link, automation removes
+that duplicate while preserving the disabled rollback link.
 
 #### Manual recovery used for this deployment
 

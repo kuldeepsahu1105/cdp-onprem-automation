@@ -12,8 +12,10 @@ SET_API_URL_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/set_cm_a
 SELECT_API_HOST_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/select_cm_api_probe_host.yml"
 WAIT_API_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/wait_for_cm_api.yml"
 AGENT_JAVA_TASKS="$REPO_ROOT/ansible-playbooks/common_tasks/configure_cm_agent_java_home.yml"
+HIVE_PARENT_TASKS="$REPO_ROOT/ansible-playbooks/common_tasks/reconcile_cm_servicemonitor_hive_parent_jars.yml"
+CM_INSTALL_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_install/tasks/install_cm_server.yml"
 
-python3 - "$TASKS" "$BASE_TASKS" "$CMS_TASKS" "$POST_AUTOTLS_TASKS" "$HEALTH_TASKS" "$CANARY_TASKS" "$SET_API_URL_TASKS" "$SELECT_API_HOST_TASKS" "$WAIT_API_TASKS" "$AGENT_JAVA_TASKS" <<'PY'
+python3 - "$TASKS" "$BASE_TASKS" "$CMS_TASKS" "$POST_AUTOTLS_TASKS" "$HEALTH_TASKS" "$CANARY_TASKS" "$SET_API_URL_TASKS" "$SELECT_API_HOST_TASKS" "$WAIT_API_TASKS" "$AGENT_JAVA_TASKS" "$HIVE_PARENT_TASKS" "$CM_INSTALL_TASKS" <<'PY'
 from pathlib import Path
 import sys
 
@@ -27,6 +29,8 @@ set_api_url_tasks = Path(sys.argv[7]).read_text()
 select_api_host_tasks = Path(sys.argv[8]).read_text()
 wait_api_tasks = Path(sys.argv[9]).read_text()
 agent_java_tasks = Path(sys.argv[10]).read_text()
+hive_parent_tasks = Path(sys.argv[11]).read_text()
+cm_install_tasks = Path(sys.argv[12]).read_text()
 
 drift_start = tasks.index("- name: CMS — detect drift in MGMT TLS client truststore settings")
 drift_end = tasks.index("- name: CMS — detect obsolete service-level client keystore safety valve", drift_start)
@@ -119,12 +123,23 @@ assert "NoClassDefFoundError: Could not initialize class" in canary_tasks
 assert "cloudera-manager-daemons" in canary_tasks
 assert "HiveMetaStoreClient.class" in canary_tasks
 assert "NoClassDefFoundError: org/apache/hadoop/conf/Configuration" in canary_tasks
-assert "/opt/cloudera/cm/common_jars/*" in canary_tasks
+assert "/opt/cloudera/cm/common_jars/*" in hive_parent_tasks
 assert "base_cluster_hive_canary_parent_jar_disabled_suffix" in canary_tasks
-assert "*.jar.disabled-*parent" in canary_tasks
-assert "existing_disabled_provider=" in canary_tasks
-assert "removed_restored_provider=" in canary_tasks
-assert "repair_changed=true" in canary_tasks
+assert "reconcile_cm_servicemonitor_hive_parent_jars.yml" in canary_tasks
+assert "*.jar.disabled-*parent" in hive_parent_tasks
+assert "existing_disabled_provider=" in hive_parent_tasks
+assert "removed_restored_provider=" in hive_parent_tasks
+assert "child_provider=" in hive_parent_tasks
+assert "repair_changed=true" in hive_parent_tasks
+assert "reconcile_cm_servicemonitor_hive_parent_jars.yml" in cm_install_tasks
+assert cm_install_tasks.index("reconcile_cm_servicemonitor_hive_parent_jars.yml") < cm_install_tasks.index(
+    "Start and enable Cloudera Manager Server"
+)
+assert base_tasks.index(
+    "- name: Reconcile Service Monitor Hive parent classpath before CMS health checks"
+) < base_tasks.index(
+    "- name: Determine whether Cloudera Management Service restart is required"
+)
 assert "reinstall" not in canary_tasks
 assert "restart_cm_management_service_api.yml" in canary_tasks
 assert "disable the canary" in canary_tasks
@@ -149,6 +164,7 @@ assert "base_cluster_cluster_autotls_applied_this_run" in restart
 assert "cms_service_truststore_put is changed" in restart
 assert "cms_servicemonitor_tls_put is changed" in restart
 assert "cm_agent_java_home_config is changed" in restart
+assert "cm_servicemonitor_hive_parent_jar_repair is changed" in restart
 
 assert "/etc/default/cloudera-scm-agent" in agent_java_tasks
 assert "export JAVA_HOME=" in agent_java_tasks
