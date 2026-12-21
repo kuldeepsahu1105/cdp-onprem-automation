@@ -705,8 +705,10 @@ keypair_name_suffix: pvc-new-keypair
 | Jenkins agent IP not in security group | Preflight logs `Jenkins/agent egress IP: …` — add that `/32` to **ALLOWED_CIDRS** when `SG_MODE=CREATE_NEW` and `ALLOW_ALL=false`, or update the existing SG for `USE_EXISTING`. |
 | Wrong SSH key or permissions | Terraform PEM is copied to `ansible-playbooks/sshkey.pem` (mode `600`). Ansible connects as `ec2-user` (`group_vars/all.yml`) with `become`; `00_setup_ssh_preqs.yml` enables root login afterward. |
 | Ansible-only run without Terraform | Run `VALIDATE` + `TERRAFORM` once, or ensure holautosa has current state and regenerate inventory manually: `./jenkins/scripts/regenerate-inventory-from-terraform.sh` |
+| Fresh install selected Ansible stages but omitted `TERRAFORM` | Inventory regeneration now fails immediately when the selected Terraform workspace contains zero instances. Rebuild with `VALIDATE,TERRAFORM,...`; PREREQS no longer succeeds by skipping every managed-host play. |
 
-**Preflight:** `jenkins/scripts/ansible-connectivity-preflight.sh` SSH-tests up to five hosts before playbooks run.
+**Preflight:** `jenkins/scripts/ansible-connectivity-preflight.sh` requires at
+least one inventory host and SSH-tests up to five hosts before playbooks run.
 
 **CM credentials warning (phase 1–2):** `No CM archive credentials from env or *info.txt` is expected for `PREREQS` / `IDENTITY` — CM archive login is only required from phase 3 (`CM_INSTALL`) onward.
 

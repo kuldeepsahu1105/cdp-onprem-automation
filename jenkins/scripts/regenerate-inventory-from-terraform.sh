@@ -47,6 +47,22 @@ if [[ ! -f "$TF_DIR/ansible_inventory.ini" ]]; then
   exit 1
 fi
 
+generated_host_count="$(
+  awk '
+    /^[^#[:space:]]/ {
+      for (i=2; i<=NF; i++) {
+        if ($i ~ /^ansible_host=/) count++
+      }
+    }
+    END { print count + 0 }
+  ' "$TF_DIR/ansible_inventory.ini"
+)"
+if [[ "$generated_host_count" -eq 0 ]]; then
+  log "ERROR: Terraform workspace '$ENVIRONMENT' produced an empty inventory."
+  log "Select the TERRAFORM stage for a fresh install, or provide Terraform state/outputs containing instances before running Ansible."
+  exit 1
+fi
+
 mkdir -p "$(dirname "$DEST_INVENTORY")"
 cp -f "$TF_DIR/ansible_inventory.ini" "$DEST_INVENTORY"
-log "Wrote $DEST_INVENTORY (ansible_host = public IPs from Terraform)"
+log "Wrote $DEST_INVENTORY with $generated_host_count host(s) (ansible_host = public IPs from Terraform)"

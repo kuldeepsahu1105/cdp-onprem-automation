@@ -98,6 +98,12 @@ done < <(awk '
   }
 ' "$INVENTORY")
 
+if [[ "$checked" -eq 0 ]]; then
+  log "ERROR: inventory contains no hosts with ansible_host."
+  log "For a fresh install, select the TERRAFORM stage. For existing hosts, provide a populated inventory.ini."
+  exit 1
+fi
+
 if [[ "$failed" -gt 0 ]]; then
   log "ERROR: ${failed}/${checked} host(s) failed SSH preflight"
   log "Hint: inventory must use public IPs for off-VPC Jenkins; regenerate via regenerate-inventory-from-terraform.sh"

@@ -94,7 +94,18 @@ fi
 INVENTORY="${REPO_ROOT}/ansible-playbooks/inventory.ini"
 if is_enabled "${REQUIRE_INVENTORY:-false}" || should_validate "${VALIDATE_INVENTORY:-false}" "INVENTORY"; then
   [[ -f "$INVENTORY" ]] || fail "inventory.ini required but missing at $INVENTORY (run Terraform first or provide inventory)"
-  log "OK inventory: $INVENTORY"
+  inventory_host_count="$(
+    awk '
+      /^[^#[:space:]]/ {
+        for (i=2; i<=NF; i++) {
+          if ($i ~ /^ansible_host=/) count++
+        }
+      }
+      END { print count + 0 }
+    ' "$INVENTORY"
+  )"
+  [[ "$inventory_host_count" -gt 0 ]] || fail "inventory.ini contains no hosts with ansible_host (select TERRAFORM for a fresh install or provide a populated inventory)"
+  log "OK inventory: $INVENTORY (${inventory_host_count} host(s))"
 fi
 
 destroy_stack_only=false
