@@ -605,6 +605,11 @@ Each build restores state from holautosa before Terraform/Ansible and persists i
 
 `state_manifest.json` under the environment dir records the last successful persist (build number, git commit, keypair name, PEM/inventory checksums, Terraform state serial). Ansible and Terraform stages log it at startup — use it to spot PEM/inventory drift between builds.
 
+The deployment job disables concurrent builds. Jenkins workspaces are isolated,
+but the holautosa environment directory is intentionally shared; parallel
+builds could otherwise mix Terraform state, PEM files, and obsolete public-IP
+inventory. A second build queues until the active build finishes.
+
 `.terraform/` (provider/module cache) is **not** persisted — `terraform init` recreates it each build. Jenkins logs should show `State restore v2 (state files only; no .terraform cache)`.
 
 **Why mismatches still happen (and how we mitigate them):**

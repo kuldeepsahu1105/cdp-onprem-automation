@@ -315,6 +315,7 @@ Kept for .tfvars.yaml / docs — typical ports: 22 SSH; 80/443 HTTP(S); 7180/718
 
   options {
     skipDefaultCheckout(true)
+    disableConcurrentBuilds(abortPrevious: false)
     timeout(time: 8, unit: 'HOURS')
     timestamps()
     ansiColor('xterm')

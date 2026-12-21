@@ -25,6 +25,7 @@ defaults = Path(sys.argv[2]).read_text()
 
 assert "choices: ['CREATE_NEW', 'USE_EXISTING']" in jenkinsfile
 assert "params.SG_MODE?.toString()?.trim() ?: 'CREATE_NEW'" in jenkinsfile
+assert "disableConcurrentBuilds(abortPrevious: false)" in jenkinsfile
 assert 'local sg_mode="${SG_MODE:-CREATE_NEW}"' in defaults
 assert "'EXISTING_SG_NAME'," in jenkinsfile
 assert "'required when SG_MODE=USE_EXISTING'" in jenkinsfile
