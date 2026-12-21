@@ -196,6 +196,11 @@ process environment (or its generated `hadoop-env.sh`) without logging it.
 Automation fails explicitly rather than attempting a JCEKS with a guessed
 password.
 
+Portal refresh preserves the last successfully collected Prometheus healthy
+target count when the current ops-host query is temporarily unavailable. The
+dashboard labels the retained value `last known snapshot`; a later successful
+refresh or same-origin browser poll replaces it and clears the stale label.
+
 #### Manual recovery used for this deployment
 
 On the CM server:

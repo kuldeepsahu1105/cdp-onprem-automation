@@ -20,6 +20,38 @@
   changed_when: false
   when: deployment_portal_live_ops_host | length > 0
 
+- name: Initialize previous portal live stats
+  ansible.builtin.set_fact:
+    _portal_previous_live_stats: {}
+
+- name: Read previous portal live stats from ops host
+  ansible.builtin.slurp:
+    src: "{{ deployment_portal_www_dir }}/live-stats.json"
+  delegate_to: "{{ deployment_portal_live_ops_host }}"
+  register: _portal_previous_live_stats_file
+  changed_when: false
+  failed_when: false
+  when: deployment_portal_live_ops_host | length > 0
+
+- name: Parse previous portal live stats
+  when:
+    - _portal_previous_live_stats_file.content | default('') | length > 0
+  block:
+    - name: Decode previous portal live stats
+      ansible.builtin.set_fact:
+        _portal_previous_live_stats: >-
+          {{
+            _portal_previous_live_stats_file.content
+            | b64decode
+            | from_json
+          }}
+  rescue:
+    - name: Ignore unreadable previous portal live stats
+      ansible.builtin.debug:
+        msg: >-
+          Existing portal live-stats.json is unreadable; live queries will
+          create a new snapshot without using stale values.
+
 - name: Query healthy Prometheus targets from portal ops host
   ansible.builtin.uri:
     url: >-
@@ -35,9 +67,9 @@
   failed_when: false
   when: deployment_portal_live_ops_host | length > 0
 
-- name: Resolve healthy Prometheus target count
+- name: Resolve observed healthy Prometheus target count
   ansible.builtin.set_fact:
-    _portal_live_prometheus_targets_up: >-
+    _portal_live_prometheus_targets_observed: >-
       {{
         (
           _portal_live_prometheus_targets.json.data.result[0].value[1]
@@ -53,11 +85,48 @@
         else none
       }}
 
+- name: Resolve effective healthy Prometheus target count
+  ansible.builtin.set_fact:
+    _portal_live_prometheus_targets_up: >-
+      {{
+        _portal_live_prometheus_targets_observed
+        if _portal_live_prometheus_targets_observed is not none
+        else (
+          _portal_previous_live_stats.get('poll', {}).get('prometheus_targets_up')
+          if (
+            _portal_previous_live_stats.get('poll', {}).get('prometheus_targets_up')
+            is not none
+          )
+          else none
+        )
+      }}
+
+- name: Resolve Prometheus snapshot freshness
+  ansible.builtin.set_fact:
+    _portal_live_prometheus_targets_stale: >-
+      {{
+        _portal_live_prometheus_targets_observed is none
+        and _portal_live_prometheus_targets_up is not none
+      }}
+    _portal_live_prometheus_targets_collected_at: >-
+      {{
+        ansible_date_time.iso8601
+        if _portal_live_prometheus_targets_observed is not none
+        else (
+          _portal_previous_live_stats.get('poll', {}).get(
+            'prometheus_targets_collected_at',
+            _portal_previous_live_stats.get('collected_at', '')
+          )
+        )
+      }}
+
 - name: Set Prometheus poll path for portal live stats
   ansible.builtin.set_fact:
     _portal_live_poll_meta:
       snapshot_json: live-stats.json
       prometheus_targets_up: "{{ _portal_live_prometheus_targets_up }}"
+      prometheus_targets_stale: "{{ _portal_live_prometheus_targets_stale }}"
+      prometheus_targets_collected_at: "{{ _portal_live_prometheus_targets_collected_at }}"
       prometheus_query_path: >-
         {{
           '/prometheus/api/v1/query'

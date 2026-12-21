@@ -215,6 +215,10 @@ assert "rescue:" in live_stats
 assert "keeping the inventory-only" in live_stats
 assert "Query healthy Prometheus targets from portal ops host" in live_stats
 assert "prometheus_targets_up:" in live_stats
+assert "Read previous portal live stats from ops host" in live_stats
+assert "prometheus_targets_stale:" in live_stats
+assert "prometheus_targets_collected_at:" in live_stats
+assert "last known snapshot" in index
 assert "Probe CM API from manager when controller cannot reach it" in live_stats
 assert 'delegate_to: "{{ deployment_portal_live_cm_api_delegate_to }}"' in live_stats
 assert "if (data.cm_api_available)" in index

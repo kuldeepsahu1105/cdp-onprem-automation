@@ -39,6 +39,7 @@
 {% set ls = ctx.live_stats | default({}) %}
 {% set ls_poll_prom = ls.poll.prometheus_query_path | default('') if ls.poll is defined else '' %}
 {% set ls_prom_up = ls.poll.prometheus_targets_up if (ls.poll is defined and ls.poll.prometheus_targets_up is not none) else '—' %}
+{% set ls_prom_stale = ls.poll.prometheus_targets_stale | default(false) | bool if ls.poll is defined else false %}
 {% set oa = ctx.operator_access | default({}) %}
 {% from 'deployment_portal_ssh_command.inc.j2' import portal_ssh_ec2_key_basename %}
 {% set ssh_key_filename = oa.ssh_connect_key_filename | default(portal_ssh_ec2_key_basename(), true) %}
@@ -1143,7 +1144,7 @@
         <div class="kpi kpi-accent" data-kpi="prom-up">
           <div class="kpi-label">Prometheus UP</div>
           <div class="kpi-val" id="kpi-prom-up">{{ ls_prom_up }}</div>
-          <div class="kpi-sub" data-kpi-sub="prom-detail">{% if ls_poll_prom | length > 0 %}live poll{% elif ls_prom_up != '—' %}portal refresh snapshot{% else %}Prometheus unavailable{% endif %}</div>
+          <div class="kpi-sub" data-kpi-sub="prom-detail">{% if ls_prom_stale %}last known snapshot{% elif ls_poll_prom | length > 0 %}live poll{% elif ls_prom_up != '—' %}portal refresh snapshot{% else %}Prometheus unavailable{% endif %}</div>
         </div>
         {% endif %}
         <div class="kpi kpi-info" data-kpi="parcels">
@@ -2082,6 +2083,14 @@
       }
       var snapshotProm = data.poll && data.poll.prometheus_targets_up;
       if (snapshotProm !== undefined && snapshotProm !== null) setText('kpi-prom-up', snapshotProm);
+      var promDetail = document.querySelector('[data-kpi-sub="prom-detail"]');
+      if (promDetail && data.poll) {
+        promDetail.textContent = data.poll.prometheus_targets_stale
+          ? 'last known snapshot'
+          : (promPath ? 'live poll' : (snapshotProm !== undefined && snapshotProm !== null
+            ? 'portal refresh snapshot'
+            : 'Prometheus unavailable'));
+      }
       var updated = document.getElementById('live-stats-updated');
       if (updated && data.collected_at) {
         updated.textContent = (data.source === 'cm_api' ? 'CM snapshot ' : 'Inventory snapshot ') + data.collected_at;
@@ -2119,7 +2128,11 @@
         .then(function (body) {
           if (!body || body.status !== 'success') return;
           var val = body.data && body.data.result && body.data.result[0] && body.data.result[0].value;
-          if (val && val.length > 1) setText('kpi-prom-up', val[1]);
+          if (val && val.length > 1) {
+            setText('kpi-prom-up', val[1]);
+            var detail = document.querySelector('[data-kpi-sub="prom-detail"]');
+            if (detail) detail.textContent = 'live poll';
+          }
         })
         .catch(function () {});
     }
