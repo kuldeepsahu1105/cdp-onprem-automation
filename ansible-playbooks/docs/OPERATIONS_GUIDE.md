@@ -188,6 +188,14 @@ Reruns recognize both the automation suffix and the manual suffixes below; if
 package reinstallation restores an active duplicate link, automation removes
 that duplicate while preserving the disabled rollback link.
 
+When base-cluster convergence must repair HDFS directories such as `/tmp`, the
+Kerberos fallback selects an active HDFS role process directory before using a
+stale generated directory. If its Hadoop XML config references a credential
+provider, the command imports `HADOOP_CREDSTORE_PASSWORD` from that same
+process environment (or its generated `hadoop-env.sh`) without logging it.
+Automation fails explicitly rather than attempting a JCEKS with a guessed
+password.
+
 #### Manual recovery used for this deployment
 
 On the CM server:

@@ -12,22 +12,76 @@
       hdfs_authentication={{ base_cluster_hdfs_tmp_authentication | quote }}
 
       if test "${hdfs_authentication}" = kerberos; then
-        hdfs_keytab="$(
-          find /var/run/cloudera-scm-agent/process -maxdepth 3 \
-            -type f -name hdfs.keytab -printf '%T@ %p\n' 2>/dev/null \
-            | sort -nr | awk 'NR == 1 { sub(/^[^ ]+ /, ""); print; exit }'
-        )"
+        hdfs_process_dir=""
+        hdfs_process_pid=""
+        for proc_dir in /proc/[0-9]*; do
+          process_cwd="$(readlink -f "${proc_dir}/cwd" 2>/dev/null || true)"
+          test -f "${process_cwd}/hdfs.keytab" || continue
+          if klist -k "${process_cwd}/hdfs.keytab" 2>/dev/null \
+            | awk '$NF ~ /^hdfs(\/|@)/ { found=1; exit } END { exit !found }'; then
+            hdfs_process_dir="${process_cwd}"
+            hdfs_process_pid="${proc_dir##*/}"
+            break
+          fi
+        done
+
+        if test -z "${hdfs_process_dir}"; then
+          hdfs_keytab="$(
+            find /var/run/cloudera-scm-agent/process -maxdepth 3 \
+              -type f -name hdfs.keytab -printf '%T@ %p\n' 2>/dev/null \
+              | sort -nr | awk 'NR == 1 { sub(/^[^ ]+ /, ""); print; exit }'
+          )"
+          hdfs_process_dir="$(dirname "${hdfs_keytab}")"
+        else
+          hdfs_keytab="${hdfs_process_dir}/hdfs.keytab"
+        fi
+
         test -n "${hdfs_keytab}"
-        hadoop_conf_dir="$(dirname "${hdfs_keytab}")"
+        hadoop_conf_dir="${hdfs_process_dir}"
         hdfs_principal="$(
           klist -k "${hdfs_keytab}" | awk '$NF ~ /^hdfs(\/|@)/ { print $NF; exit }'
         )"
         test -n "${hdfs_principal}"
+
+        hadoop_credstore_password=""
+        if test -n "${hdfs_process_pid}" \
+          && test -r "/proc/${hdfs_process_pid}/environ"; then
+          hadoop_credstore_password="$(
+            tr '\0' '\n' < "/proc/${hdfs_process_pid}/environ" \
+              | sed -n 's/^HADOOP_CREDSTORE_PASSWORD=//p' \
+              | head -n 1
+          )"
+        fi
+
+        if test -z "${hadoop_credstore_password}" \
+          && test -f "${hadoop_conf_dir}/hadoop-env.sh"; then
+          hadoop_credstore_password="$(
+            set +u
+            unset HADOOP_CREDSTORE_PASSWORD
+            # shellcheck disable=SC1090
+            . "${hadoop_conf_dir}/hadoop-env.sh" >/dev/null 2>&1 || true
+            printf '%s' "${HADOOP_CREDSTORE_PASSWORD:-}"
+          )"
+        fi
+
+        credential_provider_configured=false
+        if grep -Fq '<name>hadoop.security.credential.provider.path</name>' \
+          "${hadoop_conf_dir}"/*.xml 2>/dev/null; then
+          credential_provider_configured=true
+        fi
+        if test "${credential_provider_configured}" = true \
+          && test -z "${hadoop_credstore_password}"; then
+          echo "HDFS credential provider is configured, but its process password could not be resolved" >&2
+          exit 1
+        fi
+
         export KRB5CCNAME="FILE:/tmp/ansible-hdfs-directory-$$"
         trap 'kdestroy -c "${KRB5CCNAME}" >/dev/null 2>&1 || rm -f "${KRB5CCNAME#FILE:}"' EXIT
         kinit -c "${KRB5CCNAME}" -kt "${hdfs_keytab}" "${hdfs_principal}"
         hdfs_dfs() {
-          env KRB5CCNAME="${KRB5CCNAME}" HADOOP_CONF_DIR="${hadoop_conf_dir}" \
+          env KRB5CCNAME="${KRB5CCNAME}" \
+            HADOOP_CONF_DIR="${hadoop_conf_dir}" \
+            HADOOP_CREDSTORE_PASSWORD="${hadoop_credstore_password}" \
             "${hdfs_cli}" dfs "$@"
         }
       elif test "${hdfs_authentication}" = simple; then
