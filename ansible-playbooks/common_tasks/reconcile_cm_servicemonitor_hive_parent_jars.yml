@@ -1,8 +1,9 @@
 ---
 # Service Monitor uses a child loader for Runtime client jars. Package-owned
 # top-level Hive links can split one Hive class family across the parent and
-# child loaders, so exclude only duplicates that have a matching provider in
-# the CM Runtime bootstrap directory or active Runtime parcel.
+# child loaders. Manager-only hosts do not necessarily have an activated CDH
+# parcel, so require either an exact Runtime provider or the CM-provided shaded
+# Hive client bridge before excluding package-owned parent providers.
 
 - name: Reconcile Service Monitor Hive parent-classloader providers
   ansible.builtin.shell: |
@@ -14,6 +15,7 @@
       local wanted="$1"
       local runtime_provider_count=0
       local runtime_provider_root_count=0
+      local runtime_hive_client_bridge_count=0
       local provider_found=0
       local jar_file target disabled disabled_target matching_disabled
       local -a runtime_provider_roots=()
@@ -28,21 +30,29 @@
       fi
       if test "${runtime_provider_root_count}" -eq 0; then
         echo "runtime_classpath_missing=${wanted}"
-        return 0
+      else
+        while IFS= read -r -d '' jar_file; do
+          unzip -Z1 "${jar_file}" 2>/dev/null \
+            | grep -Fx "${wanted}" >/dev/null || continue
+          runtime_provider_count=$((runtime_provider_count + 1))
+          echo "runtime_provider=${jar_file} class=${wanted}"
+        done < <(
+          find -L "${runtime_provider_roots[@]}" -maxdepth 1 \
+            -type f -iname '*hive*.jar' -print0
+        )
       fi
 
       while IFS= read -r -d '' jar_file; do
-        unzip -Z1 "${jar_file}" 2>/dev/null \
-          | grep -Fx "${wanted}" >/dev/null || continue
-        runtime_provider_count=$((runtime_provider_count + 1))
-        echo "runtime_provider=${jar_file} class=${wanted}"
+        runtime_hive_client_bridge_count=$((runtime_hive_client_bridge_count + 1))
+        echo "runtime_hive_client_bridge=${jar_file}"
       done < <(
-        find -L "${runtime_provider_roots[@]}" -maxdepth 1 \
-          -type f -iname '*hive*.jar' -print0
+        find -L /opt/cloudera/cm/lib/cdh7 -maxdepth 1 -type f \
+          -name 'cdh7-hive-client-*-shaded.jar' -print0 2>/dev/null
       )
 
-      if test "${runtime_provider_count}" -eq 0; then
-        echo "runtime_provider_missing=${wanted}"
+      if test "${runtime_provider_count}" -eq 0 \
+        && test "${runtime_hive_client_bridge_count}" -eq 0; then
+        echo "runtime_provider_and_hive_client_bridge_missing=${wanted}"
         return 0
       fi
 

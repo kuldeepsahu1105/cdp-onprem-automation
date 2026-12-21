@@ -131,6 +131,8 @@ assert "existing_disabled_provider=" in hive_parent_tasks
 assert "removed_restored_provider=" in hive_parent_tasks
 assert "/opt/cloudera/parcels/CDH/jars" in hive_parent_tasks
 assert "runtime_provider=" in hive_parent_tasks
+assert "cdh7-hive-client-*-shaded.jar" in hive_parent_tasks
+assert "runtime_hive_client_bridge=" in hive_parent_tasks
 assert "repair_changed=true" in hive_parent_tasks
 assert "reconcile_cm_servicemonitor_hive_parent_jars.yml" in cm_install_tasks
 assert cm_install_tasks.index("reconcile_cm_servicemonitor_hive_parent_jars.yml") < cm_install_tasks.index(

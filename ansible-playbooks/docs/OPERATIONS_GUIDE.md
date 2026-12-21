@@ -176,10 +176,12 @@ The reconciliation is not limited to those version strings. Immediately after
 the CM packages are installed, before CM or Service Monitor starts, automation
 discovers package-owned top-level symlinks that provide `HiveConf.class` and
 `HiveMetaStoreClient.class`. It renames a link only when a matching provider
-exists in the CM Runtime bootstrap directory or active CDH parcel. Playbook
-**31** repeats the check after Runtime activation but before its CMS restart
-decision, restarts CMS when a restored link changes, and still requires a fresh
-`HIVEMETASTORE_CANARY_HEALTH=GOOD` result.
+exists in the CM Runtime bootstrap or active CDH parcel, or when CM's versioned
+`cdh7-hive-client-*-shaded.jar` confirms the Runtime Hive client bridge.
+Manager-only CM hosts are not required to have an activated
+`/opt/cloudera/parcels/CDH` directory. Playbook **31** repeats the check before
+its CMS restart decision, restarts CMS when a restored link changes, and still
+requires a fresh `HIVEMETASTORE_CANARY_HEALTH=GOOD` result.
 Reruns recognize both the automation suffix and the manual suffixes below; if
 package reinstallation restores an active duplicate link, automation removes
 that duplicate while preserving the disabled rollback link.
