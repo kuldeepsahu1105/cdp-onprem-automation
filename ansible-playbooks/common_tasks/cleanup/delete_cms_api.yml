@@ -1,7 +1,7 @@
 ---
 - name: Check whether Cloudera Management Service exists before deletion
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/cm/service"
+    url: "{{ cm_krb_api_url }}/cm/service"
     method: GET
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -9,11 +9,12 @@
     validate_certs: no
     status_code: [200, 404]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   register: cms_before_delete
 
 - name: Delete Cloudera Management Service via API
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/cm/service"
+    url: "{{ cm_krb_api_url }}/cm/service"
     method: DELETE
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -21,12 +22,13 @@
     validate_certs: no
     status_code: [200]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   register: delete_cms_result
   when: cms_before_delete.status == 200
 
 - name: Confirm Cloudera Management Service is absent
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/cm/service"
+    url: "{{ cm_krb_api_url }}/cm/service"
     method: GET
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -34,6 +36,7 @@
     validate_certs: no
     status_code: [404]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   register: cms_deleted
   retries: 12
   delay: 5

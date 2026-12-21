@@ -1,7 +1,7 @@
 ---
 - name: Check whether Cloudera Management Service exists
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/cm/service"
+    url: "{{ cm_krb_api_url }}/cm/service"
     method: GET
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -9,11 +9,12 @@
     validate_certs: no
     status_code: [200, 404]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   register: cms_before_stop
 
 - name: Stop Cloudera Management Service via API
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/cm/service/commands/stop"
+    url: "{{ cm_krb_api_url }}/cm/service/commands/stop"
     method: POST
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -21,6 +22,7 @@
     validate_certs: no
     status_code: [200]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   register: stop_cms_result
   when:
     - cms_before_stop.status == 200
@@ -36,8 +38,9 @@
 - name: Wait for CMS stop command
   ansible.builtin.import_tasks: common_tasks/wait_cm_api_command.yml
   vars:
-    cm_krb_api_url: "{{ cm_api_url }}"
     cm_api_command_id: "{{ stop_cms_result.json.id }}"
+    cm_api_command_connection: >-
+      {{ 'local' if cm_api_uri_delegate_to == 'localhost' else 'ssh' }}
   when: stop_cms_result is not skipped
 
 - name: Print CMS stop API result

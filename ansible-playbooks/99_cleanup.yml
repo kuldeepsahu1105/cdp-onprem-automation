@@ -118,6 +118,9 @@
     - name: Set up Cloudera Manager API URL
       ansible.builtin.import_tasks: common_tasks/set_cm_api_url.yml
 
+    - name: Select mutation-safe Cloudera Manager API endpoint
+      ansible.builtin.import_tasks: common_tasks/resolve_cm_krb_api_url_from_facts.yml
+
     - name: Delete base cluster via API
       ansible.builtin.import_tasks: common_tasks/cleanup/delete_base_cluster_api.yml
       when: hostvars['localhost']['cleanup_effective']['delete_base_cluster'] | default(false)

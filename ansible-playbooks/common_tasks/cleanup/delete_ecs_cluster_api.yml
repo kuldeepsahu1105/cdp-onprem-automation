@@ -1,7 +1,7 @@
 ---
 - name: Check whether ECS cluster exists
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/clusters/{{ ecs_cluster_name | urlencode }}"
+    url: "{{ cm_krb_api_url }}/clusters/{{ ecs_cluster_name | urlencode }}"
     method: GET
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -9,11 +9,12 @@
     validate_certs: no
     status_code: [200, 404]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   register: ecs_cluster_before_delete
 
 - name: Check legacy ECS cluster when the prefixed default is absent
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/clusters/{{ ecs_cluster_legacy_name | urlencode }}"
+    url: "{{ cm_krb_api_url }}/clusters/{{ ecs_cluster_legacy_name | urlencode }}"
     method: GET
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -21,6 +22,7 @@
     validate_certs: no
     status_code: [200, 404]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   register: legacy_ecs_cluster_before_delete
   when:
     - ecs_cluster_before_delete.status == 404
@@ -45,7 +47,7 @@
 
 - name: Stop ECS cluster services via API
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/clusters/{{ cleanup_ecs_cluster_api_name | urlencode }}/commands/stop"
+    url: "{{ cm_krb_api_url }}/clusters/{{ cleanup_ecs_cluster_api_name | urlencode }}/commands/stop"
     method: POST
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -53,6 +55,7 @@
     validate_certs: no
     status_code: [200]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   register: stop_ecs_cluster
   when:
     - cleanup_ecs_cluster_api_lookup.status == 200
@@ -68,13 +71,14 @@
 - name: Wait for ECS cluster stop command
   ansible.builtin.import_tasks: common_tasks/wait_cm_api_command.yml
   vars:
-    cm_krb_api_url: "{{ cm_api_url }}"
     cm_api_command_id: "{{ stop_ecs_cluster.json.id }}"
+    cm_api_command_connection: >-
+      {{ 'local' if cm_api_uri_delegate_to == 'localhost' else 'ssh' }}
   when: stop_ecs_cluster is not skipped
 
 - name: Delete ECS cluster via API
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/clusters/{{ cleanup_ecs_cluster_api_name | urlencode }}"
+    url: "{{ cm_krb_api_url }}/clusters/{{ cleanup_ecs_cluster_api_name | urlencode }}"
     method: DELETE
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -82,12 +86,13 @@
     validate_certs: no
     status_code: [200]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   register: delete_ecs_cluster
   when: cleanup_ecs_cluster_api_lookup.status == 200
 
 - name: Confirm ECS cluster is absent
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/clusters/{{ cleanup_ecs_cluster_api_name | urlencode }}"
+    url: "{{ cm_krb_api_url }}/clusters/{{ cleanup_ecs_cluster_api_name | urlencode }}"
     method: GET
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -95,6 +100,7 @@
     validate_certs: no
     status_code: [404]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   register: ecs_cluster_deleted
   retries: 12
   delay: 5

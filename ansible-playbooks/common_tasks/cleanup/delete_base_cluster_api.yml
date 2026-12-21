@@ -1,7 +1,7 @@
 ---
 - name: Check whether base cluster exists
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/clusters/{{ cdh_basecluster_name | urlencode }}"
+    url: "{{ cm_krb_api_url }}/clusters/{{ cdh_basecluster_name | urlencode }}"
     method: GET
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -9,11 +9,12 @@
     validate_certs: no
     status_code: [200, 404]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   register: base_cluster_before_delete
 
 - name: Check legacy base clusters when the prefixed default is absent
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/clusters/{{ item | urlencode }}"
+    url: "{{ cm_krb_api_url }}/clusters/{{ item | urlencode }}"
     method: GET
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -21,6 +22,7 @@
     validate_certs: no
     status_code: [200, 404]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   loop: >-
     {{
       base_cluster_legacy_names
@@ -88,7 +90,7 @@
 
 - name: Stop base cluster services via API
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/clusters/{{ cleanup_base_cluster_api_name | urlencode }}/commands/stop"
+    url: "{{ cm_krb_api_url }}/clusters/{{ cleanup_base_cluster_api_name | urlencode }}/commands/stop"
     method: POST
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -96,6 +98,7 @@
     validate_certs: no
     status_code: [200]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   register: stop_base_cluster
   when:
     - cleanup_base_cluster_api_exists | bool
@@ -118,13 +121,14 @@
 - name: Wait for base cluster stop command
   ansible.builtin.import_tasks: common_tasks/wait_cm_api_command.yml
   vars:
-    cm_krb_api_url: "{{ cm_api_url }}"
     cm_api_command_id: "{{ stop_base_cluster.json.id }}"
+    cm_api_command_connection: >-
+      {{ 'local' if cm_api_uri_delegate_to == 'localhost' else 'ssh' }}
   when: stop_base_cluster is not skipped
 
 - name: Delete base cluster via API
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/clusters/{{ cleanup_base_cluster_api_name | urlencode }}"
+    url: "{{ cm_krb_api_url }}/clusters/{{ cleanup_base_cluster_api_name | urlencode }}"
     method: DELETE
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -132,12 +136,13 @@
     validate_certs: no
     status_code: [200]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   register: delete_base_cluster
   when: cleanup_base_cluster_api_exists | bool
 
 - name: Confirm base cluster is absent
   ansible.builtin.uri:
-    url: "{{ cm_api_url }}/clusters/{{ cleanup_base_cluster_api_name | urlencode }}"
+    url: "{{ cm_krb_api_url }}/clusters/{{ cleanup_base_cluster_api_name | urlencode }}"
     method: GET
     user: "{{ cm_admin_user }}"
     password: "{{ cm_admin_pass }}"
@@ -145,6 +150,7 @@
     validate_certs: no
     status_code: [404]
     follow_redirects: none
+  delegate_to: "{{ cm_api_uri_delegate_to }}"
   register: base_cluster_deleted
   retries: 12
   delay: 5
