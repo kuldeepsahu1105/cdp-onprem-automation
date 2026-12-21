@@ -1,6 +1,7 @@
 ---
 # License (26) and verify (25) run before Auto-TLS (27): default CM REST to HTTP :7180 until TLS is applied.
 # Set cm_autotls_complete: true (or cm_api_use_https: true) after Auto-TLS for re-runs that must use :7183.
+# cm_api_prefer_https probes :7183 first but still permits HTTP fallback for lifecycle cleanup.
 
 - name: CM API — derive whether REST probes should use HTTPS (:7183)
   ansible.builtin.set_fact:
@@ -14,7 +15,11 @@
 - name: CM API — apply transport facts for probes and URL assembly
   ansible.builtin.set_fact:
     cm_api_use_https: "{{ _cm_api_use_https_effective | bool }}"
-    cm_api_probe_https_first: "{{ _cm_api_use_https_effective | bool }}"
+    cm_api_probe_https_first: >-
+      {{
+        (_cm_api_use_https_effective | bool)
+        or (cm_api_prefer_https | default(false) | bool)
+      }}
     cm_api_port: >-
       {{
         cm_https_port | default(7183)

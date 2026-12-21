@@ -145,6 +145,9 @@
 
     - name: Prepare Cloudera Manager API
       ansible.builtin.import_tasks: common_tasks/set_cm_api_url.yml
+      vars:
+        cm_api_prefer_https: true
+        cm_api_url_force_refresh: true
 
     - name: Select mutation-safe Cloudera Manager API endpoint
       ansible.builtin.import_tasks: common_tasks/resolve_cm_krb_api_url_from_facts.yml

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+
+python3 - \
+  "$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/resolve_cm_api_transport.yml" \
+  "$REPO_ROOT/ansible-playbooks/98_cleanup_cluster_services.yml" \
+  "$REPO_ROOT/ansible-playbooks/99_cleanup.yml" \
+  "$REPO_ROOT/ansible-playbooks/common_tasks/cleanup/delete_ecs_cluster_api.yml" <<'PY'
+from pathlib import Path
+import sys
+
+transport = Path(sys.argv[1]).read_text()
+targeted_cleanup = Path(sys.argv[2]).read_text()
+full_cleanup = Path(sys.argv[3]).read_text()
+ecs_cleanup = Path(sys.argv[4]).read_text()
+
+assert "or (cm_api_prefer_https | default(false) | bool)" in transport
+
+for playbook in (targeted_cleanup, full_cleanup):
+    assert "cm_api_prefer_https: true" in playbook
+    assert "cm_api_url_force_refresh: true" in playbook
+    assert playbook.index("common_tasks/set_cm_api_url.yml") < playbook.index(
+        "common_tasks/resolve_cm_krb_api_url_from_facts.yml"
+    )
+
+assert "url: \"{{ cm_krb_api_url }}/clusters/" in ecs_cleanup
+assert 'delegate_to: "{{ cm_api_uri_delegate_to }}"' in ecs_cleanup
+assert "url: \"{{ cm_api_url }}/clusters/" not in ecs_cleanup
+
+print("OK: cleanup prefers live HTTPS and retains mutation-safe delegation")
+PY

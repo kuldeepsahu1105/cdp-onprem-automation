@@ -65,6 +65,8 @@ Standalone external verify (no sync): `verify_deployment_portal_external_from_co
 
 **Probe context:** `resolve_cm_api_probe_context.yml` → **`resolve_cm_api_transport.yml`** (`cm_api_use_https`, `cm_api_probe_https_first`, `cm_api_probe_skip_controller_http`, default `cm_api_port`) → `resolve_cm_connect_host.yml` + `select_cm_api_probe_host.yml`. Plays **25–26** default **`cm_api_use_https: false`** (HTTP **:7180**); set **`cm_autotls_complete: true`** or **`cm_api_use_https: true`** after **27** or for HTTPS-only re-runs. When **`cm_autotls_setup_intent`** is set before probe context (plays **25**, **27**, **28**, and **`prepare_cm_security_api.yml`** for **29–31**), public-controller `http://<EIP>:7180` auth/probes delegate to **cldr-mngr** on its private bind.
 
+Cleanup playbooks set **`cm_api_prefer_https: true`** and force endpoint rediscovery. This probes **:7183** first while retaining HTTP fallback for clusters where Auto-TLS was never enabled; cleanup mutations then use `cm_krb_api_url` and `cm_api_uri_delegate_to`.
+
 **Mutation protocol selection:** `resolve_cm_krb_api_url_from_facts.yml`
 selects HTTPS only from observed runtime state (`cm_api_use_https`,
 `cm_api_https_active`, or `cm_autotls_api_enabled`). Requested configuration
