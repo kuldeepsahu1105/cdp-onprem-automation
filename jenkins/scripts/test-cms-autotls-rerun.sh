@@ -13,9 +13,10 @@ SELECT_API_HOST_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/sele
 WAIT_API_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_security/tasks/wait_for_cm_api.yml"
 AGENT_JAVA_TASKS="$REPO_ROOT/ansible-playbooks/common_tasks/configure_cm_agent_java_home.yml"
 HIVE_PARENT_TASKS="$REPO_ROOT/ansible-playbooks/common_tasks/reconcile_cm_servicemonitor_hive_parent_jars.yml"
+HIVE_PARENT_SCRIPT="$REPO_ROOT/scripts/lib/reconcile_cm_servicemonitor_hive_parent_jars.sh"
 CM_INSTALL_TASKS="$REPO_ROOT/ansible-playbooks/roles/cm_install/tasks/install_cm_server.yml"
 
-python3 - "$TASKS" "$BASE_TASKS" "$CMS_TASKS" "$POST_AUTOTLS_TASKS" "$HEALTH_TASKS" "$CANARY_TASKS" "$SET_API_URL_TASKS" "$SELECT_API_HOST_TASKS" "$WAIT_API_TASKS" "$AGENT_JAVA_TASKS" "$HIVE_PARENT_TASKS" "$CM_INSTALL_TASKS" <<'PY'
+python3 - "$TASKS" "$BASE_TASKS" "$CMS_TASKS" "$POST_AUTOTLS_TASKS" "$HEALTH_TASKS" "$CANARY_TASKS" "$SET_API_URL_TASKS" "$SELECT_API_HOST_TASKS" "$WAIT_API_TASKS" "$AGENT_JAVA_TASKS" "$HIVE_PARENT_TASKS" "$CM_INSTALL_TASKS" "$HIVE_PARENT_SCRIPT" <<'PY'
 from pathlib import Path
 import sys
 
@@ -31,6 +32,7 @@ wait_api_tasks = Path(sys.argv[9]).read_text()
 agent_java_tasks = Path(sys.argv[10]).read_text()
 hive_parent_tasks = Path(sys.argv[11]).read_text()
 cm_install_tasks = Path(sys.argv[12]).read_text()
+hive_parent_script = Path(sys.argv[13]).read_text()
 
 drift_start = tasks.index("- name: CMS — detect drift in MGMT TLS client truststore settings")
 drift_end = tasks.index("- name: CMS — detect obsolete service-level client keystore safety valve", drift_start)
@@ -123,18 +125,19 @@ assert "NoClassDefFoundError: Could not initialize class" in canary_tasks
 assert "cloudera-manager-daemons" in canary_tasks
 assert "HiveMetaStoreClient.class" in canary_tasks
 assert "NoClassDefFoundError: org/apache/hadoop/conf/Configuration" in canary_tasks
-assert "cloudera-manager-daemons" in hive_parent_tasks
-assert "\\( -type f -o -type l \\)" in hive_parent_tasks
+assert "reconcile_cm_servicemonitor_hive_parent_jars.sh" in hive_parent_tasks
+assert "cloudera-manager-daemons" in hive_parent_script
+assert "providers_equivalent" in hive_parent_script
 assert "base_cluster_hive_canary_parent_jar_disabled_suffix" in canary_tasks
 assert "reconcile_cm_servicemonitor_hive_parent_jars.yml" in canary_tasks
-assert "*.jar.disabled-*parent" in hive_parent_tasks
-assert "existing_disabled_provider=" in hive_parent_tasks
-assert "removed_restored_provider=" in hive_parent_tasks
-assert "/opt/cloudera/parcels/CDH/jars" in hive_parent_tasks
-assert "runtime_provider=" in hive_parent_tasks
-assert "cdh7-hive-client-*-shaded.jar" in hive_parent_tasks
-assert "runtime_hive_client_bridge=" in hive_parent_tasks
-assert "repair_changed=true" in hive_parent_tasks
+assert "*.jar.disabled-*parent" in hive_parent_script
+assert "existing_disabled_provider=" in hive_parent_script
+assert "removed_restored_provider=" in hive_parent_script
+assert "/opt/cloudera/parcels/CDH/jars" in hive_parent_script
+assert "runtime_provider=" in hive_parent_script
+assert "cdh7-hive-client-*-shaded.jar" in hive_parent_script
+assert "runtime_hive_client_bridge=" in hive_parent_script
+assert "repair_changed=true" in hive_parent_script
 assert "reconcile_cm_servicemonitor_hive_parent_jars.yml" in cm_install_tasks
 assert cm_install_tasks.index("reconcile_cm_servicemonitor_hive_parent_jars.yml") < cm_install_tasks.index(
     "Start and enable Cloudera Manager Server"
@@ -181,3 +184,5 @@ assert base_tasks.index(
 
 print("OK: CMS Auto-TLS supports fresh installs and idempotent reruns")
 PY
+
+"$REPO_ROOT/jenkins/scripts/test-cm-hive-parent-reconciliation.sh"
