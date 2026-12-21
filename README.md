@@ -649,7 +649,58 @@ ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.command \
 
 Expected: every reset prints `iptables: reset`, every node reconnects after
 reboot, and `iptables -L` shows only the built-in chains with no stale ECS
-rules. Then remove local variables:
+rules.
+
+After uninstall, `/opt/cloudera/parcels/ECS/bin/rke2-killall.sh` and
+`rke2-uninstall.sh` may no longer exist. Do not treat that as a cleanup failure
+or attempt to rerun them. A worker can also temporarily report
+`ActiveState=failed` with `Loaded: not-found`: this is retained systemd history
+from the old process exiting after its RKE2 data was deleted, not a running
+service.
+
+Clear that historical state and prove the backend is absent on every ECS node:
+
+```bash
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.shell -a \
+  'set -e
+systemctl reset-failed rke2-server rke2-agent 2>/dev/null || true
+for s in rke2-server rke2-agent; do
+  if systemctl is-active --quiet "$s"; then
+    echo "ACTIVE:$s"
+    exit 1
+  fi
+  fragment=$(systemctl show "$s" -p FragmentPath --value 2>/dev/null || true)
+  test -z "$fragment" || { echo "UNIT:$s:$fragment"; exit 1; }
+done
+if ps -eo comm= | grep -qx rke2; then
+  echo "PROCESS:rke2"
+  exit 1
+fi
+for p in /var/lib/rancher/rke2 /var/lib/rke2 /run/rke2 /run/k3s; do
+  test ! -e "$p" || { echo "PATH:$p"; exit 1; }
+done
+listeners=$(ss -H -ltnp | grep -E ":(80|443|6443|9345)[[:space:]]" || true)
+test -z "$listeners" || { echo "$listeners"; exit 1; }
+systemctl is-active --quiet cloudera-scm-agent
+echo "ECS backend proof: absent; CM agent: active"'
+```
+
+Expected on all eight ECS nodes:
+
+```text
+ECS backend proof: absent; CM agent: active
+```
+
+Finally prove that the reboot did not restore Kubernetes, RKE2, Calico, or
+Flannel iptables chains:
+
+```bash
+ansible "$ECS_GROUP" -i "$INVENTORY" -b -m ansible.builtin.shell -a \
+  'stale=$(iptables-save | grep -E "KUBE-|CALI-|CNI-|RKE2|FLANNEL" || true); test -z "$stale" || { echo "$stale"; exit 1; }; echo "ECS iptables proof: clean"'
+```
+
+Expected on all eight ECS nodes: `ECS iptables proof: clean`. Then remove local
+variables:
 
 ```bash
 unset INVENTORY ECS_GROUP
