@@ -148,15 +148,16 @@ This issue was reproduced with:
   `CDH-7.3.4-1.cdh7.3.4.p1.85851699`
 - CM top-level Hive compatibility jars at internal version
   `3.1.3000.7.3.4.0-100`
-- OpenJDK 17
+- OpenJDK 17 in the original 7.3.4 diagnosis; the same failure is reproduced
+  with OpenJDK 21 on Runtime 7.3.5
 
 `/opt/cloudera/cm/lib/*` is the parent application classpath shared by CMS
 roles. Service Monitor creates a `CDHUrlClassLoader` for the version-matched
 Runtime client using the CM Runtime bootstrap and active parcel client jars.
 Package-owned top-level links for `hive-common` and
 `hive-standalone-metastore` caused parent-first loading to split Hive and
-Hadoop classes between those two classloaders. Java 17 first rejected the split
-`HiveConf` nest with
+Hadoop classes between those two classloaders. Java 17 and Java 21 reject the
+split `HiveConf` nest with
 `IllegalAccessError`; after only `hive-common` was excluded,
 `HiveMetaStoreClient` still loaded from the parent and failed with:
 
