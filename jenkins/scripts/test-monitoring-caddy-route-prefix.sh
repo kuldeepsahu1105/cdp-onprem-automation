@@ -109,6 +109,11 @@ assert "Detect optional host cAdvisor runtime paths" in cadvisor_enroll
 assert "_cadvisor_detected_runtime_args" in cadvisor_enroll
 assert "'/var/lib/docker', false" in cadvisor_enroll
 assert "'/var/lib/containerd', false" in cadvisor_enroll
+assert "Verify host cAdvisor publishes baseline cgroup metrics" in cadvisor_enroll
+assert "cadvisor_version_info" in cadvisor_enroll
+assert "container_cpu_usage_seconds_total" in cadvisor_enroll
+assert 'id="/"' in cadvisor_enroll
+assert "container_last_seen[{][^}\\\\n]*name=" not in cadvisor_enroll
 for group_name in ("ecs-masters", "ecs-workers"):
     assert f"  - {group_name}" in group_vars
 

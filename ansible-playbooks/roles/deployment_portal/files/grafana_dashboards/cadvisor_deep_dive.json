@@ -6,7 +6,7 @@
   "tags": ["cloudera", "cadvisor", "containers", "diagnostics"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
   "editable": true,
   "time": { "from": "now-6h", "to": "now" },
@@ -26,11 +26,11 @@
       },
       {
         "name": "container",
-        "label": "Container",
+        "label": "Container cgroup",
         "type": "query",
         "datasource": { "type": "prometheus", "uid": "prometheus" },
-        "query": "label_values(container_last_seen{job=~\"cadvisor|cadvisor_host\",instance=~\"$instance\",name!=\"\"}, name)",
-        "definition": "label_values(container_last_seen{job=~\"cadvisor|cadvisor_host\",instance=~\"$instance\",name!=\"\"}, name)",
+        "query": "label_values(container_last_seen{job=~\"cadvisor|cadvisor_host\",instance=~\"$instance\"}, id)",
+        "definition": "label_values(container_last_seen{job=~\"cadvisor|cadvisor_host\",instance=~\"$instance\"}, id)",
         "includeAll": true,
         "allValue": ".*",
         "multi": true,
@@ -62,7 +62,7 @@
       "type": "stat",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
-      "targets": [{ "expr": "count(container_last_seen{job=~\"cadvisor|cadvisor_host\",instance=~\"$instance\",name=~\"$container\",name!=\"\"})", "refId": "A" }]
+      "targets": [{ "expr": "count(container_last_seen{job=~\"cadvisor|cadvisor_host\",instance=~\"$instance\",id=~\"$container\"})", "refId": "A" }]
     },
     {
       "id": 4,
@@ -97,7 +97,7 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 9, "w": 12, "x": 0, "y": 12 },
       "fieldConfig": { "defaults": { "unit": "s" } },
-      "targets": [{ "expr": "sum by (instance, name) (rate(container_cpu_cfs_throttled_seconds_total{job=~\"cadvisor|cadvisor_host\",instance=~\"$instance\",name=~\"$container\",name!=\"\"}[5m]))", "legendFormat": "{{instance}} / {{name}}", "refId": "A" }]
+      "targets": [{ "expr": "sum by (instance, name, id) (rate(container_cpu_cfs_throttled_seconds_total{job=~\"cadvisor|cadvisor_host\",instance=~\"$instance\",id=~\"$container\"}[5m]))", "legendFormat": "{{instance}} / {{name}} {{id}}", "refId": "A" }]
     },
     {
       "id": 8,
@@ -105,7 +105,7 @@
       "type": "timeseries",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 9, "w": 12, "x": 12, "y": 12 },
-      "targets": [{ "expr": "sum by (instance, name, failure_type) (rate(container_memory_failures_total{job=~\"cadvisor|cadvisor_host\",instance=~\"$instance\",name=~\"$container\",name!=\"\"}[5m]))", "legendFormat": "{{instance}} / {{name}} / {{failure_type}}", "refId": "A" }]
+      "targets": [{ "expr": "sum by (instance, name, id, failure_type) (rate(container_memory_failures_total{job=~\"cadvisor|cadvisor_host\",instance=~\"$instance\",id=~\"$container\"}[5m]))", "legendFormat": "{{instance}} / {{name}} {{id}} / {{failure_type}}", "refId": "A" }]
     },
     {
       "id": 9,
@@ -113,7 +113,7 @@
       "type": "timeseries",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 21 },
-      "targets": [{ "expr": "max by (instance, name) (container_threads{job=~\"cadvisor|cadvisor_host\",instance=~\"$instance\",name=~\"$container\",name!=\"\"})", "legendFormat": "{{instance}} / {{name}}", "refId": "A" }]
+      "targets": [{ "expr": "max by (instance, name, id) (container_threads{job=~\"cadvisor|cadvisor_host\",instance=~\"$instance\",id=~\"$container\"})", "legendFormat": "{{instance}} / {{name}} {{id}}", "refId": "A" }]
     },
     {
       "id": 10,
@@ -121,7 +121,7 @@
       "type": "timeseries",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 21 },
-      "targets": [{ "expr": "max by (instance, name) (container_file_descriptors{job=~\"cadvisor|cadvisor_host\",instance=~\"$instance\",name=~\"$container\",name!=\"\"})", "legendFormat": "{{instance}} / {{name}}", "refId": "A" }]
+      "targets": [{ "expr": "max by (instance, name, id) (container_file_descriptors{job=~\"cadvisor|cadvisor_host\",instance=~\"$instance\",id=~\"$container\"})", "legendFormat": "{{instance}} / {{name}} {{id}}", "refId": "A" }]
     }
   ]
 }

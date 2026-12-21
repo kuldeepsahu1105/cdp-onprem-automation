@@ -6,7 +6,7 @@
   "tags": ["cloudera", "cadvisor", "docker"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "30s",
   "editable": true,
   "time": { "from": "now-6h", "to": "now" },
@@ -18,7 +18,7 @@
       "type": "stat",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 4, "w": 8, "x": 0, "y": 0 },
-      "targets": [{ "expr": "count(count by (instance, name) (container_last_seen{job=~\"cadvisor|cadvisor_host\",name!=\"\"}))", "refId": "A" }]
+      "targets": [{ "expr": "count(count by (instance, name, id) (container_last_seen{job=~\"cadvisor|cadvisor_host\"}))", "refId": "A" }]
     },
     {
       "id": 2,
@@ -36,8 +36,8 @@
       "gridPos": { "h": 9, "w": 12, "x": 0, "y": 4 },
       "fieldConfig": { "defaults": { "unit": "percentunit" } },
       "targets": [{
-        "expr": "sum by (instance, name) (rate(container_cpu_usage_seconds_total{job=~\"cadvisor|cadvisor_host\",name!=\"\"}[5m]))",
-        "legendFormat": "{{instance}} · {{name}}",
+        "expr": "sum by (instance, name, id) (rate(container_cpu_usage_seconds_total{job=~\"cadvisor|cadvisor_host\"}[5m]))",
+        "legendFormat": "{{instance}} · {{name}} {{id}}",
         "refId": "A"
       }]
     },
@@ -49,8 +49,8 @@
       "gridPos": { "h": 9, "w": 12, "x": 12, "y": 4 },
       "fieldConfig": { "defaults": { "unit": "bytes" } },
       "targets": [{
-        "expr": "max by (instance, name) (container_memory_usage_bytes{job=~\"cadvisor|cadvisor_host\",name!=\"\"})",
-        "legendFormat": "{{instance}} · {{name}}",
+        "expr": "max by (instance, name, id) (container_memory_usage_bytes{job=~\"cadvisor|cadvisor_host\"})",
+        "legendFormat": "{{instance}} · {{name}} {{id}}",
         "refId": "A"
       }]
     },
@@ -62,8 +62,8 @@
       "gridPos": { "h": 8, "w": 24, "x": 0, "y": 13 },
       "fieldConfig": { "defaults": { "unit": "s" } },
       "targets": [{
-        "expr": "time() - container_last_seen{job=~\"cadvisor|cadvisor_host\",name!=\"\"}",
-        "legendFormat": "{{instance}} · {{name}}",
+        "expr": "time() - container_last_seen{job=~\"cadvisor|cadvisor_host\"}",
+        "legendFormat": "{{instance}} · {{name}} {{id}}",
         "refId": "A"
       }]
     }

@@ -285,7 +285,7 @@
         - not (_cadvisor_container_recreate | bool)
         - not (_cadvisor_container_running | default(false) | bool)
 
-    - name: Verify host cAdvisor publishes container metrics
+    - name: Verify host cAdvisor publishes baseline cgroup metrics
       ansible.builtin.uri:
         url: "http://127.0.0.1:{{ monitoring_cadvisor_cluster_port }}/metrics"
         method: GET
@@ -302,7 +302,13 @@
           (
             _cadvisor_metrics_check.content
             | default('')
-            | regex_search('container_last_seen[{][^}\\n]*name="[^"]+"')
+            | regex_search('(?m)^cadvisor_version_info[{]')
+          ) is not none
+        - >-
+          (
+            _cadvisor_metrics_check.content
+            | default('')
+            | regex_search('(?m)^container_cpu_usage_seconds_total[{][^}\\n]*id="/"[},]')
           ) is not none
 
     - name: Mark host cAdvisor scrape target active after container is running
