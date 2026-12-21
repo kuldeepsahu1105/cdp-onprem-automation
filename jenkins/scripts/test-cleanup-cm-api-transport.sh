@@ -36,6 +36,8 @@ assert "url: \"{{ cm_api_url }}/clusters/" not in ecs_cleanup
 assert "cleanup_ecs_abort_active_commands: true" in targeted_cleanup
 assert "cleanup_ecs_stop_before_delete: false" in targeted_cleanup
 assert "/commands/{{ item.id }}/abort" in ecs_cleanup
+assert "cleanup_ecs_active_commands_response.json.get('items', [])" in ecs_cleanup
+assert "cleanup_ecs_active_commands_response.json.items" not in ecs_cleanup
 assert "cleanup_ecs_stop_before_delete | default(true) | bool" in ecs_cleanup
 assert ecs_cleanup.index("Abort active ECS cluster commands before direct deletion") < ecs_cleanup.index(
     "Delete ECS cluster via API"
