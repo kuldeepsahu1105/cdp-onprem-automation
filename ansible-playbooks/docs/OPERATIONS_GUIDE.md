@@ -2343,24 +2343,27 @@ operator needs to interrupt a stuck command immediately.
 3. Run the commands on IPAServer using the manager's private FQDN or private IP.
    Do not use the manager public EIP from inside the VPC.
 
-Set the endpoint, cluster name, and a protected temporary credential file:
+Set the endpoint and cluster name, then enter the real CM administrator password
+interactively. The password is JSON-encoded so characters such as `#`, `:`,
+quotes, or backslashes cannot corrupt the temporary Ansible variables file:
 
 ```bash
 export CM='https://cldr-mngr.cldr.internal.arpa:7183/api/v58'
 export CLUSTER='e2etestkona-ecs-cluster'
 
-cat >/tmp/cm-auth.yml <<'EOF'
-cm_user: admin
-cm_pass: REPLACE_WITH_CM_ADMIN_PASSWORD
-EOF
-chmod 600 /tmp/cm-auth.yml
+read -rsp 'CM admin password: ' CM_PASS; echo
+CM_PASS="$CM_PASS" python3 -c \
+  'import json, os; print(json.dumps({"cm_user": "admin", "cm_pass": os.environ["CM_PASS"]}))' \
+  >/tmp/cm-auth.json
+chmod 600 /tmp/cm-auth.json
+unset CM_PASS
 ```
 
 List active cluster commands:
 
 ```bash
 ansible localhost -i localhost, -c local \
-  -m ansible.builtin.uri -e @/tmp/cm-auth.yml \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.json \
   -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }}/commands method=GET user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true'
 ```
 
@@ -2370,7 +2373,7 @@ For each result whose `active` value is `true`, set its command ID and abort it:
 export CMD_ID=12345
 
 ansible localhost -i localhost, -c local \
-  -m ansible.builtin.uri -e @/tmp/cm-auth.yml \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.json \
   -a 'url={{ lookup("env","CM") }}/commands/{{ lookup("env","CMD_ID") }}/abort method=POST user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=200,400,404'
 ```
 
@@ -2378,7 +2381,7 @@ List the cluster's CM services:
 
 ```bash
 ansible localhost -i localhost, -c local \
-  -m ansible.builtin.uri -e @/tmp/cm-auth.yml \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.json \
   -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }}/services method=GET user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true'
 ```
 
@@ -2389,7 +2392,7 @@ ID before deletion:
 export SERVICE=ecs
 
 ansible localhost -i localhost, -c local \
-  -m ansible.builtin.uri -e @/tmp/cm-auth.yml \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.json \
   -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }}/services/{{ lookup("env","SERVICE") }}/commands/stop method=POST user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=200'
 ```
 
@@ -2400,7 +2403,7 @@ Set `CMD_ID` to the returned command ID and repeat this query until `active` is
 export CMD_ID=12345
 
 ansible localhost -i localhost, -c local \
-  -m ansible.builtin.uri -e @/tmp/cm-auth.yml \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.json \
   -a 'url={{ lookup("env","CM") }}/commands/{{ lookup("env","CMD_ID") }} method=GET user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=200,404'
 ```
 
@@ -2414,7 +2417,7 @@ names returned by the list request:
 export SERVICE=ecs
 
 ansible localhost -i localhost, -c local \
-  -m ansible.builtin.uri -e @/tmp/cm-auth.yml \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.json \
   -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }}/services/{{ lookup("env","SERVICE") }} method=DELETE user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=200,404'
 ```
 
@@ -2423,10 +2426,10 @@ cluster registration:
 
 ```bash
 ansible localhost -i localhost, -c local \
-  -m ansible.builtin.uri -e @/tmp/cm-auth.yml \
+  -m ansible.builtin.uri -e @/tmp/cm-auth.json \
   -a 'url={{ lookup("env","CM") }}/clusters/{{ lookup("env","CLUSTER") }} method=DELETE user={{ cm_user }} password={{ cm_pass }} force_basic_auth=true validate_certs=false return_content=true status_code=200,404'
 
-rm -f /tmp/cm-auth.yml
+rm -f /tmp/cm-auth.json
 unset CM CLUSTER CMD_ID SERVICE
 ```
 
