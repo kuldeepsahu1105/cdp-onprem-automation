@@ -1265,6 +1265,12 @@ or absent. That probe is observational and does not block PostgreSQL startup.
 CM is restarted and awaited only when it was active before the PostgreSQL
 restart, preserving existing-cluster connection refresh behavior.
 
+CFM 2.1.7.3004 publishes compatible RHEL 9 CSD/parcel-repository artifacts for
+RHEL 10 CM hosts. With `csd_redhat_repo: auto`, the CFM CSD JAR and remote
+parcel-directory templates map RHEL 10 to `redhat9`; RHEL 8 and RHEL 9 retain
+their existing `redhat8` and `redhat9` paths. An explicit `csd_redhat_repo`
+continues to override automatic selection.
+
 CM can occasionally fail First Run at `WaitForKnoxGatewayReadyToServe` even
 though the Knox process subsequently reaches `STARTED/GOOD`. Playbook **31**
 reports that failed child command and leaves the completion marker absent; the

@@ -1,7 +1,7 @@
 {# Remote parcel repository directory URLs for CSDs (REMOTE_PARCEL_REPO_URLS), not JAR file URLs.
    JAR get_url paths: templates/scm_csds_urls.j2 (24_start_cm.yml via scm_csds_effective). #}
 {% if csd_redhat_repo | default('auto') == 'auto' %}
-{% set rh_yum = 'redhat' ~ (ansible_distribution_major_version | default('8') | string) %}
+{% set rh_yum = 'redhat' ~ (('9' if (ansible_distribution_major_version | default('8') | int) >= 10 else ansible_distribution_major_version | default('8')) | string) %}
 {% else %}
 {% set rh_yum = csd_redhat_repo %}
 {% endif %}
