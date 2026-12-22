@@ -48,7 +48,7 @@
   ansible.builtin.command: systemctl is-active cloudera-scm-server
   register: cm_active_before_pg_restart
   changed_when: false
-  failed_when: cm_active_before_pg_restart.rc | int not in [0, 3]
+  failed_when: false
   become: true
   delegate_to: "{{ cm_manager_inventory_host }}"
   when:

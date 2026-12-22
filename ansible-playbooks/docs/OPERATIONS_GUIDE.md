@@ -1259,6 +1259,12 @@ installing FreeIPA client packages, the identity role runs a targeted
 dependency come from one repository-consistent build. This is not a full-system
 distribution sync and is skipped for RHEL 8/9 and Active Directory deployments.
 
+During a fresh CM installation, the PostgreSQL configuration restart occurs
+before `cloudera-scm-server` is started and the unit probe may return inactive
+or absent. That probe is observational and does not block PostgreSQL startup.
+CM is restarted and awaited only when it was active before the PostgreSQL
+restart, preserving existing-cluster connection refresh behavior.
+
 CM can occasionally fail First Run at `WaitForKnoxGatewayReadyToServe` even
 though the Knox process subsequently reaches `STARTED/GOOD`. Playbook **31**
 reports that failed child command and leaves the completion marker absent; the
