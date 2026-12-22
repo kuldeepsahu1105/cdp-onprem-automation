@@ -113,7 +113,30 @@ test_symlinks() {
   test ! -e "$root/lib/hive-standalone-metastore.jar"
 }
 
+test_missing_unzip_fails_closed() {
+  local root="$TMP_ROOT/missing-unzip"
+  local output
+  prepare_layout "$root"
+  make_jar "$root/lib/hive-common.jar" \
+    org/apache/hadoop/hive/conf/HiveConf.class
+
+  if output="$(
+    CM_LIB_DIR="$root/lib" \
+    CM_CDH7_DIR="$root/lib/cdh7" \
+    CM_RUNTIME_PARCEL_JARS_DIR="$root/no-active-parcel" \
+    RPM_BIN="$FAKE_RPM" \
+    UNZIP_BIN="$root/missing-unzip" \
+    bash "$RECONCILE" 2>&1
+  )"; then
+    echo "Expected reconciliation to fail when unzip is unavailable" >&2
+    exit 1
+  fi
+  grep -q 'Required jar inspection tool is unavailable' <<<"$output"
+  test -f "$root/lib/hive-common.jar"
+}
+
 test_regular_files
 test_symlinks
+test_missing_unzip_fails_closed
 
 echo "OK: CM Hive parent reconciliation is safe and idempotent"

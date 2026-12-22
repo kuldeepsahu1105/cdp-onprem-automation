@@ -110,6 +110,7 @@ retain their existing package names. These mappings are exercised by
 | `base_cluster_force_first_run` | `false` | Force `POST .../commands/firstRun` despite the completion marker; existing HDFS namespace metadata still blocks destructive reformatting |
 | `base_cluster_service_health_retries` / `base_cluster_service_health_delay` | `90` / `10` | Bounded final poll for every enabled service with a non-gateway role before initialization is recorded |
 | `base_cluster_accepted_health_summaries` | `[GOOD]` | Health summaries accepted by the final base-cluster service gate |
+| `base_cluster_hive_canary_initial_wait_retries` / `base_cluster_hive_canary_repair_wait_retries` / `base_cluster_hive_canary_wait_delay` | `6` / `18` / `10` | Bounded Hive canary phases: initial observation and post-classloader-repair verification. A failed canary is diagnosed first; CMS restarts only when the signature-specific repair changes files. |
 | `cm_admin_bootstrap_pass` | `admin` | Factory CM password; when `cm_admin_pass` differs, `ensure_cm_admin_password.yml` runs in **24_start_cm** / **27_setup_cm_autotls** only |
 | `base_cluster_yarn_*` | `4096` / `4` | YARN RM/NM memory and vcore limits in cluster spec template |
 | `ecs_cluster_name` | `<deployment_name_prefix>-ecs-cluster` (`ecs-cluster` with an empty prefix; adopts legacy `ECS-Cluster`) |

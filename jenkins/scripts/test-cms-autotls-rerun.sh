@@ -100,24 +100,39 @@ trust_end = base_tasks.index(
 )
 trust = base_tasks[trust_start:trust_end]
 assert "cm_cms_force_autotls_identity_update" in trust
-assert "base_cluster_first_run_required" in trust
-assert "base_cluster_partial_first_run_recovery_required" in trust
 assert "base_cluster_cluster_autotls_applied_this_run" in trust
+assert "base_cluster_first_run_required" not in trust
+assert "base_cluster_partial_first_run_recovery_required" not in trust
+
+restart_start = base_tasks.index(
+    "- name: Determine whether Cloudera Management Service restart is required"
+)
+restart_end = base_tasks.index(
+    "- name: Restart Cloudera Management Service after management configuration changes",
+    restart_start,
+)
+restart_gate = base_tasks[restart_start:restart_end]
+assert "base_cluster_first_run_required" not in restart_gate
+assert "base_cluster_partial_first_run_recovery_required" not in restart_gate
+assert "cms_service_truststore_put" in restart_gate
+assert "cm_servicemonitor_hive_parent_jar_repair" in restart_gate
 
 assert "service.get('healthChecks', [])" in health_tasks
 assert "check.get('explanation', '')" in health_tasks
 assert "failed_checks[:3]" in health_tasks
 
 assert "HIVEMETASTORE_CANARY_HEALTH" in canary_tasks
-assert "restart CMS to reload Service Monitor Hive client configuration" in canary_tasks
-assert "base_cluster_hive_canary_healthy_after_cms_restart" in canary_tasks
+assert "base_cluster_hive_canary_healthy_before_repair" in canary_tasks
+assert "base_cluster_hive_canary_initial_wait_retries" in canary_tasks
+assert "base_cluster_hive_canary_repair_wait_retries" in canary_tasks
+assert "restart CMS to reload Service Monitor Hive client configuration" not in canary_tasks
 assert base_tasks.index(
     "- name: Verify and repair Hive Metastore Service Monitor canary"
 ) < base_tasks.index(
     "- name: Require healthy enabled base cluster services"
 )
 assert canary_tasks.index(
-    "restart CMS to reload Service Monitor Hive client configuration"
+    "wait for Hive Metastore canary health"
 ) < canary_tasks.index(
     "inspect the active Service Monitor log for Hive classloader failure"
 )
@@ -164,22 +179,6 @@ assert "[200, 301, 303, 401, 403]" not in select_api_host_tasks
 assert "[200, 301, 303, 401, 403]" not in wait_api_tasks
 assert "[200, 301, 302, 303, 401, 403]" in set_api_url_tasks
 assert "[301, 302, 303]" in set_api_url_tasks
-
-restart_start = base_tasks.index(
-    "- name: Determine whether Cloudera Management Service restart is required"
-)
-restart_end = base_tasks.index(
-    "- name: Restart Cloudera Management Service after security or First Run changes",
-    restart_start,
-)
-restart = base_tasks[restart_start:restart_end]
-assert "base_cluster_first_run_required" in restart
-assert "base_cluster_partial_first_run_recovery_required" in restart
-assert "base_cluster_cluster_autotls_applied_this_run" in restart
-assert "cms_service_truststore_put is changed" in restart
-assert "cms_servicemonitor_tls_put is changed" in restart
-assert "cm_agent_java_home_config is changed" in restart
-assert "cm_servicemonitor_hive_parent_jar_repair is changed" in restart
 
 assert "/etc/default/cloudera-scm-agent" in agent_java_tasks
 assert "export JAVA_HOME=" in agent_java_tasks

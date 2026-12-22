@@ -15,6 +15,11 @@ die() {
   exit 1
 }
 
+command -v "${rpm_bin}" >/dev/null 2>&1 \
+  || die "Required RPM ownership tool is unavailable: ${rpm_bin}"
+command -v "${unzip_bin}" >/dev/null 2>&1 \
+  || die "Required jar inspection tool is unavailable: ${unzip_bin}"
+
 jar_has_class() {
   local jar_file="$1"
   local wanted="$2"

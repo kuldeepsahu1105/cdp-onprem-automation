@@ -28,6 +28,7 @@ ansible-playbook -i localhost, -c local /dev/stdin \
           - "'mlocate' not in rhel10_packages.prereq_packages"
           - "'libpq' in rhel10_packages.prereq_packages"
           - "'postgresql-libs' not in rhel10_packages.prereq_packages"
+          - "'unzip' in rhel10_packages.prereq_packages"
           - "rhel10_packages.python_packages == ['python3', 'python3-pip', 'python3-devel']"
           - "rhel10_packages.python_executable == 'python3'"
           - "rhel10_packages.pip_executable == 'pip3'"
@@ -52,6 +53,7 @@ ansible-playbook -i localhost, -c local /dev/stdin \
         that:
           - "'mlocate' in rhel9_packages.prereq_packages"
           - "'postgresql-libs' in rhel9_packages.prereq_packages"
+          - "'unzip' in rhel9_packages.prereq_packages"
           - "rhel9_packages.python_packages == ['python3.11', 'python3.11-pip', 'python3.11-devel']"
           - "rhel9_packages.python_executable == 'python3.11'"
           - "rhel9_packages.pip_executable == 'pip3.11'"

@@ -1209,12 +1209,12 @@ contain letters and numbers and be at least eight characters long. By default,
 the FreeIPA administrator password. The Ranger Admin UI username is `admin`;
 `rangeradmin` is the separate PostgreSQL database account.
 
-Ordered Ozone repair is reserved for a cluster that already has the matching
-completion marker and later reports Ozone stopped or `BAD`. In that post-
-initialization repair path, automation starts SCM alone, waits for authenticated
-SCM leadership, and then starts the remaining Ozone roles. An interrupted First
-Run never enters that repair path; CM First Run owns Ozone initialization along
-with HDFS, Ranger, Solr, HBase, YARN, Spark, Hive, and Impala.
+Ordered Ozone repair runs only when Ozone is stopped or `BAD`. This applies to
+an initialized cluster and to an interrupted First Run recovery; a partial
+First Run by itself is not a restart reason. When recovery is required,
+automation starts SCM alone, waits for authenticated SCM leadership, and then
+starts the remaining Ozone roles. A partial First Run whose Ozone service is
+already `STARTED` and not `BAD` preserves the running service.
 
 The bounded final poll uses `base_cluster_service_health_retries`,
 `base_cluster_service_health_delay`, and
@@ -1222,6 +1222,17 @@ The bounded final poll uses `base_cluster_service_health_retries`,
 service configuration or an existing runtime service that is stopped/BAD
 triggers one controlled cluster stop/start before this gate so running roles do
 not retain stale Hive, Ranger, Knox, Kafka, or Ozone configuration.
+
+Cloudera Management Service is not restarted merely because CM First Run or
+partial First Run recovery occurred. Its restart is change-driven: Auto-TLS
+identity/truststore settings, Service Monitor JVM settings, Java runtime,
+Hive parent-classloader providers, or Kerberos configuration must actually
+change. Hive canary polling itself never triggers a blind CMS restart.
+
+Hive parent-provider discovery requires `unzip` to inspect jar contents.
+Prerequisite setup installs it on supported Red Hat and Debian families, and
+the reconciliation helper fails closed if it is unavailable. It must never
+report a clean classpath when jar inspection could not run.
 
 CM can occasionally fail First Run at `WaitForKnoxGatewayReadyToServe` even
 though the Knox process subsequently reaches `STARTED/GOOD`. Playbook **31**

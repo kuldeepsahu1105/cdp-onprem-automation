@@ -1056,11 +1056,14 @@ cm_cms_smon_listen_wait_timeout_seconds: 120
 # Hive compatibility links so the version-matched cdh7 child loader owns Hive
 # and Hadoop classes together. Restart CMS only when those links change.
 base_cluster_verify_hive_metastore_canary: true
-base_cluster_restart_cms_for_hive_canary: true
 cm_servicemonitor_reconcile_hive_parent_classpath: true
 base_cluster_repair_hive_servicemonitor_classpath: "{{ cm_servicemonitor_reconcile_hive_parent_classpath }}"
-base_cluster_hive_canary_wait_retries: 18
-base_cluster_hive_canary_wait_delay: 20
+# Keep each canary phase bounded and visible. A failed canary is deterministic
+# after CMS has completed startup; diagnose before changing anything and restart
+# CMS only when the signature-specific classpath repair changes files.
+base_cluster_hive_canary_initial_wait_retries: 6
+base_cluster_hive_canary_repair_wait_retries: 18
+base_cluster_hive_canary_wait_delay: 10
 base_cluster_hive_canary_repair_marker_path: /var/lib/cloudera-scm-agent/.ansible-hive-canary-classpath-repair
 base_cluster_hive_canary_parent_jar_disabled_suffix: .disabled-ansible-hive-canary-parent
 
@@ -2469,6 +2472,7 @@ os_vars:
       - traceroute
       - nmap-ncat
       - tar
+      - unzip
       - gcc
       - openssl
       - python3
@@ -2571,6 +2575,7 @@ os_vars:
       - traceroute
       - netcat-openbsd
       - tar
+      - unzip
       - gcc
       - openssl
       - libpq5

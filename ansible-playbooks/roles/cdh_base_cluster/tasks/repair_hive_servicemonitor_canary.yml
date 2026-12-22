@@ -4,6 +4,14 @@
 # HiveConf. Repair only that exact signature; other canary failures remain hard
 # failures with their native CM health explanation.
 
+- name: Hive canary — show initial health wait bound
+  ansible.builtin.debug:
+    msg: >-
+      Waiting at most {{
+      (base_cluster_hive_canary_initial_wait_retries | default(6) | int)
+      * (base_cluster_hive_canary_wait_delay | default(10) | int) }}s for
+      HIVEMETASTORE_CANARY_HEALTH=GOOD before collecting diagnostics.
+
 - name: Hive canary — wait for Hive Metastore canary health
   ansible.builtin.uri:
     url: >-
@@ -19,8 +27,8 @@
   register: base_cluster_hive_canary_poll
   changed_when: false
   failed_when: false
-  retries: "{{ base_cluster_hive_canary_wait_retries | default(18) }}"
-  delay: "{{ base_cluster_hive_canary_wait_delay | default(20) }}"
+  retries: "{{ base_cluster_hive_canary_initial_wait_retries | default(6) }}"
+  delay: "{{ base_cluster_hive_canary_wait_delay | default(10) }}"
   until:
     - base_cluster_hive_canary_poll.status | default(0) | int == 200
     - >-
@@ -109,101 +117,10 @@
         ) == 0
       }}
 
-- name: Hive canary — restart CMS to reload Service Monitor Hive client configuration
-  ansible.builtin.include_tasks: "{{ playbook_dir }}/common_tasks/restart_cm_management_service_api.yml"
-  vars:
-    cm_krb_api_url: "{{ cm_cluster_module_api_url }}"
-    cm_api_uri_delegate_to: "{{ cm_cluster_module_delegate_to }}"
-  when:
-    - base_cluster_restart_cms_for_hive_canary | default(true) | bool
-    - not (base_cluster_hive_canary_healthy | bool)
-
-- name: Hive canary — wait for health after Service Monitor configuration reload
-  ansible.builtin.uri:
-    url: >-
-      {{ cm_cluster_module_api_url }}/clusters/{{ cdh_basecluster_name
-      }}/services/hive/roles?view=full
-    method: GET
-    user: "{{ cm_admin_user }}"
-    password: "{{ cm_admin_pass }}"
-    force_basic_auth: yes
-    validate_certs: no
-    status_code: [200]
-    follow_redirects: none
-  register: base_cluster_hive_canary_cms_restart_poll
-  changed_when: false
-  failed_when: false
-  retries: "{{ base_cluster_hive_canary_wait_retries | default(18) }}"
-  delay: "{{ base_cluster_hive_canary_wait_delay | default(20) }}"
-  until:
-    - base_cluster_hive_canary_cms_restart_poll.status | default(0) | int == 200
-    - _base_cluster_hive_canary_cms_restart_poll_roles_good | bool
-  vars:
-    _base_cluster_hive_canary_cms_restart_poll_roles_good: >-
-      {%- set failed = [] -%}
-      {%- for role in
-        base_cluster_hive_canary_cms_restart_poll.json['items'] | default([])
-        | selectattr('type', 'equalto', 'HIVEMETASTORE')
-        | list
-      -%}
-        {%- set canary =
-          role.get('healthChecks', [])
-          | selectattr('name', 'equalto', 'HIVEMETASTORE_CANARY_HEALTH')
-          | first
-          | default({})
-        -%}
-        {%- if canary.get('summary', '') != 'GOOD' -%}
-          {%- set _ = failed.append(role.get('name', 'unknown')) -%}
-        {%- endif -%}
-      {%- endfor -%}
-      {{
-        (
-          base_cluster_hive_canary_cms_restart_poll.json['items'] | default([])
-          | selectattr('type', 'equalto', 'HIVEMETASTORE')
-          | list
-          | length
-        ) > 0
-        and failed | length == 0
-      }}
-  delegate_to: "{{ cm_cluster_module_delegate_to }}"
-  when:
-    - base_cluster_restart_cms_for_hive_canary | default(true) | bool
-    - not (base_cluster_hive_canary_healthy | bool)
-
-- name: Hive canary — resolve health after Service Monitor configuration reload
+- name: Hive canary — resolve health before signature-specific repair
   ansible.builtin.set_fact:
-    base_cluster_hive_canary_healthy_after_cms_restart: >-
-      {{
-        base_cluster_hive_canary_healthy | bool
-        or (
-          base_cluster_hive_canary_cms_restart_poll is defined
-          and not (base_cluster_hive_canary_cms_restart_poll.skipped | default(false))
-          and (
-            base_cluster_hive_canary_cms_restart_poll.json['items'] | default([])
-            | selectattr('type', 'equalto', 'HIVEMETASTORE')
-            | map(attribute='healthChecks')
-            | flatten
-            | selectattr('name', 'equalto', 'HIVEMETASTORE_CANARY_HEALTH')
-            | list
-            | length
-          ) == (
-            base_cluster_hive_canary_cms_restart_poll.json['items'] | default([])
-            | selectattr('type', 'equalto', 'HIVEMETASTORE')
-            | list
-            | length
-          )
-          and (
-            base_cluster_hive_canary_cms_restart_poll.json['items'] | default([])
-            | selectattr('type', 'equalto', 'HIVEMETASTORE')
-            | map(attribute='healthChecks')
-            | flatten
-            | selectattr('name', 'equalto', 'HIVEMETASTORE_CANARY_HEALTH')
-            | rejectattr('summary', 'equalto', 'GOOD')
-            | list
-            | length
-          ) == 0
-        )
-      }}
+    base_cluster_hive_canary_healthy_before_repair: >-
+      {{ base_cluster_hive_canary_healthy | bool }}
 
 - name: Hive canary — inspect the active Service Monitor log for Hive classloader failure
   ansible.builtin.shell: |
@@ -231,7 +148,7 @@
   failed_when: false
   become: true
   delegate_to: "{{ cm_manager_inventory_host }}"
-  when: not (base_cluster_hive_canary_healthy_after_cms_restart | bool)
+  when: not (base_cluster_hive_canary_healthy_before_repair | bool)
 
 - name: Hive canary — classify Service Monitor Hive parent-classloader failure
   ansible.builtin.set_fact:
@@ -261,7 +178,7 @@
           )
         )
       }}
-  when: not (base_cluster_hive_canary_healthy_after_cms_restart | bool)
+  when: not (base_cluster_hive_canary_healthy_before_repair | bool)
 
 - name: Hive canary — inspect installed versions and Hive class providers
   ansible.builtin.shell: |
@@ -315,7 +232,7 @@
   become: true
   delegate_to: "{{ cm_manager_inventory_host }}"
   when:
-    - not (base_cluster_hive_canary_healthy_after_cms_restart | bool)
+    - not (base_cluster_hive_canary_healthy_before_repair | bool)
     - base_cluster_hive_canary_classloader_failure | default(false) | bool
 
 - name: Hive canary — resolve installed CM and Runtime versions
@@ -337,7 +254,7 @@
         | default('not_found')
       }}
   when:
-    - not (base_cluster_hive_canary_healthy_after_cms_restart | bool)
+    - not (base_cluster_hive_canary_healthy_before_repair | bool)
     - base_cluster_hive_canary_classloader_failure | default(false) | bool
 
 - name: Hive canary — exclude conflicting top-level Hive jars from the parent classloader
@@ -345,7 +262,7 @@
   delegate_to: "{{ cm_manager_inventory_host }}"
   when:
     - base_cluster_repair_hive_servicemonitor_classpath | default(true) | bool
-    - not (base_cluster_hive_canary_healthy_after_cms_restart | bool)
+    - not (base_cluster_hive_canary_healthy_before_repair | bool)
     - base_cluster_hive_canary_classloader_failure | default(false) | bool
     - base_cluster_hive_canary_cm_daemons_nevra | default('') | length > 0
 
@@ -397,8 +314,8 @@
   register: base_cluster_hive_canary_repair_poll
   changed_when: false
   failed_when: false
-  retries: "{{ base_cluster_hive_canary_wait_retries | default(18) }}"
-  delay: "{{ base_cluster_hive_canary_wait_delay | default(20) }}"
+  retries: "{{ base_cluster_hive_canary_repair_wait_retries | default(18) }}"
+  delay: "{{ base_cluster_hive_canary_wait_delay | default(10) }}"
   until:
     - base_cluster_hive_canary_repair_poll.status | default(0) | int == 200
     - _base_cluster_hive_canary_repair_poll_roles_good | bool
@@ -439,7 +356,7 @@
     that:
       - >-
         (
-          base_cluster_hive_canary_healthy_after_cms_restart | bool
+          base_cluster_hive_canary_healthy_before_repair | bool
         )
         or (
           base_cluster_hive_canary_repair_poll is defined
@@ -472,8 +389,8 @@
     fail_msg: >-
       Hive Metastore roles are STARTED, but HIVEMETASTORE_CANARY_HEALTH did not
       become GOOD. Health={{ base_cluster_hive_canary_details }}.
-      Service Monitor configuration reload recovered={{
-      base_cluster_hive_canary_healthy_after_cms_restart | default(false) }}.
+      Canary healthy before repair={{
+      base_cluster_hive_canary_healthy_before_repair | default(false) }}.
       Service Monitor HiveConf classloader failure={{
       base_cluster_hive_canary_classloader_failure | default(false) }}.
       Installed-version and class-provider diagnostics={{

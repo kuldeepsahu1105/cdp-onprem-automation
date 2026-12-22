@@ -2555,13 +2555,11 @@
         and base_cluster_install_services.ozone | default(true) | bool
         and (
           base_cluster_partial_first_run_recovery_required | bool
-          or (
-            existing_cluster.json.clusterState | default('') == 'STARTED'
-            and (
-              base_cluster_existing_ozone_service.serviceState | default('') != 'STARTED'
-              or base_cluster_existing_ozone_service.healthSummary | default('') == 'BAD'
-            )
-          )
+          or existing_cluster.json.clusterState | default('') == 'STARTED'
+        )
+        and (
+          base_cluster_existing_ozone_service.serviceState | default('') != 'STARTED'
+          or base_cluster_existing_ozone_service.healthSummary | default('') == 'BAD'
         )
       }}
 
@@ -3501,9 +3499,7 @@
     cm_api_uri_delegate_to: "{{ cm_cluster_module_delegate_to }}"
     cm_cms_force_autotls_identity_update: >-
       {{
-        base_cluster_first_run_required | default(false) | bool
-        or base_cluster_partial_first_run_recovery_required | default(false) | bool
-        or base_cluster_cluster_autotls_applied_this_run | default(false) | bool
+        base_cluster_cluster_autotls_applied_this_run | default(false) | bool
       }}
   when:
     - base_cluster_enable_autotls | default(true) | bool
@@ -3520,10 +3516,7 @@
       {{
         base_cluster_restart_cms_after_start | default(true) | bool
         and (
-          base_cluster_first_run_required | default(false) | bool
-          or base_cluster_partial_first_run_recovery_required | default(false) | bool
-          or base_cluster_cluster_autotls_applied_this_run | default(false) | bool
-          or (
+          (
             cms_service_truststore_put is defined
             and cms_service_truststore_put is changed
           )
@@ -3554,7 +3547,7 @@
         )
       }}
 
-- name: Restart Cloudera Management Service after security or First Run changes
+- name: Restart Cloudera Management Service after management configuration changes
   ansible.builtin.include_tasks: "{{ playbook_dir }}/common_tasks/restart_cm_management_service_api.yml"
   vars:
     cm_krb_api_url: "{{ cm_cluster_module_api_url }}"
