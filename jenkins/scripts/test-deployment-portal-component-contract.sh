@@ -91,8 +91,14 @@ live_stats = (
 live_stats_payload = (
     portal_templates / "deployment_portal_live_stats_payload.j2"
 ).read_text()
+live_stats_json = (
+    portal_templates / "deployment_portal_live_stats.json.j2"
+).read_text()
 legacy_live_stats_payload = (
     root / "ansible-playbooks/templates/deployment_portal_live_stats_payload.j2"
+).read_text()
+legacy_live_stats_json = (
+    root / "ansible-playbooks/templates/deployment_portal_live_stats.json.j2"
 ).read_text()
 pvc_setup = (root / "ansible-playbooks/pvc_setup.sh").read_text()
 postgres_dashboard_path = (
@@ -208,6 +214,8 @@ assert "Report optional CM database service discovery failure" in deployed_servi
 assert "PGPASSWORD:" not in deployed_services
 assert "Mark ECS deployed when Cloudera Manager API confirms the service" in facts
 assert live_stats_payload == legacy_live_stats_payload
+assert live_stats_json == legacy_live_stats_json
+assert "to_nice_json(sort_keys=false)" in live_stats_json
 assert "cm_api_available: true" in live_stats_payload
 assert "json['items']" in live_stats_payload
 assert ".json.items" not in live_stats_payload
