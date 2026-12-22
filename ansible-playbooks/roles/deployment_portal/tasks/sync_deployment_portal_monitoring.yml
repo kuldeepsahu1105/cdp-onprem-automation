@@ -335,9 +335,9 @@
             else none
           }}
 
-    - name: Resolve portal snapshot base after monitoring sync
+    - name: Select portal snapshot source after monitoring sync
       ansible.builtin.set_fact:
-        _monitoring_post_sync_live_stats_base: >-
+        _monitoring_post_sync_live_stats_raw: >-
           {{
             deployment_portal_live_stats
             | default(
@@ -347,6 +347,28 @@
                 ).get('live_stats', {}),
                 true
               )
+          }}
+      when: _monitoring_post_sync_prometheus_targets_up is not none
+
+    - name: Normalize portal snapshot base after monitoring sync
+      ansible.builtin.set_fact:
+        _monitoring_post_sync_live_stats_base: >-
+          {{
+            _monitoring_post_sync_live_stats_raw
+            if _monitoring_post_sync_live_stats_raw is mapping
+            else (
+              (
+                _monitoring_post_sync_live_stats_raw | from_yaml
+              )
+              if (
+                _monitoring_post_sync_live_stats_raw is string
+                and _monitoring_post_sync_live_stats_raw | trim | length > 0
+                and (
+                  _monitoring_post_sync_live_stats_raw | from_yaml
+                ) is mapping
+              )
+              else {}
+            )
           }}
       when: _monitoring_post_sync_prometheus_targets_up is not none
 
