@@ -2044,8 +2044,8 @@
   })();
   (function () {
     var POLL_MS = 60000;
-    var initial = {{ ls | tojson }};
-    var promPath = {{ ls_poll_prom | tojson }};
+    var initial = {{ ls | to_json(sort_keys=false) }};
+    var promPath = {{ ls_poll_prom | to_json }};
 
     function sumClusters(clusters, field) {
       var n = 0;

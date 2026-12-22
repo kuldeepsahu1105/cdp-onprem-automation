@@ -125,6 +125,8 @@ assert "ctx.base_cluster.links | default([])" in index
 assert "else ctx.ecs.radar_url_direct" not in index
 assert "Kubernetes UI (Radar)" in index
 assert index == legacy_index
+assert "ls | to_json(sort_keys=false)" in index
+assert "ls | tojson" not in index
 assert "deployment_portal_data_service_links" in sanitized_links
 assert "deployment_portal_dynamic_links" in facts
 assert "Discover Cloudera Manager ECS links before deployment-aware URL gating" in facts
