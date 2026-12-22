@@ -1252,6 +1252,13 @@ bridge networking. RHEL 8/9 retain their existing installation path. A daemon
 startup failure includes bounded `systemctl status` and `journalctl` output in
 the Ansible error instead of hiding the underlying cause.
 
+Some RHEL 10 cloud images contain an installed `krb5-libs` errata build newer
+than the version available from the release-pinned RHUI repositories. Before
+installing FreeIPA client packages, the identity role runs a targeted
+`dnf distro-sync krb5-libs` on RHEL 10 so `krb5-workstation` and its library
+dependency come from one repository-consistent build. This is not a full-system
+distribution sync and is skipped for RHEL 8/9 and Active Directory deployments.
+
 CM can occasionally fail First Run at `WaitForKnoxGatewayReadyToServe` even
 though the Knox process subsequently reaches `STARTED/GOOD`. Playbook **31**
 reports that failed child command and leaves the completion marker absent; the

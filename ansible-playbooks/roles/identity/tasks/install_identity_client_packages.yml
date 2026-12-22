@@ -2,6 +2,21 @@
 - name: Resolve identity client package names
   ansible.builtin.import_tasks: "{{ playbook_dir }}/common_tasks/set_os_facts.yml"
 
+- name: Synchronize RHEL 10 Kerberos libraries with enabled repositories
+  ansible.builtin.command:
+    cmd: >-
+      dnf -y
+      {% for repo in os.prereq_disabled_repositories | default([]) %}
+      --disablerepo={{ repo }}
+      {% endfor %}
+      distro-sync krb5-libs
+  register: rhel10_krb5_libs_sync
+  changed_when: "'Downgrad' in (rhel10_krb5_libs_sync.stdout | default(''))"
+  when:
+    - ansible_os_family == "RedHat"
+    - ansible_distribution_major_version | int >= 10
+    - identity_provider_effective == 'freeipa'
+
 - name: Install FreeIPA client packages (RHEL family)
   ansible.builtin.dnf:
     name: "{{ os_vars[ansible_os_family].freeipa_client_packages }}"
