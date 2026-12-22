@@ -35,6 +35,48 @@
     - ansible_distribution_major_version | int >= 10
     - portal_docker_use_ce | default(true) | bool
 
+- name: Install RHEL 10 kernel modules required by Docker bridge networking
+  ansible.builtin.dnf:
+    name: "kernel-modules-extra-{{ ansible_kernel }}"
+    state: present
+  when:
+    - ansible_os_family == 'RedHat'
+    - ansible_distribution_major_version | int >= 10
+    - portal_docker_use_ce | default(true) | bool
+
+- name: Load RHEL 10 addrtype netfilter module for Docker
+  ansible.builtin.command:
+    argv:
+      - modprobe
+      - xt_addrtype
+  changed_when: false
+  when:
+    - ansible_os_family == 'RedHat'
+    - ansible_distribution_major_version | int >= 10
+    - portal_docker_use_ce | default(true) | bool
+
+- name: Verify RHEL 10 addrtype netfilter module is loaded
+  ansible.builtin.stat:
+    path: /sys/module/xt_addrtype
+  register: portal_xt_addrtype_module
+  when:
+    - ansible_os_family == 'RedHat'
+    - ansible_distribution_major_version | int >= 10
+    - portal_docker_use_ce | default(true) | bool
+
+- name: Fail when RHEL 10 Docker netfilter module is unavailable
+  ansible.builtin.assert:
+    that:
+      - portal_xt_addrtype_module.stat.exists | default(false)
+    fail_msg: >-
+      RHEL 10 kernel module xt_addrtype is unavailable for the running kernel
+      {{ ansible_kernel }} after installing kernel-modules-extra-{{ ansible_kernel }}.
+      Docker bridge NAT cannot start without this module.
+  when:
+    - ansible_os_family == 'RedHat'
+    - ansible_distribution_major_version | int >= 10
+    - portal_docker_use_ce | default(true) | bool
+
 - name: Install Docker CE engine and Compose plugin (RHEL family)
   ansible.builtin.dnf:
     name:

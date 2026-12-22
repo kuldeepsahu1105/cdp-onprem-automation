@@ -1243,9 +1243,12 @@ gated to RHEL 10+; the existing RHEL 8/9 Python 3.11 package flow is unchanged.
 For the portal container runtime, RHEL 10 follows Docker's supported package
 transition: remove `podman`, `podman-docker`, and the distribution `runc`
 before installing Docker CE, `containerd.io`, and Compose from Docker's
-RHEL 10 repository. RHEL 8/9 retain their existing installation path. A daemon
-startup failure includes bounded `systemctl status` and `journalctl` output in
-the Ansible error instead of hiding the underlying cause.
+RHEL 10 repository. Minimal RHEL 10 images may omit the `xt_addrtype` netfilter
+module required by Docker bridge NAT, so the portal role installs
+`kernel-modules-extra` matching the running kernel, loads the module, and
+verifies it before starting Docker. RHEL 8/9 retain their existing installation
+path. A daemon startup failure includes bounded `systemctl status` and
+`journalctl` output in the Ansible error instead of hiding the underlying cause.
 
 CM can occasionally fail First Run at `WaitForKnoxGatewayReadyToServe` even
 though the Knox process subsequently reaches `STARTED/GOOD`. Playbook **31**
