@@ -16,6 +16,102 @@
       uppercase letter, one lowercase letter, one number, and one symbol (#, &, *, $, %, @, ^, ., _, !).
     quiet: true
 
+- name: Resolve ECS hostnames required healthy in Cloudera Manager
+  ansible.builtin.set_fact:
+    ecs_cm_health_expected_hostnames: >-
+      {{
+        [ecs_master_fqdn]
+        + (ecs_worker_host_entries | map(attribute='name') | list)
+      }}
+
+- name: Wait for ECS hosts to leave BAD health before cluster creation
+  ansible.builtin.uri:
+    url: "{{ cm_cluster_module_api_url }}/hosts?view=full"
+    method: GET
+    user: "{{ cm_admin_user }}"
+    password: "{{ cm_admin_pass }}"
+    force_basic_auth: true
+    validate_certs: false
+    return_content: true
+    status_code: [200]
+  delegate_to: "{{ cm_cluster_module_delegate_to }}"
+  register: ecs_cm_hosts_health_response
+  changed_when: false
+  failed_when: false
+  retries: "{{ ecs_cm_host_health_wait_retries | default(24) | int }}"
+  delay: "{{ ecs_cm_host_health_wait_delay | default(15) | int }}"
+  until:
+    - ecs_cm_hosts_health_response.status | default(0) | int == 200
+    - >-
+      ecs_cm_health_expected_hostnames
+      | difference(
+          (ecs_cm_hosts_health_response.json | default({})).get('items', [])
+          | map(attribute='hostname')
+          | list
+        )
+      | length == 0
+    - >-
+      (ecs_cm_hosts_health_response.json | default({})).get('items', [])
+      | selectattr('hostname', 'in', ecs_cm_health_expected_hostnames)
+      | selectattr('healthSummary', 'defined')
+      | selectattr('healthSummary', 'equalto', 'BAD')
+      | list
+      | length == 0
+  ignore_errors: true
+  no_log: true
+
+- name: Resolve ECS host health diagnostics
+  ansible.builtin.set_fact:
+    ecs_cm_health_host_records: >-
+      {{
+        (ecs_cm_hosts_health_response.json | default({})).get('items', [])
+        | selectattr('hostname', 'in', ecs_cm_health_expected_hostnames)
+        | list
+      }}
+
+- name: Resolve missing ECS hosts in Cloudera Manager
+  ansible.builtin.set_fact:
+    ecs_cm_health_missing_hostnames: >-
+      {{
+        ecs_cm_health_expected_hostnames
+        | difference(
+            ecs_cm_health_host_records
+            | map(attribute='hostname')
+            | list
+          )
+      }}
+
+- name: Resolve ECS hosts still in BAD health
+  ansible.builtin.set_fact:
+    ecs_cm_health_bad_host_records: >-
+      {{
+        ecs_cm_health_host_records
+        | selectattr('healthSummary', 'defined')
+        | selectattr('healthSummary', 'equalto', 'BAD')
+        | list
+      }}
+
+- name: Require healthy ECS hosts before parcel distribution
+  ansible.builtin.assert:
+    that:
+      - ecs_cm_hosts_health_response.status | default(0) | int == 200
+      - ecs_cm_health_missing_hostnames | length == 0
+      - ecs_cm_health_bad_host_records | length == 0
+    fail_msg: >-
+      Cloudera Manager ECS host-health preflight failed before parcel
+      distribution. Missing hosts={{
+        ecs_cm_health_missing_hostnames | join(', ') | default('none', true)
+      }}. BAD hosts={{
+        ecs_cm_health_bad_host_records
+        | map(attribute='hostname')
+        | join(', ')
+        | default('none', true)
+      }}. Health details={{
+        ecs_cm_health_bad_host_records | to_nice_json(sort_keys=false)
+      }}. On affected nodes verify cloudera-scm-agent is active, its server_host
+      points to cldr-mngr, and the agent log has no TLS, heartbeat, disk, or
+      clock-skew errors. Rerun ECS_INSTALL after CM reports the hosts healthy.
+
 - name: Create ECS experience cluster shell (no services)
   cloudera.cluster.cluster:
     host: "{{ cm_cluster_module_host }}"

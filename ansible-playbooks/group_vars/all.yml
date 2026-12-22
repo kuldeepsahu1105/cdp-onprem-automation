@@ -1429,6 +1429,8 @@ ecs_app_domain: "apps.{{ ecs_application_domain }}"
 ecs_console_host_prefix: "console-cdp"
 ecs_console_dns_wait_retries: 24
 ecs_console_dns_wait_delay: 5
+ecs_cm_host_health_wait_retries: 24
+ecs_cm_host_health_wait_delay: 15
 ecs_docker_data_path: "/mnt/docker"
 ecs_cluster_cidr: "172.42.0.0/16"
 ecs_service_cidr: "172.43.0.0/16"

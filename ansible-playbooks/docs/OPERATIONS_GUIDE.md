@@ -2170,6 +2170,16 @@ Use this after **DESTROY_STACK** (or a new `ENVIRONMENT` workspace) for a full r
 
 **`CM_TLS_KRB_LDAP`** runs `pvc_setup.sh` phase **`cm_tls`** in Labs order: **`27` → `29` → `30` → `28`** (Auto-TLS, CMS, LDAP, Kerberos).
 
+Before creating or recovering the ECS cluster, `ECS_INSTALL` polls CM host
+health for the ECS master and every worker. Parcel distribution starts only
+after all expected hosts are registered and none reports `BAD` health. The
+default gate waits up to six minutes
+(`ecs_cm_host_health_wait_retries: 24`,
+`ecs_cm_host_health_wait_delay: 15`) and reports each bad host's CM health
+checks. After cleanup or reboot, verify `cloudera-scm-agent`, agent TLS logs,
+clock synchronization, and disk health rather than repeatedly retrying parcel
+activation against a bad host.
+
 Set **`ANSIBLE_GROUP_VARS_YAML`** (or `group_vars/all.yml`) so **`ipaadmin_password`** / **`common_password`** match the FreeIPA install; Jenkins maps **`OWNER`** → `deployment_owner` and **`ENVIRONMENT`** → `deployment_name_prefix`.
 
 ### Post-deploy verification

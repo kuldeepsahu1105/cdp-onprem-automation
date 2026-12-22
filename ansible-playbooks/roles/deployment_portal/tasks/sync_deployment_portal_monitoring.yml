@@ -348,7 +348,6 @@
                 true
               )
           }}
-      when: _monitoring_post_sync_prometheus_targets_up is not none
 
     - name: Normalize portal snapshot base after monitoring sync
       ansible.builtin.set_fact:
@@ -370,7 +369,6 @@
               else {}
             )
           }}
-      when: _monitoring_post_sync_prometheus_targets_up is not none
 
     - name: Refresh portal snapshot with post-sync Prometheus targets
       ansible.builtin.set_fact:
@@ -395,6 +393,22 @@
               )
           }}
       when: _monitoring_post_sync_prometheus_targets_up is not none
+
+    - name: Preserve normalized portal snapshot when post-sync Prometheus is unavailable
+      ansible.builtin.set_fact:
+        deployment_portal_live_stats: "{{ _monitoring_post_sync_live_stats_base }}"
+      when: _monitoring_post_sync_prometheus_targets_up is none
+
+    - name: Merge post-sync live stats into deployment portal context
+      ansible.builtin.set_fact:
+        deployment_portal_context: >-
+          {{
+            deployment_portal_context
+            | combine(
+                {'live_stats': deployment_portal_live_stats},
+                recursive=true
+              )
+          }}
 
     - name: Refresh deployment index after monitoring sync
       ansible.builtin.template:

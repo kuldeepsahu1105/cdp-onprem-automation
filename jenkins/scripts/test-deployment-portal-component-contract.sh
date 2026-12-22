@@ -232,6 +232,11 @@ assert "Normalize portal snapshot base after monitoring sync" in monitoring_sync
 assert "_monitoring_post_sync_live_stats_raw | from_yaml" in monitoring_sync
 assert "_monitoring_post_sync_live_stats_raw is mapping" in monitoring_sync
 assert "_monitoring_post_sync_live_stats_base.get('poll', {})" in monitoring_sync
+assert "Preserve normalized portal snapshot when post-sync Prometheus is unavailable" in monitoring_sync
+assert "Merge post-sync live stats into deployment portal context" in monitoring_sync
+assert monitoring_sync.index(
+    "Merge post-sync live stats into deployment portal context"
+) < monitoring_sync.index("Refresh deployment index after monitoring sync")
 assert "deployment_portal_context" in monitoring_sync
 assert "Refresh portal snapshot with post-sync Prometheus targets" in monitoring_sync
 assert "'prometheus_targets_stale': false" in monitoring_sync

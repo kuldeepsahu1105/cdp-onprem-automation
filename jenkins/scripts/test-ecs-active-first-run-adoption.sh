@@ -20,6 +20,8 @@ setup_by_name = {task.get("name"): task for task in setup}
 phased = (
     role_tasks / "ecs_phased_cluster_install.yml"
 ).read_text()
+phased_tasks = yaml.safe_load(phased)
+phased_by_name = {task.get("name"): task for task in phased_tasks}
 playbook = (
     root / "ansible-playbooks/33_setup_ecs_cluster.yml"
 ).read_text()
@@ -29,6 +31,17 @@ assert playbook.index("common_tasks/configure_resolv_conf.yml") < playbook.index
 )
 assert "ecs_reconcile_coredns.yml" in phased
 assert "ecs_coredns_first_run_bootstrap: true" in phased
+health_wait = phased_by_name[
+    "Wait for ECS hosts to leave BAD health before cluster creation"
+]
+assert health_wait["ansible.builtin.uri"]["url"].endswith("/hosts?view=full")
+assert health_wait["delegate_to"] == "{{ cm_cluster_module_delegate_to }}"
+assert "healthSummary" in str(health_wait["until"])
+assert phased.index(
+    "Require healthy ECS hosts before parcel distribution"
+) < phased.index("Create ECS experience cluster shell")
+assert group_vars["ecs_cm_host_health_wait_retries"] == 24
+assert group_vars["ecs_cm_host_health_wait_delay"] == 15
 bootstrap_text = (
     role_tasks / "ecs_stage_coredns_bootstrap.yml"
 ).read_text()
