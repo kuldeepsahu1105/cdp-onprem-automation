@@ -29,7 +29,6 @@ ansible-playbook -i localhost, -c local /dev/stdin \
           - "'libpq' in rhel10_packages.prereq_packages"
           - "'postgresql-libs' not in rhel10_packages.prereq_packages"
           - "'unzip' in rhel10_packages.prereq_packages"
-          - "'python3-setuptools' in rhel10_packages.prereq_packages"
           - "rhel10_packages.python_packages == ['python3', 'python3-pip', 'python3-devel']"
           - "rhel10_packages.python_executable == 'python3'"
           - "rhel10_packages.pip_executable == 'pip3'"
@@ -55,12 +54,35 @@ ansible-playbook -i localhost, -c local /dev/stdin \
           - "'mlocate' in rhel9_packages.prereq_packages"
           - "'postgresql-libs' in rhel9_packages.prereq_packages"
           - "'unzip' in rhel9_packages.prereq_packages"
-          - "'python3-setuptools' in rhel9_packages.prereq_packages"
+          - "'python3-setuptools' not in rhel9_packages.prereq_packages"
           - "rhel9_packages.python_packages == ['python3.11', 'python3.11-pip', 'python3.11-devel']"
           - "rhel9_packages.python_executable == 'python3.11'"
           - "rhel9_packages.pip_executable == 'pip3.11'"
           - "rhel9_packages.pkg_utils == 'dnf-utils'"
           - "'freeipa-client' in rhel9_packages.freeipa_client_packages"
+
+    - name: Resolve RHEL 8 package map
+      ansible.builtin.set_fact:
+        rhel8_packages: "{{ os_vars.RedHat }}"
+      vars:
+        ansible_os_family: RedHat
+        ansible_distribution_major_version: "8"
+        ansible_architecture: x86_64
+        ansible_facts:
+          pkg_mgr: dnf
+
+    - name: Preserve RHEL 8 package behavior
+      ansible.builtin.assert:
+        that:
+          - "'mlocate' in rhel8_packages.prereq_packages"
+          - "'plocate' not in rhel8_packages.prereq_packages"
+          - "'postgresql-libs' in rhel8_packages.prereq_packages"
+          - "'python3-setuptools' not in rhel8_packages.prereq_packages"
+          - "rhel8_packages.python_packages == ['python3.11', 'python3.11-pip', 'python3.11-devel']"
+          - "rhel8_packages.python_executable == 'python3.11'"
+          - "rhel8_packages.pip_executable == 'pip3.11'"
+          - "rhel8_packages.pkg_utils == 'dnf-utils'"
+          - "'freeipa-client' in rhel8_packages.freeipa_client_packages"
 YAML
 
 echo "RHEL package-map checks passed"

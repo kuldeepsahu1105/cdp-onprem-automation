@@ -20,13 +20,24 @@
     name: "{{ os.python_packages }}"
     state: present
 
-- name: Verify setuptools is importable before pip module use
+- name: Install RHEL 10 setuptools for Ansible pip module compatibility
+  ansible.builtin.package:
+    name: python3-setuptools
+    state: present
+  when:
+    - ansible_os_family == "RedHat"
+    - ansible_distribution_major_version | int >= 10
+
+- name: Verify RHEL 10 setuptools is importable before pip module use
   ansible.builtin.command:
     argv:
       - "{{ os.python_executable }}"
       - -c
       - import pkg_resources
   changed_when: false
+  when:
+    - ansible_os_family == "RedHat"
+    - ansible_distribution_major_version | int >= 10
 
 - name: Upgrade pip to the latest version
   ansible.builtin.pip:

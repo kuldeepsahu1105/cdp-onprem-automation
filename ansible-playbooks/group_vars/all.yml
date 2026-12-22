@@ -2478,7 +2478,6 @@ os_vars:
       - python3
       - python3-pip
       - python3-devel
-      - python3-setuptools
       - "{{ 'libpq' if (ansible_distribution_major_version | int) >= 10 else 'postgresql-libs' }}"
     python_packages:
       - "{{ 'python3' if (ansible_distribution_major_version | int) >= 10 else 'python' ~ python_version }}"
@@ -2580,7 +2579,6 @@ os_vars:
       - gcc
       - openssl
       - libpq5
-      - python3-setuptools
     python_packages:
       - "python{{ python_version }}"
       - "python{{ python_version }}-venv"

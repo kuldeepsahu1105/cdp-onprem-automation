@@ -1237,7 +1237,8 @@ report a clean classpath when jar inspection could not run.
 RHEL 10 platform Python also requires the RPM-provided `python3-setuptools`
 before Ansible's `pip` module can run, because the module imports
 `pkg_resources`. Prerequisite setup installs and verifies that dependency
-before upgrading pip or installing Python libraries.
+before upgrading pip or installing Python libraries. This extra bootstrap is
+gated to RHEL 10+; the existing RHEL 8/9 Python 3.11 package flow is unchanged.
 
 CM can occasionally fail First Run at `WaitForKnoxGatewayReadyToServe` even
 though the Knox process subsequently reaches `STARTED/GOOD`. Playbook **31**
