@@ -1242,7 +1242,7 @@ gated to RHEL 10+; the existing RHEL 8/9 Python 3.11 package flow is unchanged.
 
 For the portal container runtime, RHEL 10 follows Docker's supported package
 transition: remove `podman`, `podman-docker`, and the distribution `runc`
-before installing Docker CE, `containerd.io`, Buildx, and Compose from Docker's
+before installing Docker CE, `containerd.io`, and Compose from Docker's
 RHEL 10 repository. RHEL 8/9 retain their existing installation path. A daemon
 startup failure includes bounded `systemctl status` and `journalctl` output in
 the Ansible error instead of hiding the underlying cause.
