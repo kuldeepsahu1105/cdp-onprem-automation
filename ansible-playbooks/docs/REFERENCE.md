@@ -164,7 +164,7 @@ Module migration (optional future): `cm_service` could replace CMS REST where `c
 | `cm_remote_parcel_csd_repo_urls` | `[]` | Explicit CSD archive dirs; empty = build from `scm_csd_parcel_repo_urls.j2` |
 | `cm_parcel_repo_include_csd_archive_dirs` | `true` | Add CDV/CFM archive paths to `REMOTE_PARCEL_REPO_URLS` |
 | `scm_parcel_repositories` | computed | Legacy `scm.j2` list: pinned + latest CDH/ECS and CDV/CFM parcels |
-| `cdh_parcel_os_suffix` | `auto` | Parcel filename suffix: `auto`, `el8`, `el9`, `jammy`, `noble`, `sles15`, `el8.aarch64le` |
+| `cdh_parcel_os_suffix` | `auto` | Parcel filename suffix: `auto`, `el8`, `el9`, `el10`, `jammy`, `noble`, `sles15`, or matching `.aarch64le` variants |
 | `cdh_parcel_target_group` | `base-workers` | Inventory group used to auto-detect worker OS for parcel suffix |
 | `cdh_parcel_os_suffix_fallback` | `el8` | Fallback when auto-detect cannot read worker facts |
 | `target_cpu_architecture` | `auto` | `auto`, `x86_64`, or `arm64` — set by wrapper when `CPU_ARCHITECTURE=arm64` |
@@ -173,12 +173,12 @@ Module migration (optional future): `cm_service` could replace CMS REST where `c
 | `scm_csds` | `[]` | **Override:** non-empty list of full CSD `.jar` URLs for `24_start_cm` `get_url` (replaces `scm_csds_urls.j2`) |
 | `scm_csds_redhat` | `[]` | Same as `scm_csds` when that list is empty (RHEL CM hosts only) |
 | `cdv_version` | `8.0.7` | Cloudera Data Visualization (CDV) CSD path version, e.g. `8.1.5` |
-| `cdv_dataviz_csd_jar` | `DATAVIZ-{{ cdv_version }}-…` | DATAVIZ CSD jar basename under `cdv/<version>/<redhat8\|9>/yum/` |
-| `cdv_redhat_yum_repo` | `auto` | CDV yum repo dir: `auto` uses `redhat8` on RHEL 9 CM when needed, or `redhat8` / `redhat9` |
+| `cdv_dataviz_csd_jar` | `DATAVIZ-{{ cdv_version }}-…` | DATAVIZ CSD jar basename under the compatible `cdv/<version>/<redhat8\|9>/yum/` path |
+| `cdv_redhat_yum_repo` | `auto` | CDV yum repo dir: `auto` uses the compatible `redhat8` path on RHEL 9/10, or accepts an explicit archive segment |
 | `cfm_version` | `2.1.7.3004` | Cloudera Flow Management (NiFi) CSD path version |
 | `cfm_nifi_app_version` | `1.28.1` | NiFi app version segment in `NIFI-*.jar` / `NIFIREGISTRY-*.jar` |
 | `cfm_nifi_csd_jar` / `cfm_nifi_registry_csd_jar` | computed | Jar basenames under `cfm2/<cfm_version>/…/parcel/` |
-| `csd_redhat_repo` | `auto` | `redhat8`, `redhat9`, or `auto` from CM host OS |
+| `csd_redhat_repo` | `auto` | `redhat8`, `redhat9`, `redhat10`, or `auto`; RHEL 10 auto-selects compatible `redhat9` CFM CSDs |
 | `csd_build_urls_enabled` | `true` | Build CSD URLs from version vars on RHEL when lists above are empty |
 | `csd_respect_service_toggles` | `false` | Stage all configured CSDs; set true to include only CSDs for enabled `base_cluster_install_services` keys |
 | `cm_repo_username` | — | Required (archive credentials) |
@@ -213,7 +213,7 @@ cm_repo_source: internal
 
 | cldr-mngr OS | Mirror format | What is downloaded |
 |---|---|---|
-| RHEL 8/9 | yum/RPM + `createrepo` | CM RPMs, CDH parcel (`-el8`/`-el9`) |
+| RHEL 8/9/10 | yum/RPM + `createrepo` | CM RPMs, CDH parcel (`-el8`/`-el9`/`-el10`) |
 | Ubuntu 22.04/24.04 | apt | CM `.deb` packages + `Packages` index, CDH parcel |
 
 **CDH parcel suffixes in archive** (CDH 7.3.2 example):
@@ -222,7 +222,8 @@ cm_repo_source: internal
 |---|---|
 | `el8` | RHEL / Rocky / Alma 8 (x86_64) |
 | `el9` | RHEL / Rocky / Alma 9 (x86_64) |
-| `el8.aarch64le` / `el9.aarch64le` | RHEL on ARM64 |
+| `el10` | RHEL 10 (x86_64) |
+| `el8.aarch64le` / `el9.aarch64le` / `el10.aarch64le` | RHEL on ARM64 |
 | `jammy` | Ubuntu 22.04 workers |
 | `noble` | Ubuntu 24.04 workers |
 | `sles15` | SLES 15 |

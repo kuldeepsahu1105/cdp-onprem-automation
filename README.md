@@ -207,7 +207,7 @@ Terraform generates `inventory.ini` with these groups when you run `clone_and_ru
 | `base_cluster_master_group` | `base-masters` | Inventory group for master host |
 | `base_cluster_worker_group` | `base-workers` | Inventory group for worker hosts |
 | `base_cluster_install_services` | see `all.yml` | Per-service booleans for base cluster create |
-| `cdh_parcel_os_suffix` | `auto` | Parcel OS suffix: `auto`, `el8`, `el9`, `jammy`, `noble`, `el8.aarch64le` |
+| `cdh_parcel_os_suffix` | `auto` | Parcel OS suffix: `auto`, `el8`, `el9`, `el10`, `jammy`, `noble`, or matching `.aarch64le` variants |
 | `cdh_parcel_target_group` | `base-workers` | Group used to auto-detect worker OS for parcel suffix |
 | `cm_repo_source` | `public` | `public` = archive.cloudera.com/p/; `internal` = mirror on cldr-mngr |
 | `cm_repo_username` / `cm_repo_password` | — | Required archive credentials |
@@ -780,9 +780,9 @@ Configured in `ansible-playbooks/config.yml`:
 |---|---|
 | Cloudera Manager | `7.13.5.0` |
 | CDH (Runtime parcel) | `7.3.5` (`7.3.5.0` archive path; `cdh_parcel_os_suffix`: `auto` default) |
-| Java | `17` |
+| Java | `21` |
 | Python | `3.11` |
-| PostgreSQL | `17` |
+| PostgreSQL | `18` |
 
 Spark is bundled in the CDH parcel for 7.3.1+ — a separate SPARK3 download is not required.
 
@@ -790,7 +790,7 @@ Spark is bundled in the CDH parcel for 7.3.1+ — a separate SPARK3 download is 
 
 - **CM server** on Ubuntu 22.04/24.04: supported with `cm_repo_source: public` or `internal` (apt mirror on cldr-mngr).
 - **CDH workers on Ubuntu 22.04/24.04**: parcels `...-jammy.parcel` and `...-noble.parcel` exist in archive; `cdh_parcel_os_suffix: auto` selects them from worker facts. See [CDH base cluster deployment](#cdh-base-cluster-deployment).
-- **CDH workers on RHEL**: use `el8` / `el9` (or `auto`). ARM64 workers use `el8.aarch64le` / `el9.aarch64le`.
+- **CDH workers on RHEL**: use `el8` / `el9` / `el10` (or `auto`). ARM64 workers use the matching `.aarch64le` suffix.
 - **ECS (Data Services)**: see [ECS deployment](#ecs-data-services-deployment) for instance groups, variables, and `33_setup_ecs_cluster.yml`.
 - **Internal mirror**: Ubuntu cldr-mngr mirrors apt `.deb` packages and CDH parcels to its local web server (`20` + `22` playbooks).
 
@@ -802,7 +802,7 @@ Set `CPU_ARCHITECTURE=arm64` in `.tfvars.env` or `.tfvars.yaml` to target Gravit
 |---|---|---|
 | `CPU_ARCHITECTURE` | `x86_64` | `x86_64` or `arm64` |
 | `APPLY_GRAVITON_DEFAULTS` | `true` | Remap `m5`/`r5` → `m7g`/`r7g` when `arm64` |
-| `AUTO_RESOLVE_ARM64_AMI` | `true` | Lookup latest RHEL 9 arm64 AMI in `AWS_REGION` |
+| `AUTO_RESOLVE_ARM64_AMI` | `true` | Lookup latest RHEL 10 arm64 AMI in `AWS_REGION` |
 | `ECS_DEPLOY_ON_ARM64` | `false` | ECS on ARM64 is off by default (experimental) |
 
 ```bash

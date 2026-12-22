@@ -103,7 +103,8 @@ assert (
     "_monitoring_grafana_prometheus_datasource.json.url | default('')"
     in sync
 )
-assert "command -v podman" in cadvisor_enroll
+assert "scripts/lib/resolve_cadvisor_runtime.sh" in cadvisor_enroll
+assert "split('|') | first" in cadvisor_enroll
 assert "_cadvisor_container_runtime == 'docker'" in cadvisor_enroll
 assert "Detect optional host cAdvisor runtime paths" in cadvisor_enroll
 assert "_cadvisor_detected_runtime_args" in cadvisor_enroll

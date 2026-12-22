@@ -92,13 +92,13 @@ operational record. For static requirements and command details, use
 
 ## OS and repository support
 
-| Component | RHEL 8/9 | Ubuntu 22.04/24.04 |
+| Component | RHEL 8/9/10 | Ubuntu 22.04/24.04 |
 |---|---|---|
 | Prerequisites (`00`–`09`) | Yes | Yes |
 | CM install (`24_start_cm`) | Yes | Yes |
 | Public CM repo | Yes | Yes |
 | Internal CM mirror | RPM + createrepo | apt `.deb` mirror |
-| CDH parcels / base cluster | `el8` / `el9` | `jammy` / `noble` |
+| CDH parcels / base cluster | `el8` / `el9` / `el10` | `jammy` / `noble` |
 
 ## Configuration
 
@@ -125,10 +125,10 @@ ansible-playbook -i inventory.ini 31_setup_base_cluster.yml \
 |---|---|---|
 | `cm_version` | `7.13.5.0` | Cloudera Manager |
 | `cdh_version` | `7.3.5` | CDH Runtime release; archive path normalizes to `7.3.5.0` |
-| `cdh_parcel_os_suffix` | `auto` | `noble`, `jammy`, `el8`, `el9`, or `auto` from worker OS |
+| `cdh_parcel_os_suffix` | `auto` | `noble`, `jammy`, `el8`, `el9`, `el10`, or `auto` from worker OS |
 | `java_version` | `21` | OpenJDK |
 | `python_version` | `3.11` | System Python |
-| `postgresql_version` | `17` | Configured deployment version; overrides stable defaults |
+| `postgresql_version` | `18` | Configured deployment version; overrides stable defaults |
 | `identity_provider` | `auto` | FreeIPA if `[ipaserver]` in inventory; AD if `ad_kdc_host` set |
 | `cm_repo_source` | `public` | `public` = archive.cloudera.com/p/; `internal` = local mirror on cldr-mngr |
 | `deployment_environment` | `auto` | AWS vs bare-metal DNS behavior |

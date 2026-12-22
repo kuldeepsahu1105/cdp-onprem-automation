@@ -215,7 +215,7 @@
             - hostvars[postgres_inventory_host].ansible_os_family | default('') == 'RedHat'
             - hostvars[postgres_inventory_host].ansible_distribution | default('') in
               ['RedHat', 'CentOS', 'Rocky', 'AlmaLinux', 'OracleLinux', 'Oracle Linux']
-            - hostvars[postgres_inventory_host].ansible_distribution_major_version | default('') | string | trim in ['8', '9']
+            - hostvars[postgres_inventory_host].ansible_distribution_major_version | default('') | string | trim in ['8', '9', '10']
 
         - name: Query RHEL major on PostgreSQL DB host for PGDG (rpm macro fallback)
           ansible.builtin.shell: rpm --eval '%{rhel}'
@@ -225,26 +225,26 @@
           become: true
           register: postgres_db_host_el_major_rpm
           changed_when: false
-          when: postgres_db_host_el_major | default('') not in ['8', '9']
+          when: postgres_db_host_el_major | default('') not in ['8', '9', '10']
 
         - name: Record PostgreSQL DB host EL major from rpm macro fallback
           ansible.builtin.set_fact:
             postgres_db_host_el_major: "{{ postgres_db_host_el_major_rpm.stdout | trim }}"
           when:
-            - postgres_db_host_el_major | default('') not in ['8', '9']
-            - postgres_db_host_el_major_rpm.stdout | default('') | trim in ['8', '9']
+            - postgres_db_host_el_major | default('') not in ['8', '9', '10']
+            - postgres_db_host_el_major_rpm.stdout | default('') | trim in ['8', '9', '10']
 
         - name: Require supported RHEL major version for PGDG repository RPM URL
           ansible.builtin.assert:
             that:
-              - postgres_db_host_el_major | default('') in ['8', '9']
+              - postgres_db_host_el_major | default('') in ['8', '9', '10']
             fail_msg: >-
-              PostgreSQL DB host {{ postgres_inventory_host }} could not resolve EL major 8 or 9
+              PostgreSQL DB host {{ postgres_inventory_host }} could not resolve EL major 8, 9, or 10
               (facts: os_family={{ hostvars[postgres_inventory_host].ansible_os_family | default('unknown') }},
               distribution={{ hostvars[postgres_inventory_host].ansible_distribution | default('unknown') }},
               major={{ hostvars[postgres_inventory_host].ansible_distribution_major_version | default('unknown') }},
               rpm --eval %%{rhel}={{ postgres_db_host_el_major_rpm.stdout | default('not run') | trim }}).
-              PGDG reporpms URLs use EL-8 or EL-9 only.
+              PGDG reporpms URLs use EL-8, EL-9, or EL-10.
               Amazon Linux hosts use native postgresql client packages instead of PGDG.
 
         - name: Download PostgreSQL PGDG repository RPM on DB host

@@ -30,11 +30,11 @@
 - name: Require supported PostgreSQL PGDG repository platform
   ansible.builtin.assert:
     that:
-      - postgres_pgdg_el_major_effective in ['8', '9']
+      - postgres_pgdg_el_major_effective in ['8', '9', '10']
       - postgres_pgdg_package_repository == ('pgdg' ~ (postgresql_version | string))
     fail_msg: >-
       Cannot normalize {{ postgres_pgdg_package_repository | default('undefined') }}
-      on {{ postgres_pgdg_normalize_target_effective }}: expected EL 8/9 and the
+      on {{ postgres_pgdg_normalize_target_effective }}: expected EL 8/9/10 and the
       exact repository pgdg{{ postgresql_version }}, resolved EL major
       {{ postgres_pgdg_el_major_effective | default('unknown') }}.
 

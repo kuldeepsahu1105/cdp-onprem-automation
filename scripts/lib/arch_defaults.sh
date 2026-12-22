@@ -4,7 +4,7 @@
 
 # CPU_ARCHITECTURE: x86_64 (default) | arm64
 # APPLY_GRAVITON_DEFAULTS: when arm64, remap common x86 instance types to Graviton (*g)
-# AUTO_RESOLVE_ARM64_AMI: when arm64 and AMI_ID unset, query latest RHEL 9 arm64 AMI in AWS_REGION
+# AUTO_RESOLVE_ARM64_AMI: when arm64 and AMI_ID unset, query latest RHEL 10 arm64 AMI in AWS_REGION
 # ECS_DEPLOY_ON_ARM64: allow ECS playbooks on ARM64 (experimental; default false)
 
 CPU_ARCHITECTURE="${CPU_ARCHITECTURE:-x86_64}"
@@ -12,8 +12,8 @@ APPLY_GRAVITON_DEFAULTS="${APPLY_GRAVITON_DEFAULTS:-true}"
 AUTO_RESOLVE_ARM64_AMI="${AUTO_RESOLVE_ARM64_AMI:-true}"
 ECS_DEPLOY_ON_ARM64="${ECS_DEPLOY_ON_ARM64:-false}"
 
-# Default x86_64 AMI placeholder (RHEL 9.8, ap-southeast-1) — replaced when AUTO_RESOLVE_ARM64_AMI runs.
-_DEFAULT_X86_AMI="ami-0ace6c94b5ab2e659"
+# Default x86_64 AMI placeholder (RHEL 10.2, ap-southeast-1) — replaced when AUTO_RESOLVE_ARM64_AMI runs.
+_DEFAULT_X86_AMI="ami-0b27b9fc2d80a5994"
 
 map_instance_type_to_graviton() {
   case "$1" in
@@ -89,7 +89,7 @@ resolve_arm64_ami() {
     --region "${AWS_REGION}" \
     --owners 309956199498 \
     --filters \
-      "Name=name,Values=RHEL-9.*_HVM-*-arm64-*" \
+      "Name=name,Values=RHEL-10.*_HVM-*-arm64-*" \
       "Name=state,Values=available" \
       "Name=architecture,Values=arm64" \
     --query 'sort_by(Images, &CreationDate)[-1].ImageId' \
@@ -99,7 +99,7 @@ resolve_arm64_ami() {
     AMI_ID="$resolved"
     export AMI_ID
   else
-    echo "Warning: Could not auto-resolve RHEL 9 arm64 AMI in ${AWS_REGION}. Set AMI_ID in .tfvars." >&2
+    echo "Warning: Could not auto-resolve RHEL 10 arm64 AMI in ${AWS_REGION}. Set AMI_ID in .tfvars." >&2
   fi
 }
 

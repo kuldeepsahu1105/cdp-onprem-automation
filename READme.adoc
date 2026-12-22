@@ -222,7 +222,7 @@ WARNING: Do *NOT* commit license, credentials, or SSH key files to GitHub.
 
 === Instance Groups
 
-The checked-in `.tfvars.yaml` uses AMI `ami-0ace6c94b5ab2e659` in
+The checked-in `.tfvars.yaml` uses AMI `ami-0b27b9fc2d80a5994` (RHEL 10.2) in
 `ap-southeast-1`. Override `ami_id`/`AMI_ID` with a compatible image when
 deploying in another region.
 
@@ -356,15 +356,15 @@ All Ansible automation lives under `ansible-playbooks/`.
 Default versions (configured in `group_vars/all.yml`):
 
 * Cloudera Manager `7.13.5.0`
-* CDH Runtime `7.3.5` (`7.3.5.0` archive path; `cdh_parcel_os_suffix`: `auto` — selects `jammy`/`noble` on Ubuntu workers, `el8`/`el9` on RHEL)
-* Java 17, Python 3.11, PostgreSQL 18
+* CDH Runtime `7.3.5` (`7.3.5.0` archive path; `cdh_parcel_os_suffix`: `auto` — selects `jammy`/`noble` on Ubuntu workers, `el8`/`el9`/`el10` on RHEL)
+* Java 21, Python 3.11, PostgreSQL 18
 
 === OS support (Ansible)
 
-Playbooks support **RHEL 8/9** and **Ubuntu 22.04/24.04**.
+Playbooks support **RHEL 8/9/10** and **Ubuntu 22.04/24.04**.
 
 * CM server on Ubuntu: `cm_repo_source: public` or `internal` (apt mirror on `cldr-mngr`)
-* CDH parcels: `-jammy` / `-noble` for Ubuntu workers; `-el8` / `-el9` for RHEL workers
+* CDH parcels: `-jammy` / `-noble` for Ubuntu workers; `-el8` / `-el9` / `-el10` for RHEL workers
 * Run from Mac, RHEL, Ubuntu, or directly on a cluster node (`cldr-mngr` / `ipaserver`)
 
 Phased deployment via `pvc_setup.sh`:

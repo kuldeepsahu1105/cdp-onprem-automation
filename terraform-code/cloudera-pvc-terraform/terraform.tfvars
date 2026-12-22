@@ -18,7 +18,7 @@ enable_vpn_gateway   = false
 # Security Group
 create_new_sg = true # Will be set to true if create_vpc is true, if cre ate_vpc is false, it can be set to true/false
 allowed_cidrs = ["0.0.0.0/0"]
-allow_all     = true         # Set true to allow all inbound traffic
+allow_all     = true # Set true to allow all inbound traffic
 allowed_ports = [22, 443, 80, 7180, 7183, 7182]
 sg_name       = "pvc_cluster_sg"
 existing_sg   = "sg-0dbb6f79cba5ef701" # Existing security group ID
@@ -41,42 +41,42 @@ existing_keypair_name = "kuldeep-pvc-session"
 instance_groups = {
   cldr_mngr = {
     count         = 1
-    ami           = "ami-0ace6c94b5ab2e659"
+    ami           = "ami-0b27b9fc2d80a5994"
     instance_type = "t3.medium"
     volume_size   = 30
     tags          = { Name = "cldr-mngr" }
   },
   ipa_server = {
     count         = 1
-    ami           = "ami-0ace6c94b5ab2e659"
+    ami           = "ami-0b27b9fc2d80a5994"
     instance_type = "t3.medium"
     volume_size   = 30
     tags          = { Name = "ipa-server" }
   },
   pvcbase_master = {
     count         = 1
-    ami           = "ami-0ace6c94b5ab2e659"
+    ami           = "ami-0b27b9fc2d80a5994"
     instance_type = "t3.large"
     volume_size   = 50
     tags          = { Name = "pvcbase-master" }
   },
   pvcbase_worker = {
     count         = 1
-    ami           = "ami-0ace6c94b5ab2e659"
+    ami           = "ami-0b27b9fc2d80a5994"
     instance_type = "t3.large"
     volume_size   = 50
     tags          = { Name = "pvcbase-worker" }
   },
   pvcecs_master = {
     count         = 1
-    ami           = "ami-0ace6c94b5ab2e659"
+    ami           = "ami-0b27b9fc2d80a5994"
     instance_type = "t3.xlarge"
     volume_size   = 100
     tags          = { Name = "pvcecs-master" }
   },
   pvcecs_worker = {
     count         = 1
-    ami           = "ami-0ace6c94b5ab2e659"
+    ami           = "ami-0b27b9fc2d80a5994"
     instance_type = "t3.xlarge"
     volume_size   = 100
     tags          = { Name = "pvcecs-worker" }

@@ -194,6 +194,7 @@ assert ".get('postgresql', {}).get(" in monitoring_env
 assert "job_name: postgres_cm" in monitoring_prometheus
 assert "postgres_cm_database.json" in group_vars
 assert "postgres-exporter:v0.21.1" in group_vars
+assert "grafana/grafana:13.4.1" in group_vars
 assert postgres_dashboard["uid"] == "cldr-postgres-cm"
 assert any(
     "pg_database_size_bytes" in target.get("expr", "")

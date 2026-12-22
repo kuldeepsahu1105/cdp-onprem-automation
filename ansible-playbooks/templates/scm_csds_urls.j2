@@ -1,6 +1,6 @@
 {# Renders a YAML list of CSD download URLs for the CM host OS (RHEL). #}
 {% if csd_redhat_repo | default('auto') == 'auto' %}
-{% set rh_yum = 'redhat' ~ (ansible_distribution_major_version | default('8') | string) %}
+{% set rh_yum = 'redhat' ~ (('9' if (ansible_distribution_major_version | default('8') | int) >= 10 else ansible_distribution_major_version | default('8')) | string) %}
 {% else %}
 {% set rh_yum = csd_redhat_repo %}
 {% endif %}
@@ -8,7 +8,7 @@
 {% set svc = base_cluster_install_services | default({}) %}
 {% set use_svc_toggles = csd_respect_service_toggles | default(false) %}
 {% if csd_install_dataviz | default(true) and ((not use_svc_toggles) or (svc.dataviz | default(false))) %}
-{% if (cdv_redhat_yum_repo | default('auto')) == 'auto' and (ansible_distribution_major_version | default('8') | string) == '9' %}
+{% if (cdv_redhat_yum_repo | default('auto')) == 'auto' and (ansible_distribution_major_version | default('8') | int) >= 9 %}
 {% set cdv_yum = 'redhat8' %}
 {% elif (cdv_redhat_yum_repo | default('auto')) != 'auto' %}
 {% set cdv_yum = cdv_redhat_yum_repo %}
