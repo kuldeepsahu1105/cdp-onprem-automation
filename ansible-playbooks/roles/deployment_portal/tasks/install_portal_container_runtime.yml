@@ -35,48 +35,6 @@
     - ansible_distribution_major_version | int >= 10
     - portal_docker_use_ce | default(true) | bool
 
-- name: Install RHEL 10 kernel modules required by Docker bridge networking
-  ansible.builtin.dnf:
-    name: "kernel-modules-extra-{{ ansible_kernel }}"
-    state: present
-  when:
-    - ansible_os_family == 'RedHat'
-    - ansible_distribution_major_version | int >= 10
-    - portal_docker_use_ce | default(true) | bool
-
-- name: Load RHEL 10 addrtype netfilter module for Docker
-  ansible.builtin.command:
-    argv:
-      - modprobe
-      - xt_addrtype
-  changed_when: false
-  when:
-    - ansible_os_family == 'RedHat'
-    - ansible_distribution_major_version | int >= 10
-    - portal_docker_use_ce | default(true) | bool
-
-- name: Verify RHEL 10 addrtype netfilter module is loaded
-  ansible.builtin.stat:
-    path: /sys/module/xt_addrtype
-  register: portal_xt_addrtype_module
-  when:
-    - ansible_os_family == 'RedHat'
-    - ansible_distribution_major_version | int >= 10
-    - portal_docker_use_ce | default(true) | bool
-
-- name: Fail when RHEL 10 Docker netfilter module is unavailable
-  ansible.builtin.assert:
-    that:
-      - portal_xt_addrtype_module.stat.exists | default(false)
-    fail_msg: >-
-      RHEL 10 kernel module xt_addrtype is unavailable for the running kernel
-      {{ ansible_kernel }} after installing kernel-modules-extra-{{ ansible_kernel }}.
-      Docker bridge NAT cannot start without this module.
-  when:
-    - ansible_os_family == 'RedHat'
-    - ansible_distribution_major_version | int >= 10
-    - portal_docker_use_ce | default(true) | bool
-
 - name: Install Docker CE engine and Compose plugin (RHEL family)
   ansible.builtin.dnf:
     name:
@@ -91,6 +49,110 @@
     - ansible_os_family == 'RedHat'
     - portal_docker_use_ce | default(true) | bool
   register: portal_docker_ce_install
+
+- name: Read installed Docker version for RHEL 10 nftables support
+  ansible.builtin.command:
+    argv:
+      - dockerd
+      - --version
+  register: portal_dockerd_version
+  changed_when: false
+  when:
+    - ansible_os_family == 'RedHat'
+    - ansible_distribution_major_version | int >= 10
+    - portal_docker_use_ce | default(true) | bool
+
+- name: Verify Docker supports the nftables firewall backend on RHEL 10
+  ansible.builtin.assert:
+    that:
+      - >-
+        portal_dockerd_version.stdout
+        | regex_search('[0-9]+')
+        | int >= 29
+    fail_msg: >-
+      RHEL 10 requires Docker 29+ for the nftables firewall backend, but found:
+      {{ portal_dockerd_version.stdout | default('unknown version') }}
+  when:
+    - ansible_os_family == 'RedHat'
+    - ansible_distribution_major_version | int >= 10
+    - portal_docker_use_ce | default(true) | bool
+
+- name: Enable IPv4 forwarding for RHEL 10 Docker bridge networking
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    state: present
+    reload: true
+  when:
+    - ansible_os_family == 'RedHat'
+    - ansible_distribution_major_version | int >= 10
+    - portal_docker_use_ce | default(true) | bool
+
+- name: Ensure Docker configuration directory exists on RHEL 10
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - ansible_os_family == 'RedHat'
+    - ansible_distribution_major_version | int >= 10
+    - portal_docker_use_ce | default(true) | bool
+
+- name: Check existing Docker daemon configuration on RHEL 10
+  ansible.builtin.stat:
+    path: /etc/docker/daemon.json
+  register: portal_docker_daemon_json_stat
+  when:
+    - ansible_os_family == 'RedHat'
+    - ansible_distribution_major_version | int >= 10
+    - portal_docker_use_ce | default(true) | bool
+
+- name: Read existing Docker daemon configuration on RHEL 10
+  ansible.builtin.slurp:
+    path: /etc/docker/daemon.json
+  register: portal_docker_daemon_json
+  when:
+    - ansible_os_family == 'RedHat'
+    - ansible_distribution_major_version | int >= 10
+    - portal_docker_use_ce | default(true) | bool
+    - portal_docker_daemon_json_stat.stat.exists | default(false)
+
+- name: Set default Docker daemon configuration for RHEL 10
+  ansible.builtin.set_fact:
+    portal_docker_daemon_config: {}
+  when:
+    - ansible_os_family == 'RedHat'
+    - ansible_distribution_major_version | int >= 10
+    - portal_docker_use_ce | default(true) | bool
+
+- name: Parse existing Docker daemon configuration on RHEL 10
+  ansible.builtin.set_fact:
+    portal_docker_daemon_config: >-
+      {{ portal_docker_daemon_json.content | b64decode | from_json }}
+  when:
+    - ansible_os_family == 'RedHat'
+    - ansible_distribution_major_version | int >= 10
+    - portal_docker_use_ce | default(true) | bool
+    - portal_docker_daemon_json_stat.stat.exists | default(false)
+
+- name: Configure Docker nftables firewall backend on RHEL 10
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: >-
+      {{
+        portal_docker_daemon_config
+        | combine({'firewall-backend': 'nftables'})
+        | to_nice_json
+      }}
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - ansible_os_family == 'RedHat'
+    - ansible_distribution_major_version | int >= 10
+    - portal_docker_use_ce | default(true) | bool
 
 - name: Install legacy Docker RPM when Docker CE is disabled (RHEL family)
   ansible.builtin.package:

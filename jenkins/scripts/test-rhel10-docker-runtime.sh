@@ -20,26 +20,6 @@ conditions = cleanup["when"]
 assert "ansible_distribution_major_version | int >= 10" in conditions
 assert "ansible_os_family == 'RedHat'" in conditions
 
-kernel_modules = by_name[
-    "Install RHEL 10 kernel modules required by Docker bridge networking"
-]
-assert kernel_modules["ansible.builtin.dnf"]["name"] == (
-    "kernel-modules-extra-{{ ansible_kernel }}"
-)
-assert "ansible_distribution_major_version | int >= 10" in kernel_modules["when"]
-
-modprobe = by_name["Load RHEL 10 addrtype netfilter module for Docker"]
-assert modprobe["ansible.builtin.command"]["argv"] == ["modprobe", "xt_addrtype"]
-assert "ansible_distribution_major_version | int >= 10" in modprobe["when"]
-
-module_assertion = by_name[
-    "Fail when RHEL 10 Docker netfilter module is unavailable"
-]
-assert "portal_xt_addrtype_module.stat.exists | default(false)" in (
-    module_assertion["ansible.builtin.assert"]["that"]
-)
-assert "ansible_distribution_major_version | int >= 10" in module_assertion["when"]
-
 install = by_name[
     "Install Docker CE engine and Compose plugin (RHEL family)"
 ]["ansible.builtin.dnf"]["name"]
@@ -49,6 +29,36 @@ assert install == [
     "containerd.io",
     "docker-compose-plugin",
 ]
+
+for task_name in [
+    "Read installed Docker version for RHEL 10 nftables support",
+    "Verify Docker supports the nftables firewall backend on RHEL 10",
+    "Enable IPv4 forwarding for RHEL 10 Docker bridge networking",
+    "Ensure Docker configuration directory exists on RHEL 10",
+    "Check existing Docker daemon configuration on RHEL 10",
+    "Read existing Docker daemon configuration on RHEL 10",
+    "Set default Docker daemon configuration for RHEL 10",
+    "Parse existing Docker daemon configuration on RHEL 10",
+    "Configure Docker nftables firewall backend on RHEL 10",
+]:
+    assert "ansible_distribution_major_version | int >= 10" in by_name[task_name]["when"]
+
+version_assertion = by_name[
+    "Verify Docker supports the nftables firewall backend on RHEL 10"
+]
+version_text = str(version_assertion["ansible.builtin.assert"]["that"])
+assert "regex_search('[0-9]+')" in version_text
+
+nftables = by_name["Configure Docker nftables firewall backend on RHEL 10"]
+nftables_text = str(nftables["ansible.builtin.copy"]["content"])
+assert "combine({'firewall-backend': 'nftables'})" in nftables_text
+assert "portal_docker_daemon_config" in nftables_text
+
+forwarding = by_name[
+    "Enable IPv4 forwarding for RHEL 10 Docker bridge networking"
+]["ansible.posix.sysctl"]
+assert forwarding["name"] == "net.ipv4.ip_forward"
+assert forwarding["value"] == "1"
 
 startup = by_name["Enable and start Docker"]
 rescue_text = str(startup["rescue"])
