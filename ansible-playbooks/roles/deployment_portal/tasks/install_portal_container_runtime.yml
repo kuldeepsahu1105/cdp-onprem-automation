@@ -24,12 +24,24 @@
     - ansible_os_family == 'RedHat'
     - portal_docker_use_ce | default(true) | bool
 
+- name: Remove RHEL 10 container runtime packages that conflict with Docker CE
+  ansible.builtin.dnf:
+    name:
+      - podman
+      - runc
+    state: absent
+  when:
+    - ansible_os_family == 'RedHat'
+    - ansible_distribution_major_version | int >= 10
+    - portal_docker_use_ce | default(true) | bool
+
 - name: Install Docker CE engine and Compose plugin (RHEL family)
   ansible.builtin.dnf:
     name:
       - docker-ce
       - docker-ce-cli
       - containerd.io
+      - docker-buildx-plugin
       - docker-compose-plugin
     state: present
     disable_gpg_check: false
@@ -74,11 +86,47 @@
   failed_when: false
 
 - name: Enable and start Docker
-  ansible.builtin.systemd:
-    name: docker
-    state: started
-    enabled: true
-  register: portal_docker_start
+  block:
+    - name: Start Docker daemon
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+      register: portal_docker_start
+  rescue:
+    - name: Read Docker service status after startup failure
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - status
+          - docker.service
+          - --no-pager
+          - --full
+      register: portal_docker_status_failure
+      changed_when: false
+      failed_when: false
+
+    - name: Read Docker journal after startup failure
+      ansible.builtin.command:
+        argv:
+          - journalctl
+          - -u
+          - docker.service
+          - --no-pager
+          - -n
+          - "120"
+      register: portal_docker_journal_failure
+      changed_when: false
+      failed_when: false
+
+    - name: Fail with Docker startup diagnostics
+      ansible.builtin.fail:
+        msg: |-
+          Docker failed to start on {{ inventory_hostname }}.
+          systemctl status:
+          {{ portal_docker_status_failure.stdout | default('unavailable') }}
+          journalctl:
+          {{ portal_docker_journal_failure.stdout | default('unavailable') }}
 
 - name: Fail when Docker daemon unit is missing (RHEL podman-docker shim)
   ansible.builtin.fail:
@@ -95,7 +143,9 @@
 - name: Fail when Docker daemon cannot start
   ansible.builtin.fail:
     msg: "Docker failed to start on {{ inventory_hostname }}: {{ portal_docker_start.msg | default('unknown error') }}"
-  when: portal_docker_start is failed
+  when:
+    - portal_docker_start is defined
+    - portal_docker_start is failed
 
 - name: Portal — check Docker Compose v2 plugin
   ansible.builtin.command:
