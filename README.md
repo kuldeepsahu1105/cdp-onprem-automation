@@ -802,7 +802,7 @@ Set `CPU_ARCHITECTURE=arm64` in `.tfvars.env` or `.tfvars.yaml` to target Gravit
 |---|---|---|
 | `CPU_ARCHITECTURE` | `x86_64` | `x86_64` or `arm64` |
 | `APPLY_GRAVITON_DEFAULTS` | `true` | Remap `m5`/`r5` → `m7g`/`r7g` when `arm64` |
-| `AUTO_RESOLVE_ARM64_AMI` | `true` | Lookup latest RHEL 10 arm64 AMI in `AWS_REGION` |
+| `AUTO_RESOLVE_ARM64_AMI` | `true` | Lookup latest RHEL 9 arm64 AMI in `AWS_REGION` |
 | `ECS_DEPLOY_ON_ARM64` | `false` | ECS on ARM64 is off by default (experimental) |
 
 ```bash

@@ -165,7 +165,7 @@ Defaults match `.tfvars.yaml` in the repo (refresh Jenkinsfile after updates):
 | `ENVIRONMENT` | `development` |
 | `OWNER` | `ksahu-ygulati` |
 | `AWS_REGION` | `ap-southeast-1` |
-| `AMI_ID` | `ami-0b27b9fc2d80a5994` (RHEL 10.2, ap-southeast-1) |
+| `AMI_ID` | `ami-0ace6c94b5ab2e659` (RHEL 9.8, ap-southeast-1) |
 | `TFVARS_FILE` | `.tfvars.yaml` |
 | `EXECUTION_BRANCH` | `main` (Git branch to checkout for the run) |
 | `CREDENTIALS_USER` | `holautosa` (uses `/home/holautosa/.aws` and `~/.ssh` read-only) |

@@ -32,7 +32,7 @@ import yaml
 ) = map(Path, sys.argv[1:])
 expected = {
     "java_version": "21",
-    "postgresql_version": 18,
+    "postgresql_version": 17,
     "cm_version": "7.13.5.0",
     "cdh_version": "7.3.5",
     "ecs_pvc_ds_version": "1.5.5-h40000",

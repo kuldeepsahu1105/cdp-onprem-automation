@@ -54,7 +54,7 @@ Module migration (optional future): `cm_service` could replace CMS REST where `c
 |---|---|---|
 | `java_version` | `21` | OpenJDK version |
 | `python_version` | `3.11` | Python version (packages and module enablement) |
-| `postgresql_version` | `18` | PostgreSQL version |
+| `postgresql_version` | `17` | PostgreSQL version |
 | `postgres_amazon_linux_2023_native_client_version` | (computed) | Native Amazon Linux 2023 `psql` client package version (`min(postgresql_version, 17)`); CM DB tasks on `cldr-mngr` may use this while the server stays `postgresql_version` |
 | `cm_version` | `7.13.5.0` | Cloudera Manager version |
 | `cm_repo_version_path` | Derived from `cm_version` | Directory below `/p/cm7/`: three-part versions gain `.0`; four-part builds `1`–`99` use `patch/<version>`; `.0` and high builds such as `7.13.2.20000` use the direct directory |

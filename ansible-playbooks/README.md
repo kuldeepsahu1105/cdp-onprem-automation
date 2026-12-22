@@ -128,7 +128,7 @@ ansible-playbook -i inventory.ini 31_setup_base_cluster.yml \
 | `cdh_parcel_os_suffix` | `auto` | `noble`, `jammy`, `el8`, `el9`, `el10`, or `auto` from worker OS |
 | `java_version` | `21` | OpenJDK |
 | `python_version` | `3.11` | System Python |
-| `postgresql_version` | `18` | Configured deployment version; overrides stable defaults |
+| `postgresql_version` | `17` | Configured deployment version; overrides stable defaults |
 | `identity_provider` | `auto` | FreeIPA if `[ipaserver]` in inventory; AD if `ad_kdc_host` set |
 | `cm_repo_source` | `public` | `public` = archive.cloudera.com/p/; `internal` = local mirror on cldr-mngr |
 | `deployment_environment` | `auto` | AWS vs bare-metal DNS behavior |

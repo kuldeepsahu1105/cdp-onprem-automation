@@ -76,7 +76,7 @@ dns_manage_networkmanager_resolv_conf: true
 # -----------------------------------------------------------------------------
 java_version: "21"
 python_version: "3.11"
-postgresql_version: 18
+postgresql_version: 17
 postgres_jdbc_version: "42.7.10"
 
 cm_version: "7.13.5.0"

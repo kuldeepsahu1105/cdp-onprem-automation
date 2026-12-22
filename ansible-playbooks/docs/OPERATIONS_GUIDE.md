@@ -2647,7 +2647,7 @@ skip repository refresh when the required PostgreSQL binaries are already
 installed.
 
 Fresh PostgreSQL package transactions enable only the versioned repository
-`pgdg<postgresql_version>` (default `pgdg18`). They do not enable the broad
+`pgdg<postgresql_version>` (default `pgdg17`). They do not enable the broad
 `pgdg*` pattern, because that also enables `pgdg-common`; an unavailable
 `pgdg-common` metadata endpoint must not block packages supplied entirely by
 the versioned PostgreSQL repository. Before installing, automation refreshes

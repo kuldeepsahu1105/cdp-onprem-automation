@@ -57,7 +57,7 @@ expected = {
 }
 
 tfvars = yaml.safe_load((root / ".tfvars.yaml").read_text())
-expected_ami = "ami-0b27b9fc2d80a5994"
+expected_ami = "ami-0ace6c94b5ab2e659"
 assert tfvars["aws_region"] == "ap-southeast-1"
 assert tfvars["ami_id"] == expected_ami
 for group, instance_type in expected.items():

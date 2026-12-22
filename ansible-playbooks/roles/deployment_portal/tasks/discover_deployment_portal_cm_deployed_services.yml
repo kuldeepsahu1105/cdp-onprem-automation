@@ -15,7 +15,7 @@
   ansible.builtin.stat:
     path: "{{ item }}"
   loop:
-    - "/usr/pgsql-{{ postgresql_version | default(18) }}/bin/psql"
+    - "/usr/pgsql-{{ postgresql_version | default(17) }}/bin/psql"
     - /usr/bin/psql
     - /bin/psql
   register: deployment_portal_postgres_psql_candidates

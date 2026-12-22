@@ -49,7 +49,7 @@ CM_VERSION="${CM_VERSION:-7.13.5.0}"
 # ECS_PVC_DS_VERSION="1.5.5-h40000"    # ECS Data Services repo tag (ansible group_vars)
 
 # --- AMI ---
-AMI_ID="${AMI_ID:-ami-0b27b9fc2d80a5994}"
+AMI_ID="${AMI_ID:-ami-0ace6c94b5ab2e659}"
 
 # --- Instance group: Cloudera Manager ---
 CLDR_MNGR_COUNT="${CLDR_MNGR_COUNT:-1}"

@@ -33,11 +33,11 @@ rhel_release_pin: auto
 
 java_version: "21"
 python_version: "3.11"
-postgresql_version: 18
+postgresql_version: 17
 postgres_force_restart: false
 # Enable only the versioned PGDG package repository for PostgreSQL transactions.
 # Do not use pgdg*: that also enables pgdg-common and makes fresh installs fail
-# when its metadata endpoint is unavailable even though pgdg18 is healthy.
+# when its metadata endpoint is unavailable even though pgdg17 is healthy.
 postgres_pgdg_package_repository: "pgdg{{ postgresql_version }}"
 postgres_pgdg_metadata_retries: 3
 postgres_pgdg_metadata_retry_delay: 10
@@ -1280,7 +1280,7 @@ cloudera_manager_api_password: "{{ cm_admin_pass }}"
 # CPU architecture (optional ARM64 / AWS Graviton)
 # CPU_ARCHITECTURE: x86_64 (default) | arm64
 # APPLY_GRAVITON_DEFAULTS: remap m5/r5 → m7g/r7g when arm64 (default true)
-# AUTO_RESOLVE_ARM64_AMI: lookup RHEL 10 arm64 AMI in AWS_REGION when arm64 (default true)
+# AUTO_RESOLVE_ARM64_AMI: lookup RHEL 9 arm64 AMI in AWS_REGION when arm64 (default true)
 # ECS_DEPLOY_ON_ARM64: enable ECS on ARM64 — experimental (default false)
 target_cpu_architecture: auto  # auto | x86_64 | arm64 — wrappers pass CPU_ARCHITECTURE from .tfvars
 ecs_deploy_on_arm64: false

@@ -228,7 +228,7 @@ Ansible values. The Ansible deployment banner prints both values when they diffe
 |---|---|---|
 | `java_version` | `"17"` | JDK installed on managed hosts. |
 | `python_version` | `"3.11"` | Preferred target Python package version; Ansible still uses each host's configured `ansible_python_interpreter`. |
-| `postgresql_version` | `18` | PostgreSQL server/client target version. |
+| `postgresql_version` | `17` | PostgreSQL server/client target version. |
 | `postgres_jdbc_version` | `"42.7.10"` | JDBC driver downloaded for CM services. |
 | `cm_version` | `"7.13.5.0"` | Cloudera Manager package/repository version. |
 | `cdh_version` | `"7.3.5"` | Runtime release; the archive path normalizes three-part releases to `.0`. |

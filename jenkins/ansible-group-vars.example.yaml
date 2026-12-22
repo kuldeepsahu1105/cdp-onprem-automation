@@ -17,7 +17,7 @@
 # ecs_pvc_ds_version: "1.5.5-h40000"
 # java_version: "21"
 # python_version: "3.11"
-# postgresql_version: 18
+# postgresql_version: 17
 # postgres_jdbc_version: "42.7.10"
 # psycopg2_binary_version: "2.9.9"
 # monitoring_stack_enabled: false  # prefer Jenkins MONITORING_STACK_ENABLED checkbox
