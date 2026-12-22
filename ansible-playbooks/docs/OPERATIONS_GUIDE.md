@@ -1234,6 +1234,11 @@ Prerequisite setup installs it on supported Red Hat and Debian families, and
 the reconciliation helper fails closed if it is unavailable. It must never
 report a clean classpath when jar inspection could not run.
 
+RHEL 10 platform Python also requires the RPM-provided `python3-setuptools`
+before Ansible's `pip` module can run, because the module imports
+`pkg_resources`. Prerequisite setup installs and verifies that dependency
+before upgrading pip or installing Python libraries.
+
 CM can occasionally fail First Run at `WaitForKnoxGatewayReadyToServe` even
 though the Knox process subsequently reaches `STARTED/GOOD`. Playbook **31**
 reports that failed child command and leaves the completion marker absent; the
