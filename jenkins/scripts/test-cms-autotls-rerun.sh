@@ -125,6 +125,14 @@ assert "NoClassDefFoundError: Could not initialize class" in canary_tasks
 assert "cloudera-manager-daemons" in canary_tasks
 assert "HiveMetaStoreClient.class" in canary_tasks
 assert "NoClassDefFoundError: org/apache/hadoop/conf/Configuration" in canary_tasks
+assert 'test -d "${candidate}" || continue' in canary_tasks
+assert "failed_when: false" in canary_tasks[
+    canary_tasks.index(
+        "- name: Hive canary — inspect installed versions and Hive class providers"
+    ):canary_tasks.index(
+        "- name: Hive canary — resolve installed CM and Runtime versions"
+    )
+]
 assert "reconcile_cm_servicemonitor_hive_parent_jars.sh" in hive_parent_tasks
 assert "cloudera-manager-daemons" in hive_parent_script
 assert "providers_equivalent" in hive_parent_script

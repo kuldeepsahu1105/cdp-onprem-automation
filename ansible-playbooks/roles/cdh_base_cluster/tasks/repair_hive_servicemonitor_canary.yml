@@ -266,7 +266,11 @@
 - name: Hive canary — inspect installed versions and Hive class providers
   ansible.builtin.shell: |
     set -o pipefail
-    package_nevra="$(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' cloudera-manager-daemons)"
+    package_nevra="$(
+      rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' cloudera-manager-daemons \
+      2>/dev/null \
+      || echo not_installed
+    )"
     echo "package=${package_nevra}"
     if test -e /opt/cloudera/parcels/CDH; then
       echo "runtime_parcel=$(basename "$(readlink -f /opt/cloudera/parcels/CDH)")"
@@ -282,26 +286,32 @@
       org/apache/hadoop/conf/Configuration.class
     do
       echo "top_level_providers=${wanted}"
-      find /opt/cloudera/cm/lib -maxdepth 1 \( -type f -o -type l \) \
-        -name '*.jar' -print0 \
-      | while IFS= read -r -d '' jar_file; do
-          if unzip -Z1 "${jar_file}" 2>/dev/null | grep -Fx "${wanted}" >/dev/null; then
-            echo "${jar_file} package=$(rpm -qf --qf '%{NAME}' "${jar_file}" 2>/dev/null || true)"
-          fi
-        done
+      if test -d /opt/cloudera/cm/lib; then
+        find /opt/cloudera/cm/lib -maxdepth 1 \( -type f -o -type l \) \
+          -name '*.jar' -print0 \
+        | while IFS= read -r -d '' jar_file; do
+            if unzip -Z1 "${jar_file}" 2>/dev/null | grep -Fx "${wanted}" >/dev/null; then
+              echo "${jar_file} package=$(rpm -qf --qf '%{NAME}' "${jar_file}" 2>/dev/null || true)"
+            fi
+          done
+      fi
       echo "runtime_providers=${wanted}"
-      find -L /opt/cloudera/cm/lib/cdh7 /opt/cloudera/parcels/CDH/jars \
-        -maxdepth 1 -type f -iname '*hive*.jar' -print0 2>/dev/null \
-      | while IFS= read -r -d '' jar_file; do
-          if unzip -Z1 "${jar_file}" 2>/dev/null | grep -Fx "${wanted}" >/dev/null; then
-            echo "${jar_file}"
-          fi
-        done
+      for candidate in /opt/cloudera/cm/lib/cdh7 /opt/cloudera/parcels/CDH/jars; do
+        test -d "${candidate}" || continue
+        find -L "${candidate}" \
+          -maxdepth 1 -type f -iname '*hive*.jar' -print0 \
+        | while IFS= read -r -d '' jar_file; do
+            if unzip -Z1 "${jar_file}" 2>/dev/null | grep -Fx "${wanted}" >/dev/null; then
+              echo "${jar_file}"
+            fi
+          done
+      done
     done
   args:
     executable: /bin/bash
   register: base_cluster_hive_canary_package_diagnostics
   changed_when: false
+  failed_when: false
   become: true
   delegate_to: "{{ cm_manager_inventory_host }}"
   when:
