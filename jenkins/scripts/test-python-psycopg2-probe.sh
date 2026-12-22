@@ -14,6 +14,7 @@ shared_task_path = (
     root / "ansible-playbooks/common_tasks/ensure_python_psycopg2.yml"
 )
 tasks = yaml.safe_load(shared_task_path.read_text())
+shared_tasks_text = shared_task_path.read_text()
 
 for role_task in (
     "roles/prereq_packages/tasks/main.yml",
@@ -36,6 +37,10 @@ assert 'find_spec("psycopg2")' in probe
 assert "PSYCOPG2_MISSING" in probe
 assert "PSYCOPG2_AVAILABLE=" in probe
 assert check["failed_when"] is False
+assert "python_psycopg2_distribution_major_effective" in shared_tasks_text
+assert "python_psycopg2_os_family_effective == 'RedHat'" in shared_tasks_text
+assert "(python_psycopg2_distribution_major_effective | int) >= 10" in shared_tasks_text
+assert "'/usr/bin/python3'" in shared_tasks_text
 
 missing = subprocess.run(
     [sys.executable, "-S", "-c", probe],

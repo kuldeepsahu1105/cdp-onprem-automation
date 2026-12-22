@@ -62,7 +62,7 @@ Module migration (optional future): `cm_service` could replace CMS REST where `c
 | `cdh_version_normalized` / `cdh_release_patch` | Derived | Runtime/parcel release identifier; the default `7.3.5` normalizes to `7.3.5.0`; legacy `7.3.4` resolves to published build `7.3.4.1` |
 | `cdh_repo_version_path` | Derived | Archive directory below `/p/cdh7/`; defaults to the normalized CDH version |
 
-**`python_version` scope:** On targets, this drives `os_vars` package names (`python{{ python_version }}`, pip/devel or venv/dev packages), RHEL 8 `dnf module enable python<version>`, and on RedHat the `python{{ python_version }}` / `pip{{ python_version }}` executables used in **06_prereq_setup.yml** for install and pip upgrade. It does **not** fully align every Python path in the repo:
+**`python_version` scope:** On RHEL 8/9 and Debian targets, this drives `os_vars` package names (`python{{ python_version }}`, pip/devel or venv/dev packages), RHEL 8 `dnf module enable python<version>`, and the configured Python/pip executables used in **06_prereq_setup.yml**. RHEL 10 uses its supported platform packages and executables (`python3`, `python3-pip`, `python3-devel`, `pip3`) because versioned `python3.11-*` RPMs are not published there. It does **not** fully align every Python path in the repo:
 
 | Area | Behavior |
 |---|---|
@@ -70,6 +70,12 @@ Module migration (optional future): `cm_service` could replace CMS REST where `c
 | **06** / **23** / **31** PostgreSQL Python driver | `psycopg2` is installed and verified in Ansible's target interpreter (`/usr/bin/python3` by default) and the configured `python{{ python_version }}` interpreter. Discovery uses a zero-exit module-spec marker when the driver is absent, so expected installation work is not reported by Jenkins as a failed command; broken interpreters or installed-but-unloadable drivers still fail. Before First Run, playbook 31 discovers Hue's actual interpreter in the resolved versioned parcel, requires a readable psycopg 3 binary driver there, and verifies both psycopg and Django's PostgreSQL backend as the `hue` service user |
 | Debian pip upgrade | `os_vars.Debian.pip_executable` is `pip3`; **06** pip upgrade uses it even when `python_version` changes |
 | `psycopg2_binary_version` | Pins the **library** for every interpreter fallback (`psycopg2-binary==…` when set); interpreter selection remains independent |
+
+**RHEL 10 package substitutions:** the Red Hat package map resolves `plocate`
+instead of `mlocate`, `libpq` instead of `postgresql-libs`, `ipa-client`
+instead of `freeipa-client`, and `yum-utils` instead of `dnf-utils`. RHEL 8/9
+retain their existing package names. These mappings are exercised by
+`jenkins/scripts/test-rhel-package-map.sh`.
 | `base_cluster_hue_psycopg_binary_version` | Empty by default, selecting the current compatible `psycopg[binary]>=3.1.8,<4` driver for Hue; set an exact psycopg 3 library version to pin it. This does not select Python—the active Hue parcel interpreter does |
 | `base_cluster_hue_service_user` | `hue`; account used by CM Hue roles and by the parcel PostgreSQL backend verification |
 

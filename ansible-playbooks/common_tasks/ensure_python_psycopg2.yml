@@ -20,6 +20,13 @@
         hostvars[python_psycopg2_target_host_effective].ansible_os_family
         | default(ansible_os_family | default(''))
       }}
+    python_psycopg2_distribution_major_effective: >-
+      {{
+        hostvars[python_psycopg2_target_host_effective].ansible_distribution_major_version
+        | default(ansible_distribution_major_version | default(''))
+        | string
+        | trim
+      }}
 
 - name: Require a supported psycopg2 target OS family
   ansible.builtin.assert:
@@ -72,7 +79,14 @@
                 | default('/usr/bin/python3')
               ),
             python_psycopg2_versioned_interpreter
-            | default('/usr/bin/python' ~ (python_version | string))
+            | default(
+                '/usr/bin/python3'
+                if (
+                  python_psycopg2_os_family_effective == 'RedHat'
+                  and (python_psycopg2_distribution_major_effective | int) >= 10
+                )
+                else '/usr/bin/python' ~ (python_version | string)
+              )
           ]
           + (python_psycopg2_additional_interpreters | default([]))
         )

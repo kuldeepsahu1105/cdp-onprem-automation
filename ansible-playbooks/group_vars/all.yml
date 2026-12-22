@@ -2465,7 +2465,7 @@ os_vars:
       - net-tools
       - bind-utils
       - iproute
-      - mlocate
+      - "{{ 'plocate' if (ansible_distribution_major_version | int) >= 10 else 'mlocate' }}"
       - traceroute
       - nmap-ncat
       - tar
@@ -2474,13 +2474,13 @@ os_vars:
       - python3
       - python3-pip
       - python3-devel
-      - postgresql-libs
+      - "{{ 'libpq' if (ansible_distribution_major_version | int) >= 10 else 'postgresql-libs' }}"
     python_packages:
-      - "python{{ python_version }}"
-      - "python{{ python_version }}-pip"
-      - "python{{ python_version }}-devel"
-    python_executable: "python{{ python_version }}"
-    pip_executable: "pip{{ python_version }}"
+      - "{{ 'python3' if (ansible_distribution_major_version | int) >= 10 else 'python' ~ python_version }}"
+      - "{{ 'python3-pip' if (ansible_distribution_major_version | int) >= 10 else 'python' ~ python_version ~ '-pip' }}"
+      - "{{ 'python3-devel' if (ansible_distribution_major_version | int) >= 10 else 'python' ~ python_version ~ '-devel' }}"
+    python_executable: "{{ 'python3' if (ansible_distribution_major_version | int) >= 10 else 'python' ~ python_version }}"
+    pip_executable: "{{ 'pip3' if (ansible_distribution_major_version | int) >= 10 else 'pip' ~ python_version }}"
     java_packages:
       - "java-{{ java_version }}-openjdk"
       - "java-{{ java_version }}-openjdk-devel"
@@ -2520,7 +2520,16 @@ os_vars:
     postgres_repo_url: "https://download.postgresql.org/pub/repos/yum/reporpms/EL-{{ ansible_distribution_major_version }}-{{ ansible_architecture }}/pgdg-redhat-repo-latest.noarch.rpm"
     postgres_init_command: "/usr/pgsql-{{ postgresql_version }}/bin/postgresql-{{ postgresql_version }}-setup initdb"
     postgres_socket_dir: /var/run/postgresql
-    pkg_utils: "{{ 'dnf-utils' if ansible_facts.get('pkg_mgr', 'dnf') == 'dnf' else 'yum-utils' }}"
+    pkg_utils: >-
+      {{
+        'yum-utils'
+        if (ansible_distribution_major_version | int) >= 10
+        else (
+          'dnf-utils'
+          if ansible_facts.get('pkg_mgr', 'dnf') == 'dnf'
+          else 'yum-utils'
+        )
+      }}
     reboot_check_command: needs-restarting
     reboot_check_flag: "-r"
     ipa_install_dns_packages: bind-utils
@@ -2534,7 +2543,7 @@ os_vars:
       - openldap
       - firewalld
     freeipa_client_packages:
-      - freeipa-client
+      - "{{ 'ipa-client' if (ansible_distribution_major_version | int) >= 10 else 'freeipa-client' }}"
       - openldap-clients
       - krb5-workstation
       - krb5-libs
