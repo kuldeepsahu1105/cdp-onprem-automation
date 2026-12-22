@@ -215,15 +215,117 @@
             or (_cadvisor_container_runtime_signature | default('')) != _cadvisor_runtime_signature
           }}
 
-    - name: Remove stale host cAdvisor container before recreate
+    - name: Initialize stopped Podman cAdvisor before network recovery
       ansible.builtin.command:
         argv:
           - "{{ _cadvisor_docker_bin }}"
-          - rm
-          - -f
+          - init
           - "{{ monitoring_cadvisor_host_container }}"
+      register: _cadvisor_podman_init
+      changed_when: _cadvisor_podman_init.rc == 0
+      failed_when: false
+      when:
+        - _cadvisor_container_recreate | bool
+        - _cadvisor_container_inspect.rc == 0
+        - _cadvisor_container_runtime == 'podman'
+        - not (_cadvisor_container_running | default(false) | bool)
+
+    - name: Start stopped Podman cAdvisor when initialization cannot recover it
+      ansible.builtin.command:
+        argv:
+          - "{{ _cadvisor_docker_bin }}"
+          - start
+          - "{{ monitoring_cadvisor_host_container }}"
+      register: _cadvisor_podman_start_for_recovery
+      changed_when: _cadvisor_podman_start_for_recovery.rc == 0
+      failed_when: false
+      when:
+        - _cadvisor_container_recreate | bool
+        - _cadvisor_container_inspect.rc == 0
+        - _cadvisor_container_runtime == 'podman'
+        - not (_cadvisor_container_running | default(false) | bool)
+        - _cadvisor_podman_init.rc | default(1) != 0
+
+    - name: Reload Podman cAdvisor network after firewall reset
+      ansible.builtin.command:
+        argv:
+          - "{{ _cadvisor_docker_bin }}"
+          - network
+          - reload
+          - "{{ monitoring_cadvisor_host_container }}"
+      register: _cadvisor_podman_network_reload
+      changed_when: _cadvisor_podman_network_reload.rc == 0
+      failed_when: false
+      when:
+        - _cadvisor_container_recreate | bool
+        - _cadvisor_container_inspect.rc == 0
+        - _cadvisor_container_runtime == 'podman'
+        - >-
+          (_cadvisor_container_running | default(false) | bool)
+          or (_cadvisor_podman_init.rc | default(1) == 0)
+          or (_cadvisor_podman_start_for_recovery.rc | default(1) == 0)
+
+    - name: Remove stale host cAdvisor container before recreate
+      ansible.builtin.command:
+        argv: >-
+          {{
+            [_cadvisor_docker_bin, 'rm', '-f']
+            + (
+              ['--ignore']
+              if _cadvisor_container_runtime == 'podman'
+              else []
+            )
+            + [monitoring_cadvisor_host_container]
+          }}
       register: _cadvisor_container_removed
       changed_when: _cadvisor_container_removed.rc == 0
+      failed_when: false
+      when: _cadvisor_container_recreate | bool and _cadvisor_container_inspect.rc == 0
+
+    - name: Verify stale host cAdvisor container was removed
+      ansible.builtin.command:
+        argv:
+          - "{{ _cadvisor_docker_bin }}"
+          - inspect
+          - "{{ monitoring_cadvisor_host_container }}"
+      register: _cadvisor_container_inspect_after_remove
+      changed_when: false
+      failed_when: false
+      when: _cadvisor_container_recreate | bool and _cadvisor_container_inspect.rc == 0
+
+    - name: Require stale host cAdvisor container removal
+      ansible.builtin.assert:
+        that:
+          - _cadvisor_container_inspect_after_remove.rc != 0
+        fail_msg: >-
+          Could not remove stale {{ _cadvisor_container_runtime }} container
+          {{ monitoring_cadvisor_host_container }} on {{ inventory_hostname }}.
+          remove_rc={{ _cadvisor_container_removed.rc | default('not-run') }},
+          remove_error={{
+            _cadvisor_container_removed.stderr | default('') | trim | default('none', true)
+          }},
+          podman_init_rc={{ _cadvisor_podman_init.rc | default('not-run') }},
+          podman_init_error={{
+            _cadvisor_podman_init.stderr | default('') | trim | default('none', true)
+          }},
+          podman_recovery_start_rc={{
+            _cadvisor_podman_start_for_recovery.rc | default('not-run')
+          }},
+          podman_recovery_start_error={{
+            _cadvisor_podman_start_for_recovery.stderr
+            | default('')
+            | trim
+            | default('none', true)
+          }},
+          podman_network_reload_rc={{
+            _cadvisor_podman_network_reload.rc | default('not-run')
+          }},
+          podman_network_reload_error={{
+            _cadvisor_podman_network_reload.stderr
+            | default('')
+            | trim
+            | default('none', true)
+          }}.
       when: _cadvisor_container_recreate | bool and _cadvisor_container_inspect.rc == 0
 
     - name: Build host cAdvisor docker run argument list

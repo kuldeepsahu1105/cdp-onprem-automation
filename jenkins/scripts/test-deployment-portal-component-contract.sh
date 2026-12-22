@@ -219,6 +219,9 @@ monitoring_sync = (
     / "ansible-playbooks/roles/deployment_portal/tasks/sync_deployment_portal_monitoring.yml"
 ).read_text()
 assert "Query healthy Prometheus targets after monitoring sync" in monitoring_sync
+assert "Resolve portal snapshot base after monitoring sync" in monitoring_sync
+assert "_monitoring_post_sync_live_stats_base.get('poll', {})" in monitoring_sync
+assert "deployment_portal_context" in monitoring_sync
 assert "Refresh portal snapshot with post-sync Prometheus targets" in monitoring_sync
 assert "'prometheus_targets_stale': false" in monitoring_sync
 assert "when: _monitoring_post_sync_prometheus_targets_up is not none" in monitoring_sync

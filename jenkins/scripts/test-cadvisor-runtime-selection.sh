@@ -3,6 +3,7 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 resolver="$repo_root/scripts/lib/resolve_cadvisor_runtime.sh"
+cadvisor_tasks="$repo_root/ansible-playbooks/roles/monitoring/tasks/install_cadvisor_host.yml"
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
@@ -45,5 +46,12 @@ selected="$(
     bash "$resolver" cldr-host-cadvisor
 )"
 [[ "$selected" == "docker|$tmp_dir/docker" ]]
+
+grep -Fq -- "- init" "$cadvisor_tasks"
+grep -Fq "Start stopped Podman cAdvisor when initialization cannot recover it" "$cadvisor_tasks"
+grep -Fq -- "- reload" "$cadvisor_tasks"
+grep -Fq "_cadvisor_container_inspect_after_remove.rc != 0" "$cadvisor_tasks"
+grep -Fq "Require stale host cAdvisor container removal" "$cadvisor_tasks"
+grep -Fq "podman system reset" "$repo_root/ansible-playbooks/docs/OPERATIONS_GUIDE.md"
 
 echo "OK: running cAdvisor runtime is preferred before default runtime order"

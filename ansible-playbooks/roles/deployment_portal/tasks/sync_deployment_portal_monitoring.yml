@@ -335,16 +335,31 @@
             else none
           }}
 
+    - name: Resolve portal snapshot base after monitoring sync
+      ansible.builtin.set_fact:
+        _monitoring_post_sync_live_stats_base: >-
+          {{
+            deployment_portal_live_stats
+            | default(
+                (
+                  deployment_portal_context
+                  | default({})
+                ).get('live_stats', {}),
+                true
+              )
+          }}
+      when: _monitoring_post_sync_prometheus_targets_up is not none
+
     - name: Refresh portal snapshot with post-sync Prometheus targets
       ansible.builtin.set_fact:
         deployment_portal_live_stats: >-
           {{
-            deployment_portal_live_stats
+            _monitoring_post_sync_live_stats_base
             | combine(
                 {
                   'collected_at': ansible_date_time.iso8601,
                   'poll': (
-                    deployment_portal_live_stats.get('poll', {})
+                    _monitoring_post_sync_live_stats_base.get('poll', {})
                     | combine(
                         {
                           'prometheus_targets_up': _monitoring_post_sync_prometheus_targets_up,
