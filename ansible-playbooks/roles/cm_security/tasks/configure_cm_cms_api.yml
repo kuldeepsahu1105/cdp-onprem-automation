@@ -200,6 +200,17 @@
     cms_servicemonitor_config_changed: >-
       {{
         (
+          (
+            cms_rcg_servicemonitor_get.json['items'] | default([])
+            | selectattr('name', 'equalto', 'firehose_heapsize')
+            | map(attribute='value')
+            | first
+            | default('', true)
+            | string
+          ) != (cm_cms_servicemonitor_heap_bytes | string)
+        )
+        or
+        (
           cms_rcg_servicemonitor_get.json['items'] | default([])
           | selectattr('name', 'equalto', 'firehose_non_java_memory_bytes')
           | map(attribute='value')
@@ -221,6 +232,8 @@
     body_format: json
     body:
       items:
+        - name: firehose_heapsize
+          value: "{{ cm_cms_servicemonitor_heap_bytes | string }}"
         - name: firehose_non_java_memory_bytes
           value: "{{ cm_cms_servicemonitor_memory_bytes | string }}"
     status_code: [200, 204]

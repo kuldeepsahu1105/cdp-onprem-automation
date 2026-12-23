@@ -91,6 +91,30 @@ assert "cm_cms_force_autotls_identity_update" in tasks
 assert "cms_service_get.status | default(0) | int == 404" in cms_tasks
 assert "autotls_applied_this_run | default(false) | bool" in post_autotls_tasks
 
+memory_drift_start = cms_tasks.index(
+    "- name: CMS — detect Service Monitor role config drift"
+)
+memory_drift_end = cms_tasks.index(
+    "- name: CMS — configure Service Monitor role config group",
+    memory_drift_start,
+)
+memory_drift = cms_tasks[memory_drift_start:memory_drift_end]
+assert "firehose_heapsize" in memory_drift
+assert "cm_cms_servicemonitor_heap_bytes" in memory_drift
+assert "firehose_non_java_memory_bytes" in memory_drift
+assert "cm_cms_servicemonitor_memory_bytes" in memory_drift
+
+memory_put_start = memory_drift_end
+memory_put_end = cms_tasks.index(
+    "- name: CMS — read Reports Manager role config group",
+    memory_put_start,
+)
+memory_put = cms_tasks[memory_put_start:memory_put_end]
+assert "firehose_heapsize" in memory_put
+assert "cm_cms_servicemonitor_heap_bytes" in memory_put
+assert "firehose_non_java_memory_bytes" in memory_put
+assert "cm_cms_servicemonitor_memory_bytes" in memory_put
+
 trust_start = base_tasks.index(
     "- name: Reconcile CMS Auto-TLS client identity for service monitoring"
 )

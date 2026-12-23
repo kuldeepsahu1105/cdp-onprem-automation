@@ -997,6 +997,8 @@ postgres_ensure_cm_db_psql_host: ""
 cm_manager_inventory_host: "{{ groups['cldr-mngr'][0] if ('cldr-mngr' in groups and groups['cldr-mngr'] | length > 0) else '' }}"
 cm_postgres_inventory_host: "{{ postgres_inventory_host }}"
 cm_cms_hostname: "{{ hostvars[cm_manager_inventory_host].cldr_hostname | default(cm_manager_inventory_host) }}.{{ cluster_domain }}"
+# Service Monitor requires separate Java heap and native/off-heap allocations.
+cm_cms_servicemonitor_heap_bytes: 6442450944
 cm_cms_servicemonitor_memory_bytes: 6442450944
 cm_cms_role_types:
   - SERVICEMONITOR

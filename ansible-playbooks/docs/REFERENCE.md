@@ -34,7 +34,7 @@ This repo pins **`cloudera.cluster` v4.4.0** (see `requirements.yml`). That rele
 
 | Area | Cloudera Labs reference | This repo | Notes |
 |------|-------------------------|-----------|--------|
-| **CMS** | `cloudera.cluster.cm_service` | REST in `configure_cm_cms_api.yml` | Same role types, `firehose_non_java_memory_bytes` (6 GB), Reports Manager PostgreSQL host = `cldr-mngr` FQDN (`cm_cms_reports_manager_db_host` → `postgresql` group equivalent) |
+| **CMS** | `cloudera.cluster.cm_service` | REST in `configure_cm_cms_api.yml` | Same role types, `firehose_heapsize` (6 GiB), `firehose_non_java_memory_bytes` (6 GiB), Reports Manager PostgreSQL host = `cldr-mngr` FQDN (`cm_cms_reports_manager_db_host` → `postgresql` group equivalent) |
 | **Auto-TLS** | `cm_autotls` module + CA on CM host | REST `POST /cm/commands/generateCmca` in **27** | MGMT `ssl_client_truststore_*` via REST; CMS restart after Auto-TLS when MGMT exists (`reconcile_cm_cms_after_autotls.yml`) |
 | **LDAP** | `cm_config` + optional `external_user_mappings` | REST `PUT /cm/config` in `configure_cm_ldap_api.yml` | No separate mappings task unless you add `cm_ldap_external_user_mappings` later |
 | **Kerberos** | `cm_kerberos` module | REST in `configure_cm_kerberos_api.yml` + **28** import credentials | **AES-only** `krb5_enc_types` (Labs samples often include RC4) |
@@ -423,6 +423,7 @@ CMS (Management Service) and CDP base cluster are **separate**:
 
 | Symptom | Likely cause | Operator checks |
 |---|---|---|
+| Service Monitor **Heap Size** is concerning near the default 1 GiB maximum | `firehose_heapsize` was not converged or play 28 has not run after an automation update | Re-run **28_setup_cm_cms.yml** (Jenkins **CM_TLS_KRB_LDAP**). The default converges the heap to 6 GiB and restarts CMS only when drift is detected. |
 | `AvroRuntimeException: Connection refused` in CM UI / debug bundles | Service Monitor (firehose) not listening — crashed, OOM, or still starting | `28_setup_cm_cms.yml` now waits on the firehose TCP port; on `cldr-mngr`: `/var/log/cloudera-scm-firehose/`, `/var/run/cloudera-scm-agent/process/*-SERVICEMONITOR*/logs/` |
 | JMX `smonStatusRequest` / `smonReportRequest` Count 0 | CM cannot reach Service Monitor Avro endpoint | Confirm role **RUNNING** in CM → Management Service; `ss -ltn` on loopback for firehose port from role config |
 | `ImportCredentials - Execution error` in `cloudera-scm-server.log` | TLS / credential store mismatch after Auto-TLS | Ensure MGMT `ssl_client_truststore_*` points at agent `cm-auto-global_truststore.jks` (automation in `configure_cm_cms_autotls_trust.yml`); re-run **27** then **28** |
